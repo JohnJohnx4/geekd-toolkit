@@ -14,6 +14,9 @@ import TimerControllerPage from "./pages/TimerControllerPage";
 import ReservationsPage from "./pages/ReservationsPage";
 import InfoHubPage from "./pages/InfoHubPage";
 import AccountPage from "./pages/AccountPage";
+import EventRegistrationPage from "./pages/EventRegistrationPage";
+import CardShowDealDeskPage from "./pages/CardShowDealDeskPage";
+import "./pages/passwordCallback";
 import AdminControlsPage from "./pages/AdminControlsPage";
 import LootNewBuyEntryPage from "./pages/LootNewBuyEntryPage";
 import LootBuyLogPage from "./pages/LootBuyLogPage";
@@ -61,6 +64,12 @@ const cashCalculatorRoute = createRoute({
   component: CashCalculator,
 });
 
+const cardShowDealDeskRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/card-show-deal-desk",
+  component: CardShowDealDeskPage,
+});
+
 const pokemonSetSymbolsRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/pokemon-set-symbols",
@@ -101,6 +110,12 @@ const accountRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/account",
   component: AccountPage,
+});
+
+const eventRegistrationRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/event-registration",
+  component: EventRegistrationPage,
 });
 
 const adminControlsRoute = createRoute({
@@ -183,6 +198,7 @@ const routeTree = rootRoute.addChildren([
   optionsRoute,
   prizingRoute,
   cashCalculatorRoute,
+  cardShowDealDeskRoute,
   setSymbolsRoute,
   pokemonSetSymbolsRoute,
   mtgSetSymbolsRoute,
@@ -190,6 +206,7 @@ const routeTree = rootRoute.addChildren([
   reservationsRoute,
   infoHubRoute,
   accountRoute,
+  eventRegistrationRoute,
   adminControlsRoute,
   lootTrackerRoute,
   lootCustomerPortalRoute,

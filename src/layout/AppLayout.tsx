@@ -16,17 +16,19 @@ import {
   Typography,
 } from "@mui/material";
 
-import GeekLogo from "../assets/GEEKD-Logo.png";
+import GeekLogo from "../assets/GEEKD-Logo-Primary.png";
 import MenuIcon from "@mui/icons-material/Menu";
 import CloseIcon from "@mui/icons-material/Close";
 import HomeIcon from "@mui/icons-material/Home";
 import PrizingIcon from "@mui/icons-material/EmojiEvents";
+import SellOutlinedIcon from "@mui/icons-material/SellOutlined";
 import MoneyIcon from "@mui/icons-material/Money";
 import AutoFixHighIcon from "@mui/icons-material/AutoFixHigh";
 import TimerIcon from "@mui/icons-material/Timer";
 import EventAvailableIcon from "@mui/icons-material/EventAvailable";
 import ArticleIcon from "@mui/icons-material/Article";
 import PersonIcon from "@mui/icons-material/Person";
+import EventNoteIcon from "@mui/icons-material/EventNote";
 import InventoryIcon from "@mui/icons-material/Inventory2";
 import AddCircleIcon from "@mui/icons-material/AddCircle";
 import ListAltIcon from "@mui/icons-material/ListAlt";
@@ -60,6 +62,8 @@ type NavItem = {
 const toolkitItems: NavItem[] = [
   { label: "Dashboard", path: "/", icon: HomeIcon, end: true },
   { label: "Cash Calculator", path: "/cash-calculator", icon: MoneyIcon },
+  { label: "Card Show Deal Desk", path: "/card-show-deal-desk", icon: SellOutlinedIcon },
+  { label: "Event Registration", path: "/event-registration", icon: EventNoteIcon },
   { label: "Prizing Calculator", path: "/prizing", icon: PrizingIcon },
   { label: "Set Symbols", path: "/set-symbols", icon: AutoFixHighIcon },
   { label: "Timer Controller", path: "/timer-controller", icon: TimerIcon },
