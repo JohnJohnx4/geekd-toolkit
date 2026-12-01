@@ -5,6 +5,7 @@ import {
   Box,
   Button,
   CircularProgress,
+  Collapse,
   Container,
   Divider,
   IconButton,
@@ -19,6 +20,7 @@ import {
 import GeekLogo from "../assets/GEEKD-Logo-Primary.png";
 import MenuIcon from "@mui/icons-material/Menu";
 import CloseIcon from "@mui/icons-material/Close";
+import ExpandMoreIcon from "@mui/icons-material/ExpandMore";
 import HomeIcon from "@mui/icons-material/Home";
 import PrizingIcon from "@mui/icons-material/EmojiEvents";
 import SellOutlinedIcon from "@mui/icons-material/SellOutlined";
@@ -118,6 +120,10 @@ const nativeLootRoutes = new Set([
 export default function AppLayout() {
   const navigate = useNavigate();
   const location = useLocation();
+  const [navigationExpansion, setNavigationExpansion] = useState<{
+    pathname: string;
+    label: string | null;
+  } | null>(null);
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [accountMenuOpen, setAccountMenuOpen] = useState(false);
   const [loginForm, setLoginForm] = useState({ email: "", password: "" });
@@ -280,10 +286,25 @@ export default function AppLayout() {
     );
   };
 
-  const visibleToolkitItems = isBuyIntakeOnly ? [] : toolkitItems;
   const visibleLootItems = isBuyIntakeOnly
     ? lootItems.filter((item) => buyIntakeAllowedLootPaths.has(item.path))
     : lootItems;
+  const navigationGroups = [
+    { label: "", items: toolkitItems.filter((item) => item.path === "/") },
+    { label: "Employee Tools", items: toolkitItems.filter((item) => ["/info-hub", "/reservations"].includes(item.path)).reverse() },
+    { label: "Lead Tools", items: toolkitItems.filter((item) => item.path === "/cash-calculator") },
+    { label: "Event Tools", items: ["/timer-controller", "/event-registration", "/prizing"].flatMap((path) => toolkitItems.filter((item) => item.path === path)) },
+    { label: "Card Supervisor Tools", items: [...visibleLootItems, ...toolkitItems.filter((item) => ["/set-symbols", "/card-show-deal-desk"].includes(item.path))] },
+    { label: "Account", items: toolkitItems.filter((item) => ["/account", "/admin-controls"].includes(item.path)) },
+  ].filter((group) => !isBuyIntakeOnly || group.label === "Card Supervisor Tools")
+    .map((group) => ({ ...group, items: isBuyIntakeOnly ? visibleLootItems : group.items }));
+
+  const activeGroup = navigationGroups.find((group) =>
+    group.label && group.items.some(isActive)
+  )?.label ?? null;
+  const expandedGroup = navigationExpansion?.pathname === location.pathname
+    ? navigationExpansion.label
+    : activeGroup;
 
   const sidebar = (
     <Box
@@ -315,41 +336,60 @@ export default function AppLayout() {
       </Box>
 
       <Box sx={{ flex: 1, overflowY: "auto", px: 1.5, py: 2 }}>
-        {visibleToolkitItems.length ? (
-          <>
-            <Typography
+        {navigationGroups.map((group, index) => (
+          <Box key={group.label || "dashboard"}>
+            {index > 0 ? <Divider sx={{ borderColor: "rgba(255,255,255,0.1)", my: 2 }} /> : null}
+            {group.label ? (
+            <Box
+              component="button"
+              type="button"
+              aria-expanded={expandedGroup === group.label}
+              aria-controls={`nav-section-${index}`}
+              onClick={() => setNavigationExpansion({
+                pathname: location.pathname,
+                label: expandedGroup === group.label ? null : group.label,
+              })}
               sx={{
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "space-between",
+                width: "100%",
+                border: 0,
+                borderRadius: 1,
+                bgcolor: "transparent",
+                cursor: "pointer",
+                textAlign: "left",
+                fontFamily: "inherit",
                 px: 2,
-                mb: 1,
-                color: "rgba(255,255,255,0.42)",
+                py: 1,
+                color: "rgba(255,255,255,0.72)",
+                "&:hover": { bgcolor: "rgba(255,255,255,0.06)", color: "#fff" },
+                "&:focus-visible": { outline: "2px solid", outlineColor: "secondary.main" },
                 fontSize: 11,
                 fontWeight: 800,
-                letterSpacing: 1.2,
+                letterSpacing: 0,
                 textTransform: "uppercase",
               }}
             >
-              Toolkit
-            </Typography>
-            <Stack spacing={0.5}>{visibleToolkitItems.map(renderNavItem)}</Stack>
-
-            <Divider sx={{ borderColor: "rgba(255,255,255,0.1)", my: 2 }} />
-          </>
-        ) : null}
-
-        <Typography
-          sx={{
-            px: 2,
-            mb: 1,
-            color: "rgba(255,255,255,0.42)",
-            fontSize: 11,
-            fontWeight: 800,
-            letterSpacing: 1.2,
-            textTransform: "uppercase",
-          }}
-        >
-          Loot Tracker
-        </Typography>
-        <Stack spacing={0.5}>{visibleLootItems.map(renderNavItem)}</Stack>
+              <Box component="span" sx={{ display: "flex", alignItems: "center", gap: 1 }}>
+                {group.label}
+                {group.items.some(isActive) ? (
+                  <Box
+                    component="span"
+                    role="img"
+                    aria-label="Contains current page"
+                    sx={{ width: 7, height: 7, borderRadius: "50%", bgcolor: "secondary.main", flexShrink: 0 }}
+                  />
+                ) : null}
+              </Box>
+              <ExpandMoreIcon sx={{ fontSize: 18, transform: expandedGroup === group.label ? "rotate(180deg)" : "none", transition: "transform 150ms ease" }} />
+            </Box>
+            ) : null}
+            <Collapse in={!group.label || expandedGroup === group.label}>
+              <Stack id={`nav-section-${index}`} spacing={0.5}>{group.items.map(renderNavItem)}</Stack>
+            </Collapse>
+          </Box>
+        ))}
       </Box>
 
       {authSession ? (
