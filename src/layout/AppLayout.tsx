@@ -79,6 +79,7 @@ const lootItems: NavItem[] = [
   { label: "Loot Dashboard", path: "/loot-tracker", icon: InventoryIcon, end: true },
   { label: "New Buy Entry", path: "/loot-tracker/NewBuyEntry", icon: AddCircleIcon },
   { label: "Buy Log", path: "/loot-tracker/BuyLog", icon: ListAltIcon },
+  { label: "Completed Buys", path: "/loot-tracker/CompletedBuys", icon: HistoryIcon },
   {
     label: "Work In Progress",
     path: "/loot-tracker/WorkInProgress",
@@ -193,6 +194,12 @@ export default function AppLayout() {
   const handleNavigation = (link: string) => {
     setAccountMenuOpen(false);
 
+    if (link === "/loot-tracker/NewBuyEntry") {
+      window.open(link, "_blank", "noopener,noreferrer");
+      setSidebarOpen(false);
+      return;
+    }
+
     if (
       isBuyIntakeOnly &&
       !link.startsWith("/loot-tracker/customer") &&
@@ -246,6 +253,7 @@ export default function AppLayout() {
         component="button"
         type="button"
         onClick={() => handleNavigation(item.path)}
+        aria-label={item.path === "/loot-tracker/NewBuyEntry" ? "New Buy Entry (opens in a new tab)" : undefined}
         sx={{
           width: "100%",
           display: "flex",

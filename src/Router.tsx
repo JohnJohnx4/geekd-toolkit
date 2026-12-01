@@ -20,6 +20,7 @@ import "./pages/passwordCallback";
 import AdminControlsPage from "./pages/AdminControlsPage";
 import LootNewBuyEntryPage from "./pages/LootNewBuyEntryPage";
 import LootBuyLogPage from "./pages/LootBuyLogPage";
+import LootCompletedBuysPage from "./pages/LootCompletedBuysPage";
 import LootCustomersPage from "./pages/LootCustomersPage";
 import LootDashboardPage from "./pages/LootDashboardPage";
 import LootAwaitingPickupPage from "./pages/LootAwaitingPickupPage";
@@ -178,6 +179,12 @@ const lootSafeCashLogRoute = createRoute({
   component: LootSafeCashLogPage,
 });
 
+const lootCompletedBuysRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/loot-tracker/CompletedBuys",
+  component: LootCompletedBuysPage,
+});
+
 const lootActivityLogRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/loot-tracker/ActivityLog",
@@ -212,6 +219,7 @@ const routeTree = rootRoute.addChildren([
   lootCustomerPortalRoute,
   lootNewBuyEntryRoute,
   lootBuyLogRoute,
+  lootCompletedBuysRoute,
   lootWorkInProgressRoute,
   lootBuyWorkspaceRoute,
   lootCustomersRoute,

@@ -25,6 +25,8 @@ import {
   TableContainer,
   TableHead,
   TableRow,
+  ToggleButton,
+  ToggleButtonGroup,
   TextField,
   Toolbar,
   Typography,
@@ -39,6 +41,9 @@ import {
   fetchLootBuyLog,
   type LootBuyLogRecord,
   updateLootBuyTransactionWithEvent,
+  fetchLootStaffProfiles,
+  type LootStaffProfileRecord,
+  updateLootPickupWorkflow,
 } from "./reservationSupabase";
 
 type BuyLogSort = "oldest" | "newest" | "pickup_ready";
@@ -338,7 +343,36 @@ const getChangeSummary = (
   return changes;
 };
 
-export default function LootBuyLogPage() {
+export default function LootBuyLogPage({ completedOnly = false }: { completedOnly?: boolean }) {
+  const [view, setView] = useState<"table" | "cards">("table");
+  const [search, setSearch] = useState("");
+  const [typeFilter, setTypeFilter] = useState("");
+  const [dateFrom, setDateFrom] = useState("");
+  const [dateTo, setDateTo] = useState("");
+  const [timeFrom, setTimeFrom] = useState("");
+  const [timeTo, setTimeTo] = useState("");
+  const [staff, setStaff] = useState<LootStaffProfileRecord[]>([]);
+  const [updatingContact, setUpdatingContact] = useState(false);
+  const [preferencesLoaded, setPreferencesLoaded] = useState(false);
+  const preferenceKey = completedOnly ? "geekd.completedBuys.filters" : "geekd.buyLog.filters";
+  useEffect(() => {
+    try {
+      const saved = JSON.parse(sessionStorage.getItem(preferenceKey) || "null");
+      if (saved) {
+        setView(saved.view === "cards" ? "cards" : "table");
+        setSearch(saved.search || ""); setTypeFilter(saved.typeFilter || "");
+        setDateFrom(saved.dateFrom || ""); setDateTo(saved.dateTo || "");
+        setTimeFrom(saved.timeFrom || ""); setTimeTo(saved.timeTo || "");
+      }
+    } catch { /* Ignore unavailable or outdated preferences. */ }
+    setPreferencesLoaded(true);
+    fetchLootStaffProfiles().then(setStaff).catch(() => setStaff([]));
+  }, [preferenceKey]);
+  useEffect(() => {
+    if (!preferencesLoaded) return;
+    try { sessionStorage.setItem(preferenceKey, JSON.stringify({ view, search, typeFilter, dateFrom, dateTo, timeFrom, timeTo })); } catch { /* Storage is optional. */ }
+  }, [preferencesLoaded, preferenceKey, view, search, typeFilter, dateFrom, dateTo, timeFrom, timeTo]);
+  const visibleSections = completedOnly ? sections.filter((section) => section.id === "completed") : sections;
   const { profile } = useEmployeeAuth();
   const [rows, setRows] = useState<LootBuyLogRecord[]>([]);
   const [sectionSorts, setSectionSorts] = useState<Record<BuyLogSectionId, BuyLogSort>>({
@@ -356,7 +390,7 @@ export default function LootBuyLogPage() {
     needs_pricing: true,
     ready_for_pickup: false,
     awaiting_customer: false,
-    completed: false,
+    completed: completedOnly,
     declined: false,
   });
   const [loading, setLoading] = useState(true);
@@ -369,11 +403,21 @@ export default function LootBuyLogPage() {
     );
 
     rows.forEach((row) => {
+      const query = search.trim().toLowerCase();
+      const digits = query.replace(/\D/g, "");
+      if (query && !row.customer_name?.toLowerCase().includes(query) &&
+        !(digits && row.customer_phone?.replace(/\D/g, "").includes(digits))) return;
+      if (typeFilter && row.buy_type !== typeFilter) return;
+      const date = (row.transaction_date || row.submitted_at).slice(0, 10);
+      if ((dateFrom && date < dateFrom) || (dateTo && date > dateTo)) return;
+      const submitted = new Date(row.submitted_at);
+      const time = `${String(submitted.getHours()).padStart(2, "0")}:${String(submitted.getMinutes()).padStart(2, "0")}`;
+      if ((timeFrom && time < timeFrom) || (timeTo && time > timeTo)) return;
       grouped.get(getSectionId(row))?.push(row);
     });
 
     return grouped;
-  }, [rows]);
+  }, [rows, search, typeFilter, dateFrom, dateTo, timeFrom, timeTo]);
 
   const loadRows = async () => {
     setLoading(true);
@@ -445,9 +489,9 @@ export default function LootBuyLogPage() {
               <Stack direction="row" spacing={1.5} alignItems="center">
                 <ListAltIcon color="primary" sx={{ fontSize: 36 }} />
                 <Box>
-                  <Typography variant="h1">Buy Log</Typography>
+                  <Typography variant="h1">{completedOnly ? "Completed Buys" : "Buy Log"}</Typography>
                   <Typography color="text.secondary">
-                    Review customer buys and prioritize the next pickup.
+                    {completedOnly ? "Review completed purchases and transaction details." : "Review customer buys and prioritize the next pickup."}
                   </Typography>
                 </Box>
               </Stack>
@@ -455,6 +499,29 @@ export default function LootBuyLogPage() {
               <Chip label={`${rows.length} buys`} color="primary" variant="outlined" />
             </Stack>
           </Paper>
+
+          <Stack direction={{ xs: "column", md: "row" }} spacing={2} useFlexGap flexWrap="wrap">
+            <ToggleButtonGroup
+              exclusive
+              value={view}
+              onChange={(_, next: "table" | "cards" | null) => { if (next) setView(next); }}
+              size="small"
+              aria-label="Buy display"
+            >
+              <ToggleButton value="table">Table</ToggleButton>
+              <ToggleButton value="cards">Cards</ToggleButton>
+            </ToggleButtonGroup>
+            <TextField label="Search name or phone" value={search} onChange={(event) => setSearch(event.target.value)} fullWidth />
+            <TextField select label="Buy type" value={typeFilter} onChange={(event) => setTypeFilter(event.target.value)} sx={{ minWidth: 180 }}>
+              <MenuItem value="">All types</MenuItem>
+              {[...new Set(rows.map((row) => row.buy_type).filter(Boolean))].sort().map((type) => <MenuItem key={type} value={type}>{type}</MenuItem>)}
+            </TextField>
+            <TextField label="From" type="date" value={dateFrom} onChange={(event) => setDateFrom(event.target.value)} slotProps={{ inputLabel: { shrink: true } }} />
+            <TextField label="To" type="date" value={dateTo} onChange={(event) => setDateTo(event.target.value)} slotProps={{ inputLabel: { shrink: true } }} />
+            <TextField label="Submitted after" type="time" value={timeFrom} onChange={(event) => setTimeFrom(event.target.value)} slotProps={{ inputLabel: { shrink: true } }} />
+            <TextField label="Submitted before" type="time" value={timeTo} onChange={(event) => setTimeTo(event.target.value)} slotProps={{ inputLabel: { shrink: true } }} />
+            <Button onClick={() => { setSearch(""); setTypeFilter(""); setDateFrom(""); setDateTo(""); setTimeFrom(""); setTimeTo(""); }}>Clear</Button>
+          </Stack>
 
           {error ? <Alert severity="error">{error}</Alert> : null}
 
@@ -474,7 +541,7 @@ export default function LootBuyLogPage() {
                 </Typography>
               </Paper>
             ) : (
-              sections.map((section) => {
+              visibleSections.map((section) => {
                 const sectionRows = sortRows(
                   rowsBySection.get(section.id) ?? [],
                   sectionSorts[section.id]
@@ -557,6 +624,61 @@ export default function LootBuyLogPage() {
                           <Typography color="text.secondary">
                             No buys in this status.
                           </Typography>
+                        </Box>
+                      ) : view === "cards" ? (
+                        <Box sx={{ display: "grid", gridTemplateColumns: { xs: "1fr", sm: "repeat(2, minmax(0, 1fr))", xl: "repeat(3, minmax(0, 1fr))" }, gap: 2, p: 2 }}>
+                          {sectionRows.map((row) => (
+                            <Paper key={row.id} variant="outlined" sx={{ p: 2, minWidth: 0 }}>
+                            <Box
+                              key={row.id}
+                              component="button"
+                              type="button"
+                              onClick={() => openEditDialog(row)}
+                              sx={{ p: 2, border: "1px solid", borderColor: "divider", borderRadius: 2, bgcolor: "background.paper", color: "text.primary", font: "inherit", textAlign: "left", cursor: "pointer", minWidth: 0, overflowWrap: "anywhere", "&:hover": { borderColor: "primary.main", bgcolor: "action.hover" }, "&:focus-visible": { outline: "2px solid", outlineColor: "primary.main", outlineOffset: 2 } }}
+                            >
+                              <Stack spacing={1.5}>
+                                {row.photo_urls?.[0] ? <Box component="img" src={row.photo_urls[0]} alt="Buy cards" loading="lazy" sx={{ width: "100%", height: 160, objectFit: "contain" }} /> : null}
+                                <Box>
+                                  <Typography fontWeight={800}>{row.customer_name || "Unknown customer"}</Typography>
+                                  <Typography variant="body2" color="text.secondary">{formatPhone(row.customer_phone)}</Typography>
+                                </Box>
+                                <Typography>{row.buy_type || "Unspecified"}</Typography>
+                                <Typography variant="body2" color="text.secondary">Intake: {row.accepted_by_staff_ids.map((id) => staff.find((person) => person.id === id)?.display_name || "Unknown staff").join(", ") || "Not recorded"}</Typography>
+                                <Typography variant="body2" color="text.secondary">Priced by: {row.priced_by_staff_ids.map((id) => staff.find((person) => person.id === id)?.display_name || "Unknown staff").join(", ") || "Not assigned"}</Typography>
+                                <Box>
+                                  <Typography variant="body2" color="text.secondary">Priced value</Typography>
+                                  <Typography fontWeight={800}>{formatMoney(row.total_appraised_value)}</Typography>
+                                </Box>
+                                {row.bulk_appraised_value || row.bulk_cash_offer ? <Typography variant="body2" color="text.secondary">Includes bulk cards</Typography> : null}
+                                {!isCardSupervisorView ? (
+                                  <>
+                                    <Typography variant="body2">Cash offer: {formatMoney(row.total_cash_offer)}</Typography>
+                                    <Stack direction="row" gap={0.75} flexWrap="wrap">
+                                      <Chip size="small" label={getContactLabel(row.contact_status)} variant="outlined" />
+                                      <Chip size="small" label={getDecisionLabel(row.customer_decision)} />
+                                    </Stack>
+                                    <Typography variant="body2" color="text.secondary">{formatDate(row.transaction_date || row.submitted_at)}</Typography>
+                                    {row.notes ? <Typography variant="body2" sx={{ whiteSpace: "pre-wrap" }}>{row.notes}</Typography> : null}
+                                  </>
+                                ) : null}
+                              </Stack>
+                            </Box>
+                            {!["completed", "declined"].includes(section.id) ? (
+                              <Stack direction="row" spacing={1} sx={{ mt: 1 }}>
+                                {(["contacted_awaiting_pickup", "no_answer"] as const).map((status) => (
+                                  <Button key={status} size="small" disabled={updatingContact || row.contact_status === status} onClick={async () => {
+                                    setUpdatingContact(true); setError(null);
+                                    try {
+                                      await updateLootPickupWorkflow(row, { contact_status: status }, { action: "customer_contact_updated", description: `Contact status changed to ${getContactLabel(status)}`, actor_label: profile?.display_name });
+                                      await loadRows();
+                                    } catch (error) { setError(error instanceof Error ? error.message : "Unable to update contact status."); }
+                                    finally { setUpdatingContact(false); }
+                                  }}>{status === "no_answer" ? "No answer" : "Contacted"}</Button>
+                                ))}
+                              </Stack>
+                            ) : null}
+                            </Paper>
+                          ))}
                         </Box>
                       ) : (
                         <TableContainer>
