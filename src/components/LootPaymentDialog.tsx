@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Alert, Button, Dialog, DialogActions, DialogContent, DialogTitle, Stack, TextField, Typography } from "@mui/material";
-import { completeLootBuyPaymentPlan, fetchLootChecksForBuy, type LootBuyLogRecord, type LootCheckEntryRecord } from "../pages/reservationSupabase";
+import { authorizeLootBuy, hasEmployeePermission, completeLootBuyPaymentPlan, fetchLootChecksForBuy, type LootBuyLogRecord, type LootCheckEntryRecord } from "../pages/reservationSupabase";
 
 const cents = (value: string | number) => Math.round(Number(value) * 100);
 
@@ -14,6 +14,9 @@ export default function LootPaymentDialog({ buy, actorLabel, onClose, onComplete
   const [paymentsLoaded, setPaymentsLoaded] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
+  const [canApprove, setCanApprove] = useState(false);
+  const [approvalMessage, setApprovalMessage] = useState("");
+  useEffect(() => { hasEmployeePermission("high_value_approval").then(setCanApprove).catch(() => setCanApprove(false)); }, []);
   useEffect(() => {
     let active = true;
     fetchLootChecksForBuy(buy.id).then((entries) => {
@@ -34,6 +37,13 @@ export default function LootPaymentDialog({ buy, actorLabel, onClose, onComplete
     <DialogContent><Stack spacing={2} sx={{ pt: 1 }}>
       <Typography>Agreed payout: ${Number(buy.total_cash_offer).toFixed(2)}</Typography>
       {error ? <Alert severity="error">{error}</Alert> : null}
+      {approvalMessage ? <Alert severity="success">{approvalMessage}</Alert> : null}
+      {canApprove ? <Button disabled={saving || loading} onClick={async () => {
+        setSaving(true); setError("");
+        try { await authorizeLootBuy(buy.id); setApprovalMessage("Current payout authorized."); }
+        catch (error) { setError(error instanceof Error ? error.message : "Unable to authorize."); }
+        finally { setSaving(false); }
+      }}>Authorize current payout</Button> : null}
       {loading ? <Typography>Loading linked payments...</Typography> : <>
         <TextField label="Cash amount" type="number" value={cash} disabled={saving} onChange={(event) => setCash(event.target.value)} slotProps={{ htmlInput: { min: 0, step: "0.01" } }} />
         {existing.map((entry) => <Typography key={entry.id}>Linked check #{entry.check_number}: ${Number(entry.amount).toFixed(2)} ({entry.status})</Typography>)}

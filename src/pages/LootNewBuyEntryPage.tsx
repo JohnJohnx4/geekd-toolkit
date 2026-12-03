@@ -5,6 +5,10 @@ import {
   Box,
   Button,
   Chip,
+  Checkbox,
+  ListSubheader,
+  ListItemText,
+  MenuItem,
   CircularProgress,
   Container,
   Dialog,
@@ -21,9 +25,12 @@ import AddCircleIcon from "@mui/icons-material/AddCircle";
 import CheckCircleIcon from "@mui/icons-material/CheckCircle";
 
 import { useEmployeeAuth } from "../hooks/useEmployeeAuth";
+import { BuyPhotoInput } from "../components/LootBuyPhotos";
+import type { PendingBuyPhoto } from "../utils/buyPhotos";
 import {
   assignLootBuyForPricing,
   createLootBuyEntry,
+  saveLootBuyPhotos,
   fetchActiveLootBuyCategories,
   fetchLootCustomerByPhone,
   fetchLootBuyLogRecord,
@@ -39,7 +46,7 @@ type BuyEntryForm = {
   customerName: string;
   customerPhone: string;
   customerIdNumber: string;
-  buyType: string;
+  buyType: string[];
   cardCount: string;
   notes: string;
 };
@@ -49,7 +56,7 @@ const initialForm: BuyEntryForm = {
   customerName: "",
   customerPhone: "",
   customerIdNumber: "",
-  buyType: "",
+  buyType: [],
   cardCount: "",
   notes: "",
 };
@@ -82,7 +89,11 @@ export default function LootNewBuyEntryPage() {
   const [submitted, setSubmitted] = useState(false);
   const [submittedBuy, setSubmittedBuy] = useState<LootBuyLogRecord | null>(null);
   const [cancelOpen, setCancelOpen] = useState(false);
+  const [unmatchedPhone, setUnmatchedPhone] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [photos, setPhotos] = useState<PendingBuyPhoto[]>([]);
+  const [preparingPhotos, setPreparingPhotos] = useState(false);
+  const [createdBuyId, setCreatedBuyId] = useState<string | null>(null);
 
   useEffect(() => {
     let mounted = true;
@@ -96,10 +107,6 @@ export default function LootNewBuyEntryPage() {
         if (!mounted) return;
 
         setCategories(rows);
-        setForm((previous) => ({
-          ...previous,
-          buyType: previous.buyType || rows[0]?.name || "Sealed Product",
-        }));
       } catch (loadError) {
         if (!mounted) return;
         setError(
@@ -120,15 +127,17 @@ export default function LootNewBuyEntryPage() {
   }, []);
 
   const buyTypeOptions = useMemo(() => {
-    const names = categories.map((category) => category.name);
-    return names.includes("Sealed Product") ? names : [...names, "Sealed Product"];
+    return categories.flatMap((category) => (["singles", "sealed"] as const).map((format) => ({
+      value: `${category.id}:${format}`, category_id: category.id, format,
+      label: `${category.name} - ${format === "singles" ? "Singles" : "Sealed Product"}`,
+    })));
   }, [categories]);
 
   const phoneDigits = normalizePhone(form.customerPhone);
   const canSave =
     form.customerName.trim().length > 0 &&
     phoneDigits.length === 10 &&
-    form.buyType.trim().length > 0;
+    form.buyType.length > 0 && form.buyType.every((value) => buyTypeOptions.some((option) => option.value === value));
 
   const updateForm = <Key extends keyof BuyEntryForm>(
     key: Key,
@@ -154,7 +163,7 @@ export default function LootNewBuyEntryPage() {
     const lookupDigits = normalizePhone(lookupPhone);
 
     if (lookupDigits.length !== 10) {
-      setError("Enter a 10 digit phone number to look up your profile.");
+      setError("Enter a 10 digit phone number to find the customer.");
       return;
     }
 
@@ -166,9 +175,7 @@ export default function LootNewBuyEntryPage() {
       const customer = await fetchLootCustomerByPhone(lookupDigits);
 
       if (!customer) {
-        setError(
-          "We could not find that phone number. Please choose New seller to continue."
-        );
+        setUnmatchedPhone(lookupDigits);
         return;
       }
 
@@ -192,7 +199,7 @@ export default function LootNewBuyEntryPage() {
   };
 
   const handleSubmit = async () => {
-    if (!canSave) return;
+    if (!canSave || saving || preparingPhotos) return;
 
     setSaving(true);
     setError(null);
@@ -206,21 +213,28 @@ export default function LootNewBuyEntryPage() {
       .join("\n");
 
     try {
-      const created = await createLootBuyEntry({
+      const created = createdBuyId ? { id: createdBuyId } : await createLootBuyEntry({
         customer_name: form.customerName,
         customer_phone: phoneDigits,
         customer_id_number: form.customerIdNumber || null,
         date: today(),
-        buy_type: form.buyType,
+        buy_type: buyTypeOptions.filter((option) => form.buyType.includes(option.value)).map((option) => option.label).join(", "),
+        buy_items: buyTypeOptions.filter((option) => form.buyType.includes(option.value)).map(({ category_id, format }) => ({ category_id, format })),
         staff_profile_id: profile?.staff_profile_id || null,
         notes,
       });
+      setCreatedBuyId(created.id);
+      await saveLootBuyPhotos(created.id, photos);
       const createdSummary = await fetchLootBuyLogRecord(created.id);
+      setCreatedBuyId(null);
+      setPhotos([]);
       setForm({
         ...initialForm,
-        buyType: buyTypeOptions[0] || "",
+        buyType: [],
       });
       setSubmittedBuy(createdSummary);
+      setMatchedCustomer(null);
+      setLookupPhone("");
       setSubmitted(true);
     } catch (saveError) {
       setError(
@@ -262,28 +276,28 @@ export default function LootNewBuyEntryPage() {
       <Container maxWidth="md" sx={{ py: { xs: 2.5, md: 5 } }}>
         <Stack spacing={3}>
           <Paper sx={{ p: { xs: 2.5, md: 4 } }}>
-            <Stack spacing={1.5} alignItems="center" textAlign="center">
+            <Stack spacing={1.5} alignItems="flex-start">
               <AddCircleIcon color="primary" sx={{ fontSize: 42 }} />
               <Chip label="Geek'd Buy Intake" color="primary" variant="outlined" />
               <Box>
-                <Typography variant="h1">Tell us about your cards</Typography>
+                <Typography variant="h1">New Buy Entry</Typography>
                 <Typography color="text.secondary" sx={{ maxWidth: 620, mt: 1 }}>
-                  Please enter your information so our card supervisor can review
-                  the items you want to sell.
+                  Record the customer and items being sold, then add the buy to the pricing queue.
                 </Typography>
               </Box>
+              {!submitted ? <Button variant="outlined" onClick={() => setCancelOpen(true)} disabled={saving}>Cancel buy entry</Button> : null}
             </Stack>
           </Paper>
 
           {error ? <Alert severity="error">{error}</Alert> : null}
+          {createdBuyId && !saving ? <Alert severity="warning">The buy is saved, but its photos or summary could not finish saving. Press Retry to finish without creating another buy.</Alert> : null}
           {submitted ? (
             <Paper sx={{ p: { xs: 3, md: 5 }, textAlign: "center" }}>
               <Stack spacing={2} alignItems="center">
                 <CheckCircleIcon color="success" sx={{ fontSize: 58 }} />
-                <Typography variant="h1">You're all set.</Typography>
+                <Typography variant="h2">Buy entry saved</Typography>
                 <Typography color="text.secondary" sx={{ maxWidth: 560 }}>
-                  Please pass the device back to the Geek'd employee. They will
-                  confirm your buy entry and let you know the next step.
+                  The buy is in the pricing queue. Start pricing now or return to the dashboard.
                 </Typography>
                 <Stack direction={{ xs: "column", sm: "row" }} spacing={1}>
                   <Button
@@ -291,13 +305,13 @@ export default function LootNewBuyEntryPage() {
                     onClick={handleStartOnTheSpotBuy}
                     disabled={startingOnTheSpot || !submittedBuy}
                   >
-                    {startingOnTheSpot ? "Starting..." : "Start on-the-spot buy"}
+                    {startingOnTheSpot ? "Starting..." : "Start pricing this buy"}
                   </Button>
                   <Button
                     variant="outlined"
                     onClick={() => navigate({ to: "/loot-tracker" })}
                   >
-                    Return to employee dashboard
+                    Return to dashboard
                   </Button>
                   <Button
                     variant="text"
@@ -326,7 +340,7 @@ export default function LootNewBuyEntryPage() {
               <Stack spacing={2.5}>
                 <Stack spacing={1}>
                   <Typography fontWeight={800}>
-                    Have you sold cards to Geek&apos;d before?
+                    Customer
                   </Typography>
                   <Box
                     sx={{
@@ -338,6 +352,7 @@ export default function LootNewBuyEntryPage() {
                     <Button
                       variant={form.customerType === "existing" ? "contained" : "outlined"}
                       onClick={() => setCustomerType("existing")}
+                      disabled={saving || lookupLoading || Boolean(createdBuyId)}
                       size="large"
                     >
                       Existing seller
@@ -345,6 +360,7 @@ export default function LootNewBuyEntryPage() {
                     <Button
                       variant={form.customerType === "new" ? "contained" : "outlined"}
                       onClick={() => setCustomerType("new")}
+                      disabled={saving || lookupLoading || Boolean(createdBuyId)}
                       size="large"
                     >
                       New seller
@@ -356,16 +372,16 @@ export default function LootNewBuyEntryPage() {
                   <Paper variant="outlined" sx={{ p: 2 }}>
                     <Stack spacing={2}>
                       <Box>
-                        <Typography variant="h2">Find your profile</Typography>
+                        <Typography variant="h2">Find customer</Typography>
                         <Typography color="text.secondary">
-                          Enter the phone number you used the last time you sold
-                          cards to us.
+                          Search using the customer's phone number.
                         </Typography>
                       </Box>
                       <Stack direction={{ xs: "column", sm: "row" }} spacing={1}>
                         <TextField
                           label="Phone number"
                           value={lookupPhone}
+                          disabled={lookupLoading || saving || Boolean(createdBuyId)}
                           onChange={(event) =>
                             setLookupPhone(formatPhoneInput(event.target.value))
                           }
@@ -375,15 +391,14 @@ export default function LootNewBuyEntryPage() {
                         <Button
                           variant="contained"
                           onClick={handleLookupCustomer}
-                          disabled={lookupLoading}
+                          disabled={lookupLoading || saving || Boolean(createdBuyId)}
                         >
                           {lookupLoading ? "Searching..." : "Search"}
                         </Button>
                       </Stack>
                       {matchedCustomer ? (
                         <Alert severity="success">
-                          Found {matchedCustomer.name}. Please confirm what you
-                          are selling below.
+                          Found {matchedCustomer.name}. Confirm the buy details below.
                         </Alert>
                       ) : null}
                     </Stack>
@@ -393,7 +408,7 @@ export default function LootNewBuyEntryPage() {
                 {form.customerType === "existing" && !matchedCustomer ? (
                   <Paper variant="outlined" sx={{ p: 2, textAlign: "center" }}>
                     <Typography color="text.secondary">
-                      Search for your phone number before entering the buy
+                      Search for the customer's phone number before entering the buy
                       details, or choose New seller.
                     </Typography>
                   </Paper>
@@ -401,6 +416,7 @@ export default function LootNewBuyEntryPage() {
 
                 {form.customerType === "new" || matchedCustomer ? (
                   <>
+                  <Box component="fieldset" disabled={saving || Boolean(createdBuyId)} sx={{ border: 0, p: 0, m: 0, minWidth: 0, display: 'grid', gap: 2.5 }}>
                   <Box
                     sx={{
                       display: "grid",
@@ -409,7 +425,7 @@ export default function LootNewBuyEntryPage() {
                     }}
                   >
                   <TextField
-                    label="Your name"
+                    label="Customer name"
                     value={form.customerName}
                     onChange={(event) =>
                       updateForm("customerName", event.target.value)
@@ -419,7 +435,7 @@ export default function LootNewBuyEntryPage() {
                     fullWidth
                   />
                   <TextField
-                    label="Your phone number"
+                    label="Customer phone number"
                     value={form.customerPhone}
                     onChange={(event) =>
                       updateForm("customerPhone", formatPhoneInput(event.target.value))
@@ -446,18 +462,24 @@ export default function LootNewBuyEntryPage() {
                   />
                   <TextField
                     select
-                    label="What are you selling?"
+                    label="Items being sold"
                     value={form.buyType}
-                    onChange={(event) => updateForm("buyType", event.target.value)}
-                    SelectProps={{ native: true }}
+                    onChange={(event) => updateForm("buyType", typeof event.target.value === "string" ? event.target.value.split(",") : event.target.value)}
+                    SelectProps={{ multiple: true, renderValue: (selected) => buyTypeOptions.filter((option) => (selected as string[]).includes(option.value)).map((option) => option.label).join(", "), MenuProps: { PaperProps: { sx: { maxHeight: 360 } } } }}
+                    helperText={categories.length ? "Select all games and product types included in this buy." : "No games are currently enabled for buying in Admin Controls."}
+                    disabled={!categories.length}
                     required
                     fullWidth
                   >
-                    {buyTypeOptions.map((option) => (
-                      <option key={option} value={option}>
-                        {option}
-                      </option>
-                    ))}
+                    {categories.flatMap((category) => [
+                      <ListSubheader key={category.id}>{category.name}</ListSubheader>,
+                      ...buyTypeOptions.filter((option) => option.category_id === category.id).map((option) => (
+                        <MenuItem key={option.value} value={option.value}>
+                          <Checkbox checked={form.buyType.includes(option.value)} />
+                          <ListItemText primary={option.format === "singles" ? "Singles" : "Sealed Product"} />
+                        </MenuItem>
+                      )),
+                    ])}
                   </TextField>
                   <TextField
                     label="About how many cards or items?"
@@ -469,13 +491,15 @@ export default function LootNewBuyEntryPage() {
                   </Box>
 
                   <TextField
-                    label="Anything else we should know?"
+                  label="Buy notes"
                     value={form.notes}
                     onChange={(event) => updateForm("notes", event.target.value)}
                     multiline
                     minRows={4}
                     fullWidth
                   />
+                  <BuyPhotoInput photos={photos} onChange={setPhotos} disabled={saving || Boolean(createdBuyId)} onBusyChange={setPreparingPhotos} />
+                  </Box>
 
                   <Stack direction="row" justifyContent="flex-end">
                     <Stack direction={{ xs: "column", sm: "row" }} spacing={1}>
@@ -491,9 +515,9 @@ export default function LootNewBuyEntryPage() {
                         variant="contained"
                         size="large"
                         onClick={handleSubmit}
-                        disabled={!canSave || saving}
+                        disabled={!canSave || saving || preparingPhotos}
                       >
-                        {saving ? "Submitting..." : "Submit Buy Information"}
+                        {saving ? "Saving..." : createdBuyId ? "Retry" : "Save buy entry"}
                       </Button>
                     </Stack>
                   </Stack>
@@ -505,6 +529,25 @@ export default function LootNewBuyEntryPage() {
         </Stack>
       </Container>
 
+      <Dialog open={unmatchedPhone !== null} onClose={() => setUnmatchedPhone(null)} maxWidth="xs" fullWidth aria-labelledby="seller-not-found-title">
+        <DialogTitle id="seller-not-found-title">Seller not found</DialogTitle>
+        <DialogContent>
+          <DialogContentText>
+            No seller was found with {formatPhoneInput(unmatchedPhone || "")}. Create a new seller or try a different phone number?
+          </DialogContentText>
+        </DialogContent>
+        <DialogActions sx={{ flexWrap: "wrap", gap: 1 }}>
+          <Button onClick={() => setUnmatchedPhone(null)}>Try another number</Button>
+          <Button variant="contained" onClick={() => {
+            const phone = unmatchedPhone;
+            if (!phone) return;
+            setCustomerType("new");
+            setForm((previous) => ({ ...previous, customerPhone: formatPhoneInput(phone) }));
+            setUnmatchedPhone(null);
+          }}>Create new seller</Button>
+        </DialogActions>
+      </Dialog>
+
       <Dialog
         open={cancelOpen}
         onClose={() => setCancelOpen(false)}
@@ -514,8 +557,7 @@ export default function LootNewBuyEntryPage() {
         <DialogTitle>Cancel buy entry?</DialogTitle>
         <DialogContent>
           <DialogContentText>
-            This will discard the current buy entry. Please pass the device back
-            to the Geek&apos;d employee before continuing.
+            {createdBuyId ? "The buy has already been saved. Leaving now will discard any photos that have not finished uploading." : "This will discard the current buy entry and return to the dashboard."}
           </DialogContentText>
         </DialogContent>
         <DialogActions>

@@ -33,6 +33,7 @@ import {
   fetchLootCustomerSummary,
   type LootCustomerSummaryRecord,
   updateLootCustomerWithEvent,
+  linkLootCustomerAccount,
 } from "./reservationSupabase";
 
 const dateFormatter = new Intl.DateTimeFormat("en-US", {
@@ -357,6 +358,8 @@ function CustomerEditDialog({
   const [editForm, setEditForm] = useState<CustomerEditForm | null>(null);
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
+  const [accountEmail, setAccountEmail] = useState("");
+  const [accountMessage, setAccountMessage] = useState("");
   const [discardConfirmOpen, setDiscardConfirmOpen] = useState(false);
   const [saveConfirmOpen, setSaveConfirmOpen] = useState(false);
   const editChangeSummary = useMemo(
@@ -371,6 +374,7 @@ function CustomerEditDialog({
 
   useEffect(() => {
     if (!customer) {
+      setAccountEmail(""); setAccountMessage("");
       setEditForm(null);
       setSaving(false);
       setSaveError(null);
@@ -524,6 +528,21 @@ function CustomerEditDialog({
           {editForm ? (
             <Box sx={{ flex: 1, overflowY: "auto", p: { xs: 2, md: 3 } }}>
               <Stack spacing={2.5}>
+                <Paper sx={{ p: 2 }}>
+                  <Stack spacing={1.5}>
+                    <Typography variant="h2">Customer account</Typography>
+                    <Typography variant="body2" color="text.secondary">Confirm the customer's identity and verified email before linking their buy history.</Typography>
+                    {accountMessage ? <Alert severity="success">{accountMessage}</Alert> : null}
+                    <TextField label="Verified account email" type="email" value={accountEmail} onChange={(event) => setAccountEmail(event.target.value)} />
+                    <Button disabled={saving || !accountEmail.trim()} onClick={async () => {
+                      if (!customer) return;
+                      setSaving(true); setSaveError(null); setAccountMessage("");
+                      try { await linkLootCustomerAccount(customer.id, accountEmail); setAccountMessage("Account linked. The customer can now view their buys."); }
+                      catch (error) { setSaveError(error instanceof Error ? error.message : "Unable to link account."); }
+                      finally { setSaving(false); }
+                    }}>Link account</Button>
+                  </Stack>
+                </Paper>
                 <Paper sx={{ p: { xs: 2, md: 2.5 } }}>
                   <Stack spacing={1}>
                     <Typography variant="h1">Edit Customer</Typography>

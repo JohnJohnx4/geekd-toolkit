@@ -143,8 +143,7 @@ export default function LootDashboardPage() {
   const [startingId, setStartingId] = useState<string | null>(null);
   const showFinancialStats =
     profile?.role === "manager" ||
-    profile?.role === "owner" ||
-    profile?.role === "admin";
+    profile?.role === "super_admin";
 
   const loadRows = async () => {
     setLoading(true);

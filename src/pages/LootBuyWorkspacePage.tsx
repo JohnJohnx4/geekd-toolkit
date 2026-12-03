@@ -21,6 +21,7 @@ import SaveIcon from "@mui/icons-material/Save";
 import SearchIcon from "@mui/icons-material/Search";
 
 import { useEmployeeAuth } from "../hooks/useEmployeeAuth";
+import { LootBuyPhotos } from "../components/LootBuyPhotos";
 import {
   completeLootBuyPricing,
   fetchLootBuyLogRecord,
@@ -291,6 +292,7 @@ export default function LootBuyWorkspacePage() {
                     </Stack>
                     <Box>
                       <Typography variant="h2">{row.customer_name}</Typography>
+                      <LootBuyPhotos transactionId={row.id} legacyPhotos={row.photo_urls} />
                       <Typography color="text.secondary">
                         {formatPhone(row.customer_phone)}
                       </Typography>

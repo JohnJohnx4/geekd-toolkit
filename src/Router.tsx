@@ -155,6 +155,18 @@ const lootWorkInProgressRoute = createRoute({
   component: LootWorkInProgressPage,
 });
 
+const lootNotStartedRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/loot-tracker/BuyLog/NotStarted",
+  component: () => <LootBuyLogPage sectionId="needs_pricing" />,
+});
+
+const lootInProgressLogRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/loot-tracker/BuyLog/InProgress",
+  component: () => <LootBuyLogPage sectionId="in_progress" />,
+});
+
 const lootBuyWorkspaceRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/loot-tracker/WorkInProgress/$buyId",
@@ -219,6 +231,8 @@ const routeTree = rootRoute.addChildren([
   lootCustomerPortalRoute,
   lootNewBuyEntryRoute,
   lootBuyLogRoute,
+  lootNotStartedRoute,
+  lootInProgressLogRoute,
   lootCompletedBuysRoute,
   lootWorkInProgressRoute,
   lootBuyWorkspaceRoute,

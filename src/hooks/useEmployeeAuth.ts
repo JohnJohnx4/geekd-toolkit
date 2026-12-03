@@ -8,6 +8,7 @@ import {
   sendReservationsPasswordReset,
   setReservationsAccessToken,
   signInReservationsUser,
+  verifyUnifiedLoginCode,
   signOutReservationsUser,
   type ReservationAuthSession,
   type ReservationProfileRecord,
@@ -325,6 +326,12 @@ export const useEmployeeAuth = () => {
   };
 
   return {
+    loginWithCode: async (email: string, code: string) => {
+      const session = await verifyUnifiedLoginCode(email, code);
+      persistSession(session);
+      await loadProfile(session);
+      return session;
+    },
     authSession,
     profile,
     loading,

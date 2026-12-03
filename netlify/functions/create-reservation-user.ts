@@ -22,22 +22,22 @@ type ReservationProfile = {
 };
 
 type EmployeeRole =
-  | "buy_intake"
+  | "guest"
   | "staff"
   | "lead"
   | "card_supervisor"
   | "manager"
   | "owner"
-  | "admin";
+  | "super_admin";
 
 const EMPLOYEE_ROLES = new Set<EmployeeRole>([
-  "buy_intake",
+  "guest",
   "staff",
   "lead",
   "card_supervisor",
   "manager",
   "owner",
-  "admin",
+  "super_admin",
 ]);
 
 const jsonResponse = (statusCode: number, body: unknown) => ({
@@ -94,11 +94,9 @@ const parseBody = (body: string | null) => {
     email,
     password,
     displayName,
-    isAdmin: Boolean(parsed.is_admin),
+    isAdmin: ["manager", "super_admin"].includes(parsed.role || ""),
     role:
-      Boolean(parsed.is_admin) || parsed.role === "admin"
-        ? "admin"
-        : EMPLOYEE_ROLES.has(parsed.role as EmployeeRole)
+      EMPLOYEE_ROLES.has(parsed.role as EmployeeRole)
           ? (parsed.role as EmployeeRole)
           : "staff",
     isActive: parsed.is_active ?? true,
@@ -276,6 +274,11 @@ export const handler = async (event: NetlifyEvent) => {
     const requester = await readRequester(supabaseUrl, publishableKey, token);
 
     await readRequesterProfile(supabaseUrl, secretKey, requester.id);
+    const roleAuthorization = await fetch(`${supabaseUrl}/rest/v1/rpc/can_assign_employee_role`, {
+      method: "POST", headers: { apikey: publishableKey, Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+      body: JSON.stringify({ p_role: input.role }),
+    });
+    if (!roleAuthorization.ok || await roleAuthorization.json() !== true) return textResponse(403, "You cannot assign this role.");
 
     const user = await createAuthUser(
       supabaseUrl,

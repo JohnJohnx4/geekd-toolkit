@@ -1,257 +1,46 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
-import {
-  Alert,
-  Box,
-  Button,
-  Container,
-  Paper,
-  Stack,
-  TextField,
-  Typography,
-} from "@mui/material";
-import StorefrontIcon from "@mui/icons-material/Storefront";
-import SearchIcon from "@mui/icons-material/Search";
-import HistoryIcon from "@mui/icons-material/History";
-import AssignmentIcon from "@mui/icons-material/Assignment";
-import LoginIcon from "@mui/icons-material/Login";
-import LockResetIcon from "@mui/icons-material/LockReset";
-
+import { Alert, Box, Button, Chip, Container, Paper, Stack, Typography } from "@mui/material";
+import UnifiedLoginPanel from "../components/UnifiedLoginPanel";
 import { useEmployeeAuth } from "../hooks/useEmployeeAuth";
-
-const portalActions = [
-  {
-    title: "Check Buy Status",
-    description: "Look up the status of a buy already submitted to the store.",
-    icon: SearchIcon,
-  },
-  {
-    title: "View Buy History",
-    description: "Review previous buys attached to your phone number.",
-    icon: HistoryIcon,
-  },
-  {
-    title: "Card Interest Request",
-    description: "Tell us what you have and we can review whether the store is interested.",
-    icon: AssignmentIcon,
-  },
-];
+import { fetchCustomerPortal, type CustomerPortalData } from "./reservationSupabase";
 
 export default function LootCustomerPortalPage() {
+  const { authSession, profile, loading, logout } = useEmployeeAuth();
   const navigate = useNavigate();
-  const {
-    authSession,
-    authLoading,
-    error,
-    message,
-    isConfigured,
-    setError,
-    login,
-    requestPasswordReset,
-  } = useEmployeeAuth();
-  const [loginOpen, setLoginOpen] = useState(false);
-  const [loginForm, setLoginForm] = useState({ email: "", password: "" });
-
-  const handleLogin = async () => {
-    if (!loginForm.email.trim() || !loginForm.password) {
-      setError("Enter your email and password.");
-      return;
-    }
-
-    try {
-      await login(loginForm.email, loginForm.password);
-      setLoginForm({ email: "", password: "" });
-      navigate({ to: "/loot-tracker" });
-    } catch {
-      // The auth hook owns the displayed error.
-    }
-  };
-
-  return (
-    <Box sx={{ minHeight: "100vh", bgcolor: "#f4f6f8" }}>
-      <Container maxWidth="lg" sx={{ py: { xs: 2.5, md: 4 } }}>
-        <Stack spacing={3}>
-          <Paper sx={{ p: { xs: 2.5, md: 4 } }}>
-            <Stack spacing={1.5} alignItems="flex-start">
-              <StorefrontIcon color="primary" sx={{ fontSize: 42 }} />
-              <Typography variant="h1">Geek'd Customer Portal</Typography>
-              <Typography color="text.secondary" sx={{ maxWidth: 760 }}>
-                Customer-facing buy tools will live here as the toolkit-native
-                flow replaces the old Loot Tracker app.
-              </Typography>
-            </Stack>
-          </Paper>
-
-          <Box
-            sx={{
-              display: "grid",
-              gridTemplateColumns: { xs: "1fr", md: "repeat(3, 1fr)" },
-              gap: 2,
-            }}
-          >
-            {portalActions.map((action) => {
-              const Icon = action.icon;
-
-              return (
-                <Paper key={action.title} sx={{ p: 2.5 }}>
-                  <Stack spacing={1.5}>
-                    <Box
-                      sx={{
-                        width: 44,
-                        height: 44,
-                        borderRadius: 2,
-                        bgcolor: "rgba(11, 30, 79, 0.1)",
-                        color: "primary.main",
-                        display: "grid",
-                        placeItems: "center",
-                      }}
-                    >
-                      <Icon />
-                    </Box>
-                    <Typography variant="h2">{action.title}</Typography>
-                    <Typography color="text.secondary">{action.description}</Typography>
-                    <Button variant="outlined" disabled>
-                      Coming Soon
-                    </Button>
-                  </Stack>
-                </Paper>
-              );
-            })}
-          </Box>
-
-          <Box
-            sx={{
-              pt: 1,
-              display: "flex",
-              justifyContent: "center",
-            }}
-          >
-            {authSession ? (
-              <Stack
-                direction="row"
-                spacing={1}
-                alignItems="center"
-                sx={{ color: "text.secondary" }}
-              >
-                <Typography sx={{ fontSize: 12 }}>Employee signed in.</Typography>
-                <Button
-                  variant="text"
-                  size="small"
-                  onClick={() => navigate({ to: "/loot-tracker" })}
-                  sx={{ minHeight: 0, py: 0.25, fontSize: 12 }}
-                >
-                  Open dashboard
-                </Button>
-              </Stack>
-            ) : (
-              <Stack spacing={1.25} sx={{ width: "100%", maxWidth: 520 }}>
-                {!loginOpen ? (
-                  <Box sx={{ textAlign: "center" }}>
-                    <Button
-                      variant="text"
-                      size="small"
-                      startIcon={<LoginIcon fontSize="small" />}
-                      onClick={() => setLoginOpen(true)}
-                      sx={{
-                        color: "text.secondary",
-                        fontSize: 12,
-                        minHeight: 0,
-                        py: 0.25,
-                      }}
-                    >
-                      Employee login
-                    </Button>
-                  </Box>
-                ) : null}
-
-                {loginOpen ? (
-                  <Paper variant="outlined" sx={{ p: 1.5 }}>
-                    <Stack spacing={1.25}>
-                    {!isConfigured ? (
-                      <Alert severity="warning">
-                        Supabase is not configured. Add the employee auth
-                        environment variables before employees can log in.
-                      </Alert>
-                    ) : null}
-                    {message ? <Alert severity="success">{message}</Alert> : null}
-                    {error ? <Alert severity="error">{error}</Alert> : null}
-
-                    <Box
-                      sx={{
-                        display: "grid",
-                        gridTemplateColumns: { xs: "1fr", md: "1fr 1fr" },
-                        gap: 2,
-                      }}
-                    >
-                      <TextField
-                        label="Employee email"
-                        type="email"
-                        value={loginForm.email}
-                        onChange={(event) =>
-                          setLoginForm((previous) => ({
-                            ...previous,
-                            email: event.target.value,
-                          }))
-                        }
-                        fullWidth
-                      />
-                      <TextField
-                        label="Password"
-                        type="password"
-                        value={loginForm.password}
-                        onChange={(event) =>
-                          setLoginForm((previous) => ({
-                            ...previous,
-                            password: event.target.value,
-                          }))
-                        }
-                        onKeyDown={(event) => {
-                          if (event.key === "Enter") {
-                            handleLogin();
-                          }
-                        }}
-                        fullWidth
-                      />
-                    </Box>
-
-                    <Stack direction={{ xs: "column", sm: "row" }} spacing={1}>
-                      <Button
-                        variant="contained"
-                        size="small"
-                        startIcon={<LoginIcon />}
-                        onClick={handleLogin}
-                        disabled={authLoading || !isConfigured}
-                      >
-                        {authLoading ? "Logging in..." : "Log In"}
-                      </Button>
-                      <Button
-                        variant="outlined"
-                        size="small"
-                        startIcon={<LockResetIcon />}
-                        onClick={() => requestPasswordReset(loginForm.email)}
-                        disabled={authLoading || !isConfigured}
-                      >
-                        Reset Password
-                      </Button>
-                      <Button
-                        variant="text"
-                        size="small"
-                        onClick={() => {
-                          setLoginOpen(false);
-                          setLoginForm({ email: "", password: "" });
-                        }}
-                      >
-                        Cancel
-                      </Button>
-                    </Stack>
-                    </Stack>
-                  </Paper>
-                ) : null}
-              </Stack>
-            )}
-          </Box>
-        </Stack>
-      </Container>
-    </Box>
-  );
+  const [data, setData] = useState<CustomerPortalData | null>(null);
+  const [error, setError] = useState("");
+  const [refresh, setRefresh] = useState(0);
+  const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    if (!authSession || loading) { setData(null); return; }
+    let active = true;
+    setBusy(true); setError(""); setData(null);
+    fetchCustomerPortal().then((result) => { if (active) setData(result); })
+      .catch((error) => { if (active) setError(error instanceof Error ? error.message : "Unable to load buys."); })
+      .finally(() => { if (active) setBusy(false); });
+    return () => { active = false; };
+  }, [authSession?.access_token, loading, refresh]);
+  return <Box sx={{ minHeight: "100vh", bgcolor: "#f4f6f8" }}><Container maxWidth="md" sx={{ py: 4 }}><Stack spacing={3}>
+    <Box><Typography variant="h1">Geek'd Customer Portal</Typography><Typography color="text.secondary">View your buys and their progress.</Typography></Box>
+    {loading ? <Typography>Checking sign-in...</Typography> : !authSession ? <UnifiedLoginPanel /> : <>
+      <Stack direction="row" spacing={1} flexWrap="wrap"><Typography sx={{ flex: 1, overflowWrap: "anywhere" }}>{authSession.user.email}</Typography><Button onClick={() => setRefresh((value) => value + 1)} disabled={busy}>Refresh</Button><Button onClick={() => void logout()}>Sign out</Button></Stack>
+      {profile?.is_active && profile.role !== "guest" ? <Button onClick={() => navigate({ to: "/loot-tracker" })}>Employee dashboard</Button> : null}
+      {error ? <Alert severity="error">{error}</Alert> : null}
+      {busy ? <Typography>Loading your buys...</Typography> : null}
+      {data ? <>
+        <Paper sx={{ p: 2 }}><Stack spacing={1}><Typography variant="h2">Current queue</Typography><Typography>{data.queue_count} buys awaiting or undergoing pricing.</Typography>
+          <Typography color="text.secondary">{data.recent_median_minutes === null ? "A reliable turnaround estimate is not available yet." : `Recent median time from intake to finished pricing: ${Math.ceil(data.recent_median_minutes / 60)} hours (${data.turnaround_sample_count} buys in the last 30 days). This is historical, not a promised completion time.`}</Typography>
+        </Stack></Paper>
+        {data.customers.length === 0 ? <Alert severity="info">Your account is ready. Ask an employee to link your verified email to your seller record to see previous buys.</Alert> : data.customers.map((customer) => <Typography key={customer.id} variant="h2">{customer.name}</Typography>)}
+        <Typography variant="h2">Your buys</Typography>
+        {data.buys.length === 0 ? <Typography color="text.secondary">No linked buys yet.</Typography> : data.buys.map((buy) => <Paper key={buy.id} sx={{ p: 2 }}><Stack spacing={1}>
+          <Stack direction="row" justifyContent="space-between" gap={1}><Typography fontWeight={700}>{buy.buy_type}</Typography><Chip size="small" label={buy.status} /></Stack>
+          <Typography color="text.secondary">Submitted {new Date(buy.submitted_at).toLocaleString()}</Typography>
+          {buy.queue_position !== null ? <Typography>Queue position: {buy.queue_position}</Typography> : null}
+          {["Offer ready", "Completed"].includes(buy.status) ? <Typography>Offer: ${Number(buy.offer_amount).toFixed(2)} · Market value: ${Number(buy.market_value).toFixed(2)}</Typography> : null}
+        </Stack></Paper>)}
+      </> : null}
+    </>}
+  </Stack></Container></Box>;
 }

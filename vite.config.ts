@@ -3,22 +3,22 @@ import { loadEnv, type Plugin } from "vite";
 import react from "@vitejs/plugin-react";
 
 type EmployeeRole =
-  | "buy_intake"
+  | "guest"
   | "staff"
   | "lead"
   | "card_supervisor"
   | "manager"
   | "owner"
-  | "admin";
+  | "super_admin";
 
 const employeeRoles = new Set<EmployeeRole>([
-  "buy_intake",
+  "guest",
   "staff",
   "lead",
   "card_supervisor",
   "manager",
   "owner",
-  "admin",
+  "super_admin",
 ]);
 
 const readBody = (request: import("node:http").IncomingMessage) =>
@@ -103,11 +103,9 @@ const createReservationUserDevPlugin = (env: Record<string, string>): Plugin => 
             const email = parsed.email?.trim().toLowerCase() ?? "";
             const password = parsed.password ?? "";
             const displayName = parsed.display_name?.trim() ?? "";
-            const isAdmin = Boolean(parsed.is_admin);
+            const isAdmin = ["manager", "super_admin"].includes(parsed.role || "");
             const role =
-              isAdmin || parsed.role === "admin"
-                ? "admin"
-                : employeeRoles.has(parsed.role as EmployeeRole)
+              employeeRoles.has(parsed.role as EmployeeRole)
                   ? (parsed.role as EmployeeRole)
                   : "staff";
 
@@ -160,6 +158,11 @@ const createReservationUserDevPlugin = (env: Record<string, string>): Plugin => 
               throw new Error("Admin access is required to create users.");
             }
 
+            const roleAuthorization = await fetch(`${supabaseUrl}/rest/v1/rpc/can_assign_employee_role`, {
+              method: "POST", headers: { apikey: publishableKey, Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+              body: JSON.stringify({ p_role: role }),
+            });
+            if (!roleAuthorization.ok || await roleAuthorization.json() !== true) throw new Error("You cannot assign this role.");
             const userResponse = await fetch(`${supabaseUrl}/auth/v1/admin/users`, {
               method: "POST",
               headers: {

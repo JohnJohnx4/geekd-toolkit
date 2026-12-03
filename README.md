@@ -6,10 +6,11 @@ React + TypeScript + Vite app for Geek'd store tools. The current branch include
 
 Integration work continues on `feature/loot-tracker-parity`, using the updated Loot Tracker as a functional reference while retaining toolkit styling and Supabase services.
 
-- New Buy Entry opens the customer-facing intake form in a separate tab.
+- New Buy Entry is an employee-facing section inside the app, with existing/new seller lookup and queue submission.
 - Buy Log and Completed Buys include table/card views, customer search, buy-type and date/time filters, and session preferences.
 - Buy cards show available photos and staff attribution, with contact-status actions for active buys.
-- Next: link buy transactions and cash-log entries for navigation and payment traceability.
+- Buy payouts link cash and check entries, including split payments, to their transaction.
+- Intake supports multiple games and singles/sealed selections, plus private photos with separate preview and inspection images.
 - Browser verification of the latest buy-log changes remains pending.
 
 ## Requirements
@@ -109,15 +110,45 @@ Employee login uses Supabase Auth. Employee profile/role data is stored in:
 
 Roles currently include:
 
-- `buy_intake`
-- `staff`
+- `guest`
+- `staff` (Retail Staff)
 - `lead`
 - `card_supervisor`
 - `manager`
 - `owner`
-- `admin`
+- `super_admin`
 
 The Admin Controls screen can create/manage employee users when the server-only Supabase variables are configured.
+
+## Customer Accounts
+
+Customers and employees share the sign-in screen. Existing employees may use a password;
+email-code sign-in can also create a customer account without granting an employee role.
+After the customer verifies their email, an employee confirms identity and links that email
+from the Customers edit drawer. Account links cannot be reassigned through the portal.
+The portal returns only linked buy history and anonymous queue statistics, excluding internal notes and ID data.
+Queue positions are current; median turnaround is historical and shown only with at least five recent samples.
+
+Local email codes appear in the local mail viewer at `http://127.0.0.1:54324`.
+For hosted deployment, configure SMTP and copy `supabase/templates/login-code.html` to
+the Supabase Auth confirmation and magic-link email templates. Database migrations do not configure hosted email delivery.
+Phone OTP sign-in is not implemented yet and requires a configured SMS provider.
+
+## Role Authority
+
+The seven roles are Guest, Retail Staff, Lead, Card Supervisor, Manager, Owner and Super Admin.
+Manager and Super Admin roles have admin access. Owner alone does not.
+Only Super Admin initially has protected-policy management and high-value approval permission.
+Roles and approval thresholds are configured under Admin Controls > Roles & Approvals.
+Buy payouts above $1,000 require recorded authorization for the current customer, valuation and payout amounts.
+The threshold applies to combined cash and checks; exactly $1,000 is allowed without elevated approval.
+Trade policy is configured but will be enforced when the employee trade workflow is implemented.
+
+Legacy Admin accounts migrate to Manager; Owner + Manager accounts migrate to Super Admin.
+Legacy Buy Intake Only accounts migrate to Retail Staff. Guest accounts cannot use employee buy/payment tools.
+A trusted database operator must assign the first Super Admin using
+`supabase/snippets/bootstrap_owner_manager.sql` with the verified employee email supplied as `owner_email`.
+Subsequent assignments can be managed by Super Admin accounts in User Management.
 
 ## Verification
 

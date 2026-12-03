@@ -1,66 +1,42 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-
 import LootCustomerPortalPage from "./LootCustomerPortalPage";
 
-const navigate = vi.fn();
-const login = vi.fn();
-const requestPasswordReset = vi.fn();
-const setError = vi.fn();
-
-vi.mock("@tanstack/react-router", () => ({
-  useNavigate: () => navigate,
-}));
-
-vi.mock("../hooks/useEmployeeAuth", () => ({
-  useEmployeeAuth: () => ({
-    authSession: null,
-    authLoading: false,
-    error: "",
-    message: "",
-    isConfigured: true,
-    setError,
-    login,
-    requestPasswordReset,
-  }),
-}));
-
-describe("LootCustomerPortalPage", () => {
-  beforeEach(() => {
-    vi.clearAllMocks();
-  });
-
-  it("keeps employee login collapsed by default", () => {
+const mocks = vi.hoisted(() => ({ navigate: vi.fn(), login: vi.fn(), send: vi.fn(), portal: vi.fn(), profile: vi.fn(), signedIn: false }));
+vi.mock("@tanstack/react-router", () => ({ useNavigate: () => mocks.navigate }));
+vi.mock("../hooks/useEmployeeAuth", () => ({ useEmployeeAuth: () => ({ authSession: mocks.signedIn ? { access_token: "test", user: { id: "customer", email: "customer@example.test" } } : null, profile: null, loading: false, logout: vi.fn(), login: mocks.login, loginWithCode: vi.fn(), isConfigured: true }) }));
+vi.mock("./reservationSupabase", () => ({ fetchCustomerPortal: mocks.portal, fetchReservationProfile: mocks.profile, sendUnifiedLoginCode: mocks.send }));
+describe("Unified customer portal", () => {
+  beforeEach(() => { vi.clearAllMocks(); mocks.signedIn = false; mocks.portal.mockResolvedValue({ customers: [], buys: [], queue_count: 2, turnaround_sample_count: 0, recent_median_minutes: null }); });
+  it("shows the same email sign-in for customers and employees", () => {
     render(<LootCustomerPortalPage />);
-
-    expect(
-      screen.getByRole("heading", { name: "Geek'd Customer Portal" })
-    ).toBeInTheDocument();
-    expect(
-      screen.getByRole("button", { name: /employee login/i })
-    ).toBeInTheDocument();
-    expect(screen.queryByLabelText(/employee email/i)).not.toBeInTheDocument();
+    expect(screen.getByLabelText(/^Email/)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Email me a sign-in code" })).toBeInTheDocument();
+    expect(mocks.portal).not.toHaveBeenCalled();
   });
-
-  it("expands the compact employee login when requested", async () => {
-    const user = userEvent.setup();
-
-    render(<LootCustomerPortalPage />);
-    await user.click(screen.getByRole("button", { name: /employee login/i }));
-
-    expect(screen.getByLabelText(/employee email/i)).toBeInTheDocument();
-    expect(screen.getByLabelText(/password/i)).toBeInTheDocument();
+  it("sends a code without exposing history before verification", async () => {
+    const user = userEvent.setup(); render(<LootCustomerPortalPage />);
+    await user.type(screen.getByLabelText(/^Email/), "customer@example.test");
+    await user.click(screen.getByRole("button", { name: "Email me a sign-in code" }));
+    expect(await screen.findByLabelText(/^Sign-in code/)).toBeInTheDocument();
+    expect(mocks.send).toHaveBeenCalledWith("customer@example.test");
+    expect(mocks.portal).not.toHaveBeenCalled();
   });
-
-  it("requires employee credentials before login", async () => {
-    const user = userEvent.setup();
-
-    render(<LootCustomerPortalPage />);
-    await user.click(screen.getByRole("button", { name: /employee login/i }));
-    await user.click(screen.getByRole("button", { name: /^log in$/i }));
-
-    expect(setError).toHaveBeenCalledWith("Enter your email and password.");
-    expect(login).not.toHaveBeenCalled();
+  it("explains unlinked history and avoids an unsupported time estimate", async () => {
+    mocks.signedIn = true; render(<LootCustomerPortalPage />);
+    await waitFor(() => expect(mocks.portal).toHaveBeenCalled());
+    expect(await screen.findByText(/Ask an employee to link/)).toBeInTheDocument();
+    expect(screen.getByText("A reliable turnaround estimate is not available yet.")).toBeInTheDocument();
+  });
+  it("routes employee password login to employee tools", async () => {
+    mocks.login.mockResolvedValue({ user: { id: "employee" } });
+    mocks.profile.mockResolvedValue({ is_active: true, role: "manager" });
+    const user = userEvent.setup(); render(<LootCustomerPortalPage />);
+    await user.click(screen.getByRole("button", { name: "Use a password" }));
+    await user.type(screen.getByLabelText(/^Email/), "employee@example.test");
+    await user.type(screen.getByLabelText(/^Password/), "ExamplePassword123!");
+    await user.click(screen.getByRole("button", { name: "Sign in" }));
+    await waitFor(() => expect(mocks.navigate).toHaveBeenCalledWith({ to: "/loot-tracker" }));
   });
 });

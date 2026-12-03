@@ -61,13 +61,13 @@ export type ReservationProfileRecord = {
 };
 
 export type EmployeeRole =
-  | "buy_intake"
+  | "guest"
   | "staff"
   | "lead"
   | "card_supervisor"
   | "manager"
   | "owner"
-  | "admin";
+  | "super_admin";
 
 export type LootStaffProfileRecord = {
   id: string;
@@ -221,6 +221,7 @@ export type CustomerInterestSubmissionRecord = {
 };
 
 export type CustomerUploadBucket =
+  | "buy-transaction-images"
   | "tcg-logos"
   | "customer-buy-images"
   | "customer-interest-images"
@@ -422,13 +423,13 @@ export const EMPLOYEE_ROLE_OPTIONS: Array<{
   value: EmployeeRole;
   label: string;
 }> = [
-  { value: "buy_intake", label: "Buy Intake Only" },
-  { value: "staff", label: "Staff" },
+  { value: "guest", label: "Guest" },
+  { value: "staff", label: "Retail Staff" },
   { value: "lead", label: "Lead" },
   { value: "card_supervisor", label: "Card Supervisor" },
   { value: "manager", label: "Manager" },
   { value: "owner", label: "Owner" },
-  { value: "admin", label: "Admin" },
+  { value: "super_admin", label: "Super Admin" },
 ];
 
 
@@ -476,7 +477,7 @@ const createStorageObjectPath = (
 };
 
 const getDefaultEmployeeRole = (isAdmin?: boolean): EmployeeRole =>
-  isAdmin ? "admin" : "staff";
+  isAdmin ? "manager" : "staff";
 
 const mergeEmployeeProfile = (
   reservationProfile: ReservationProfileRow | null,
@@ -485,11 +486,7 @@ const mergeEmployeeProfile = (
 ): ReservationProfileRecord | null => {
   if (!reservationProfile && !staffProfile) return null;
 
-  const isAdmin =
-    reservationProfile?.is_admin ||
-    staffProfile?.role === "admin" ||
-    staffProfile?.role === "owner" ||
-    false;
+  const isAdmin = Boolean(reservationProfile?.is_admin && (staffProfile?.is_active ?? true));
   const createdAt =
     reservationProfile?.created_at ?? staffProfile?.created_at ?? new Date().toISOString();
   const updatedAt =
@@ -725,6 +722,23 @@ export const signInReservationsUser = async (
   return session;
 };
 
+export const sendUnifiedLoginCode = (email: string) => requestAuthJson("otp", {
+  method: "POST", body: JSON.stringify({ email: email.trim(), create_user: true }),
+});
+export const verifyUnifiedLoginCode = async (email: string, token: string) => {
+  const response = await requestAuthJson<SupabaseAuthResponse>("verify", {
+    method: "POST", body: JSON.stringify({ email: email.trim(), token: token.trim(), type: "email" }),
+  });
+  return normalizeAuthSession(response);
+};
+export type CustomerPortalData = {
+  customers: Array<{ id: string; name: string; phone: string | null }>;
+  buys: Array<{ id: string; submitted_at: string; buy_type: string; market_value: number; offer_amount: number; status: string; queue_position: number | null }>;
+  queue_count: number; turnaround_sample_count: number; recent_median_minutes: number | null;
+};
+export const fetchCustomerPortal = () => requestJson<CustomerPortalData>("rpc/customer_buy_portal", { method: "POST", headers: getHeaders(), body: "{}" });
+export const linkLootCustomerAccount = (customerId: string, email: string) => requestJson<void>("rpc/link_loot_customer_account", { method: "POST", headers: getHeaders(), body: JSON.stringify({ p_customer_id: customerId, p_email: email.trim() }) });
+
 export const verifyReservationsPassword = async (
   email: string,
   password: string
@@ -910,22 +924,15 @@ export const updateEmployeeProfileAccess = async (
     is_active: boolean;
   }
 ) => {
-  const rows = await requestJson<ReservationProfileRow[]>(
-    `reservation_profiles?id=eq.${encodeFilter(id)}`,
-    {
-      method: "PATCH",
-      headers: getHeaders("return=representation"),
-      body: JSON.stringify({ is_admin: input.is_admin }),
-    }
-  );
-  const reservationProfile = rows[0];
-  const staffProfile = await upsertLootStaffProfile({
+  const profiles = await requestJson<ReservationProfileRow[]>(`reservation_profiles?id=eq.${encodeFilter(id)}&select=*`);
+  const reservationProfile = profiles[0];
+  await upsertLootStaffProfile({
     user_id: id,
     display_name: reservationProfile.display_name,
     role: input.role,
     is_active: input.is_active,
   });
-  const mergedProfile = mergeEmployeeProfile(reservationProfile, staffProfile, id);
+  const mergedProfile = await fetchReservationProfile(id);
 
   if (!mergedProfile) {
     throw new Error("Unable to update employee profile.");
@@ -946,9 +953,18 @@ export const fetchLootBuyCategories = () =>
     "loot_buy_categories?select=*&order=sort_order.asc,name.asc"
   );
 
+export type EmployeeRolePermission = { role: string; label: string; admin_access: boolean; high_value_approval: boolean; manage_authority: boolean };
+export type EmployeeApprovalRule = { action: string; threshold: number };
+export const fetchEmployeeRolePermissions = () => requestJson<EmployeeRolePermission[]>("employee_role_permissions?select=*&order=role");
+export const fetchEmployeeApprovalRules = () => requestJson<EmployeeApprovalRule[]>("employee_approval_rules?select=*&order=action");
+export const updateEmployeeRolePermissions = (role: EmployeeRolePermission) => requestJson<void>(`employee_role_permissions?role=eq.${encodeFilter(role.role)}`, { method: "PATCH", headers: getHeaders(), body: JSON.stringify({ admin_access: role.admin_access, high_value_approval: role.high_value_approval, manage_authority: role.manage_authority }) });
+export const hasEmployeePermission = (permission: string) => requestJson<boolean>("rpc/has_employee_permission", { method: "POST", headers: getHeaders(), body: JSON.stringify({ p_permission: permission }) });
+export const updateEmployeeApprovalThreshold = (action: string, threshold: number) => requestJson<void>(`employee_approval_rules?action=eq.${encodeFilter(action)}`, { method: "PATCH", headers: getHeaders(), body: JSON.stringify({ threshold }) });
+export const authorizeLootBuy = (buyId: string) => requestJson<void>("rpc/authorize_loot_buy", { method: "POST", headers: getHeaders(), body: JSON.stringify({ p_transaction_id: buyId }) });
+
 export const fetchActiveLootBuyCategories = () =>
   requestJson<LootBuyCategoryRecord[]>(
-    "loot_buy_categories?is_active=eq.true&is_buying=eq.true&select=*&order=sort_order.asc,name.asc"
+    "loot_buy_categories?is_active=eq.true&is_buying=eq.true&slug=neq.sealed-product&select=*&order=sort_order.asc,name.asc"
   );
 
 export const fetchLootBuyLog = () =>
@@ -1515,6 +1531,7 @@ export const createLootBuyEntry = async (entry: {
   customer_id_number?: string | null;
   date: string;
   buy_type: string;
+  buy_items?: Array<{ category_id: string; format: "singles" | "sealed" }>;
   staff_profile_id?: string | null;
   notes?: string | null;
   is_in_progress?: boolean;
@@ -1534,6 +1551,7 @@ export const createLootBuyEntry = async (entry: {
         customer_id: customer.id,
         transaction_date: entry.date,
         buy_type: entry.buy_type.trim(),
+        ...(entry.buy_items ? { buy_items: entry.buy_items } : {}),
         notes: entry.notes?.trim() || null,
         is_in_progress: Boolean(entry.is_in_progress),
         intake_completed_at: new Date().toISOString(),
@@ -1684,6 +1702,38 @@ export const createCustomerInterestSubmission = async (submission: {
   );
 
   return rows[0];
+};
+
+export type LootBuyPhoto = { id: string; transaction_id: string; image_path: string; thumbnail_path: string };
+
+export const fetchLootBuyPhotos = (transactionId: string) => requestJson<LootBuyPhoto[]>(
+  `loot_buy_photos?transaction_id=eq.${encodeURIComponent(transactionId)}&select=id,transaction_id,image_path,thumbnail_path&order=created_at.asc,id.asc`
+);
+
+export const signLootBuyPhoto = async (path: string) => {
+  const response = await fetch(`${supabaseUrl}/storage/v1/object/sign/buy-transaction-images/${encodeStoragePath(path)}`, {
+    method: 'POST',
+    headers: getHeaders(),
+    body: JSON.stringify({ expiresIn: 3600 }),
+  });
+  if (!response.ok) throw new Error('Unable to load the buy photo.');
+  const result = await response.json() as { signedURL: string };
+  return `${supabaseUrl}/storage/v1${result.signedURL}`;
+};
+
+export const saveLootBuyPhotos = async (transactionId: string, photos: import('../utils/buyPhotos').PendingBuyPhoto[]) => {
+  const existing = await fetchLootBuyPhotos(transactionId);
+  for (const photo of photos) {
+    if (existing.some((row) => row.id === photo.id)) continue;
+    const path = `${transactionId}/${photo.id}`;
+    // Stable paths make a failed upload retry safe without duplicating the buy or its photos.
+    await uploadStorageObject('buy-transaction-images', `${path}/image.jpg`, photo.image, { upsert: true });
+    await uploadStorageObject('buy-transaction-images', `${path}/thumbnail.jpg`, photo.thumbnail, { upsert: true });
+    await requestJson('loot_buy_photos?on_conflict=id', {
+      method: 'POST', headers: getHeaders('resolution=ignore-duplicates'),
+      body: JSON.stringify({ id: photo.id, transaction_id: transactionId, image_path: `${path}/image.jpg`, thumbnail_path: `${path}/thumbnail.jpg` }),
+    });
+  }
 };
 
 export const uploadCustomerBuyImage = async (

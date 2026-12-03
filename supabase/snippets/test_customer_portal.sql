@@ -1,0 +1,34 @@
+begin;
+insert into auth.users(id, email, email_confirmed_at) values
+ ('00000000-0000-0000-0000-000000000201', 'portal-a@example.invalid', now()),
+ ('00000000-0000-0000-0000-000000000202', 'portal-b@example.invalid', now()),
+ ('00000000-0000-0000-0000-000000000203', 'portal-staff@example.invalid', now());
+insert into public.loot_staff_profiles(user_id, display_name, role) values('00000000-0000-0000-0000-000000000203', 'Portal staff', 'manager');
+set local role authenticated;
+select set_config('request.jwt.claim.role', 'authenticated', true);
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000203', true);
+do $$
+declare a uuid; b uuid; data jsonb;
+begin
+ insert into public.loot_customers(name, notes, government_id_number) values('Seller A', 'PRIVATE NOTE', 'PRIVATE ID') returning id into a;
+ insert into public.loot_customers(name) values('Seller B') returning id into b;
+ insert into public.loot_buy_transactions(customer_id, buy_type, cash_offer) values(a, 'A cards', 10), (b, 'B cards', 20);
+ perform public.link_loot_customer_account(a, 'portal-a@example.invalid');
+ perform public.link_loot_customer_account(b, 'portal-b@example.invalid');
+ perform set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000201', true);
+ data := public.customer_buy_portal();
+ if jsonb_array_length(data->'buys') <> 1 or data->'buys'->0->>'buy_type' <> 'A cards' then
+   raise exception 'Customer isolation failed';
+ end if;
+ if data::text like '%PRIVATE%' or data::text like '%Seller B%' then raise exception 'Private data leaked'; end if;
+ if exists(select 1 from public.loot_buy_transaction_summary where customer_id in (a,b)) then raise exception 'Raw summary exposed'; end if;
+ begin
+   perform public.link_loot_customer_account(b, 'portal-a@example.invalid');
+   raise exception 'Customer claimed another seller';
+ exception when raise_exception then if sqlerrm <> 'Employee access is required.' then raise; end if; end;
+ perform set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000202', true);
+ data := public.customer_buy_portal();
+ if jsonb_array_length(data->'buys') <> 1 or data->'buys'->0->>'buy_type' <> 'B cards' then raise exception 'Second customer isolation failed'; end if;
+end;
+$$;
+rollback;

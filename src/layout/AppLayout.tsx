@@ -1,7 +1,6 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Outlet, useLocation, useNavigate } from "@tanstack/react-router";
 import {
-  Alert,
   Box,
   Button,
   CircularProgress,
@@ -13,7 +12,6 @@ import {
   ListItemText,
   Paper,
   Stack,
-  TextField,
   Typography,
 } from "@mui/material";
 
@@ -39,10 +37,10 @@ import AccountBalanceIcon from "@mui/icons-material/AccountBalance";
 import HistoryIcon from "@mui/icons-material/History";
 import LocalShippingIcon from "@mui/icons-material/LocalShipping";
 import AssignmentIndIcon from "@mui/icons-material/AssignmentInd";
-import LoginIcon from "@mui/icons-material/Login";
-import LockResetIcon from "@mui/icons-material/LockReset";
 import AdminPanelSettingsIcon from "@mui/icons-material/AdminPanelSettings";
 import LogoutIcon from "@mui/icons-material/Logout";
+import { EMPLOYEE_ROLE_OPTIONS } from "../pages/reservationSupabase";
+import UnifiedLoginPanel from "../components/UnifiedLoginPanel";
 
 import {
   EMPLOYEE_LOGOUT_REDIRECT_PATH,
@@ -59,6 +57,8 @@ type NavItem = {
   path: string;
   icon: typeof HomeIcon;
   end?: boolean;
+  children?: NavItem[];
+  relatedPaths?: string[];
 };
 
 const toolkitItems: NavItem[] = [
@@ -78,19 +78,13 @@ const toolkitItems: NavItem[] = [
 const lootItems: NavItem[] = [
   { label: "Loot Dashboard", path: "/loot-tracker", icon: InventoryIcon, end: true },
   { label: "New Buy Entry", path: "/loot-tracker/NewBuyEntry", icon: AddCircleIcon },
-  { label: "Buy Log", path: "/loot-tracker/BuyLog", icon: ListAltIcon },
-  { label: "Completed Buys", path: "/loot-tracker/CompletedBuys", icon: HistoryIcon },
-  {
-    label: "Work In Progress",
-    path: "/loot-tracker/WorkInProgress",
-    icon: AssignmentIndIcon,
-  },
+  { label: "Buy Log", path: "/loot-tracker/BuyLog", icon: ListAltIcon, children: [
+    { label: "Not Started", path: "/loot-tracker/BuyLog/NotStarted", icon: ListAltIcon },
+    { label: "In Progress", path: "/loot-tracker/BuyLog/InProgress", icon: AssignmentIndIcon, relatedPaths: ["/loot-tracker/WorkInProgress"] },
+    { label: "Awaiting Pickup", path: "/loot-tracker/AwaitingPickup", icon: LocalShippingIcon },
+    { label: "Completed Buys", path: "/loot-tracker/CompletedBuys", icon: HistoryIcon },
+  ] },
   { label: "Customers", path: "/loot-tracker/Customers", icon: GroupsIcon },
-  {
-    label: "Awaiting Pickup",
-    path: "/loot-tracker/AwaitingPickup",
-    icon: LocalShippingIcon,
-  },
   {
     label: "Safe Cash Log",
     path: "/loot-tracker/SafeCashLog",
@@ -101,8 +95,6 @@ const lootItems: NavItem[] = [
 
 const buyIntakeAllowedLootPaths = new Set([
   "/loot-tracker/customer",
-  "/loot-tracker/NewBuyEntry",
-  "/loot-tracker/AwaitingPickup",
 ]);
 
 const nativeLootRoutes = new Set([
@@ -126,27 +118,20 @@ export default function AppLayout() {
     label: string | null;
   } | null>(null);
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [buyLogExpansion, setBuyLogExpansion] = useState<{ pathname: string; expanded: boolean } | null>(null);
   const [accountMenuOpen, setAccountMenuOpen] = useState(false);
-  const [loginForm, setLoginForm] = useState({ email: "", password: "" });
   const hadEmployeeSession = useRef(false);
   const isCustomerPortal = location.pathname.startsWith("/loot-tracker/customer");
-  const isCustomerHandoffFlow = location.pathname === "/loot-tracker/NewBuyEntry";
   const {
     authSession,
     profile,
     loading,
     authLoading,
-    error,
-    message,
-    isConfigured,
-    setError,
-    login,
     logout,
-    requestPasswordReset,
   } = useEmployeeAuth();
-  const isBuyIntakeOnly = profile?.role === "buy_intake";
+  const isBuyIntakeOnly = Boolean(authSession && !loading && (!profile || !profile.is_active || profile.role === "guest"));
   const profileRoleLabel = profile?.role
-    ? profile.role.replace(/_/g, " ")
+    ? EMPLOYEE_ROLE_OPTIONS.find((option) => option.value === profile.role)?.label || profile.role.replace(/_/g, " ")
     : "Employee";
 
   useEffect(() => {
@@ -178,7 +163,7 @@ export default function AppLayout() {
 
     if (!buyIntakeAllowedLootPaths.has(location.pathname)) {
       navigate({
-        to: "/loot-tracker/NewBuyEntry",
+        to: "/loot-tracker/customer",
         replace: true,
       });
     }
@@ -194,11 +179,6 @@ export default function AppLayout() {
   const handleNavigation = (link: string) => {
     setAccountMenuOpen(false);
 
-    if (link === "/loot-tracker/NewBuyEntry") {
-      window.open(link, "_blank", "noopener,noreferrer");
-      setSidebarOpen(false);
-      return;
-    }
 
     if (
       isBuyIntakeOnly &&
@@ -207,7 +187,7 @@ export default function AppLayout() {
     ) {
       setSidebarOpen(false);
       navigate({
-        to: "/loot-tracker/NewBuyEntry",
+        to: "/loot-tracker/customer",
       });
       return;
     }
@@ -237,23 +217,26 @@ export default function AppLayout() {
     await logout();
   };
 
-  const isActive = (item: NavItem) =>
-    item.end
+  const isActive = (item: NavItem): boolean =>
+    Boolean(item.children?.some(isActive)) || Boolean(item.relatedPaths?.some((path) => location.pathname === path || location.pathname.startsWith(`${path}/`))) || (item.end
       ? location.pathname === item.path
       : location.pathname === item.path ||
-        location.pathname.startsWith(`${item.path}/`);
+        location.pathname.startsWith(`${item.path}/`));
 
-  const renderNavItem = (item: NavItem) => {
+  const renderNavItem = (item: NavItem): ReactNode => {
     const Icon = item.icon;
     const active = isActive(item);
+    const expanded = buyLogExpansion?.pathname === location.pathname ? buyLogExpansion.expanded : active;
 
     return (
+      <Box key={item.path}>
       <Box
-        key={item.path}
         component="button"
         type="button"
-        onClick={() => handleNavigation(item.path)}
-        aria-label={item.path === "/loot-tracker/NewBuyEntry" ? "New Buy Entry (opens in a new tab)" : undefined}
+        onClick={() => item.children ? setBuyLogExpansion({ pathname: location.pathname, expanded: !expanded }) : handleNavigation(item.path)}
+        aria-expanded={item.children ? expanded : undefined}
+        aria-controls={item.children ? "buy-log-subsections" : undefined}
+        aria-current={!item.children && active ? "page" : undefined}
         sx={{
           width: "100%",
           display: "flex",
@@ -290,6 +273,9 @@ export default function AppLayout() {
             fontWeight: active ? 800 : 600,
           }}
         />
+        {item.children ? <ExpandMoreIcon sx={{ fontSize: 18, transform: expanded ? "rotate(180deg)" : "none" }} /> : null}
+      </Box>
+      {item.children ? <Collapse in={expanded}><Stack id="buy-log-subsections" spacing={0.5} sx={{ pl: 2 }}>{item.children.map(renderNavItem)}</Stack></Collapse> : null}
       </Box>
     );
   };
@@ -517,105 +503,15 @@ export default function AppLayout() {
     </Box>
   );
 
-  const handleLogin = async () => {
-    if (!loginForm.email.trim() || !loginForm.password) {
-      setError("Enter your email and password.");
-      return;
-    }
-
-    try {
-      await login(loginForm.email, loginForm.password);
-      setLoginForm({ email: "", password: "" });
-    } catch {
-      // The auth hook owns the displayed error.
-    }
-  };
-
   const loginScreen = (
     <Box sx={{ minHeight: "100vh", bgcolor: "#f4f6f8" }}>
       <Container maxWidth="sm" sx={{ py: { xs: 4, md: 8 } }}>
-        <Paper sx={{ p: { xs: 2.5, sm: 4 } }}>
-          <Stack spacing={2.5}>
-            <Stack direction="row" spacing={1.5} alignItems="center">
-              <PersonIcon color="primary" sx={{ fontSize: 36 }} />
-              <Box>
-                <Typography variant="h1">Employee Login</Typography>
-                <Typography color="text.secondary">
-                  Log in to access the toolkit and employee loot views.
-                </Typography>
-              </Box>
-            </Stack>
-
-            {!isConfigured ? (
-              <Alert severity="warning">
-                Supabase is not configured. Add the employee auth environment
-                variables before employees can log in.
-              </Alert>
-            ) : null}
-            {message ? <Alert severity="success">{message}</Alert> : null}
-            {error ? <Alert severity="error">{error}</Alert> : null}
-
-            <TextField
-              label="Email"
-              type="email"
-              value={loginForm.email}
-              onChange={(event) =>
-                setLoginForm((prev) => ({ ...prev, email: event.target.value }))
-              }
-              fullWidth
-            />
-            <TextField
-              label="Password"
-              type="password"
-              value={loginForm.password}
-              onChange={(event) =>
-                setLoginForm((prev) => ({
-                  ...prev,
-                  password: event.target.value,
-                }))
-              }
-              onKeyDown={(event) => {
-                if (event.key === "Enter") {
-                  handleLogin();
-                }
-              }}
-              fullWidth
-            />
-
-            <Stack direction={{ xs: "column", sm: "row" }} spacing={1}>
-              <Button
-                variant="contained"
-                startIcon={<LoginIcon />}
-                onClick={handleLogin}
-                disabled={authLoading || !isConfigured}
-                fullWidth
-              >
-                {authLoading ? "Logging in..." : "Log In"}
-              </Button>
-              <Button
-                variant="outlined"
-                startIcon={<LockResetIcon />}
-                onClick={() => requestPasswordReset(loginForm.email)}
-                disabled={authLoading || !isConfigured}
-                fullWidth
-              >
-                Reset Password
-              </Button>
-            </Stack>
-
-            <Button
-              variant="text"
-              onClick={() => handleNavigation("/loot-tracker/customer")}
-            >
-              Open customer portal
-            </Button>
-          </Stack>
-        </Paper>
+        <UnifiedLoginPanel />
       </Container>
     </Box>
   );
 
-  if ((isCustomerPortal && !authSession) || (isCustomerHandoffFlow && authSession)) {
+  if (isCustomerPortal && (!authSession || isBuyIntakeOnly)) {
     return (
       <Box sx={{ minHeight: "100vh", bgcolor: "#f4f6f8" }}>
         <Box component="main" sx={{ minHeight: "100vh" }}>

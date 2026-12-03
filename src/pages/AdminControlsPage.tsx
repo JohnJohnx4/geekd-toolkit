@@ -45,6 +45,7 @@ import {
   uploadLootBuyCategoryLogo,
 } from "./reservationSupabase";
 import { TCG_OPTIONS } from "./timerControllerUtils";
+import EmployeeAuthorityControls from "../components/EmployeeAuthorityControls";
 
 const DEFAULT_NEW_USER_PASSWORD = "Geekd1234!";
 
@@ -218,7 +219,7 @@ export default function AdminControlsPage() {
         password: newUserForm.password,
         display_name: newUserForm.displayName.trim(),
         is_admin: newUserForm.isAdmin,
-        role: newUserForm.isAdmin ? "admin" : newUserForm.role,
+        role: newUserForm.role,
         is_active: newUserForm.isActive,
       });
       setNewUserForm(blankNewUserForm);
@@ -518,9 +519,11 @@ export default function AdminControlsPage() {
           >
             <Tab label="User Management" />
             <Tab label="Supported TCGs" />
+            <Tab label="Roles & Approvals" />
           </Tabs>
         </Paper>
 
+        {adminTab === 2 ? <EmployeeAuthorityControls /> : null}
         {adminTab === 0 ? (
           <Box
             sx={{
@@ -576,7 +579,7 @@ export default function AdminControlsPage() {
               />
               <TextField
                 select
-                label="Loot role"
+                label="Role"
                 value={newUserForm.role}
                 onChange={(event) =>
                   setNewUserForm((prev) => ({
@@ -584,12 +587,7 @@ export default function AdminControlsPage() {
                     role: event.target.value as EmployeeRole,
                   }))
                 }
-                disabled={newUserForm.isAdmin}
-                helperText={
-                  newUserForm.isAdmin
-                    ? "Admin accounts use the Admin loot role."
-                    : "Used by loot tracker permissions and staff selection."
-                }
+                helperText="Admin access is determined by the assigned role."
                 fullWidth
               >
                 {EMPLOYEE_ROLE_OPTIONS.map((option) => (
@@ -598,20 +596,6 @@ export default function AdminControlsPage() {
                   </MenuItem>
                 ))}
               </TextField>
-              <FormControlLabel
-                control={
-                  <Switch
-                    checked={newUserForm.isAdmin}
-                    onChange={(event) =>
-                      setNewUserForm((prev) => ({
-                        ...prev,
-                        isAdmin: event.target.checked,
-                      }))
-                    }
-                  />
-                }
-                label="Admin account"
-              />
               <FormControlLabel
                 control={
                   <Switch
@@ -706,28 +690,10 @@ export default function AdminControlsPage() {
                           {item.contact || "No email saved"}
                         </Typography>
                       </Box>
-                      <FormControlLabel
-                        control={
-                          <Switch
-                            checked={item.is_admin}
-                            onChange={(event) =>
-                              changeProfileAccess(item, {
-                                is_admin: event.target.checked,
-                                role: event.target.checked ? "admin" : item.role,
-                              })
-                            }
-                            disabled={
-                              item.id === authSession?.user.id && item.is_admin
-                            }
-                          />
-                        }
-                        label="Admin"
-                        sx={{ m: 0 }}
-                      />
                       <TextField
                         select
                         size="small"
-                        label="Loot role"
+                        label="Role"
                         value={item.role}
                         onChange={(event) =>
                           changeProfileAccess(item, {

@@ -37,6 +37,7 @@ import CloseIcon from "@mui/icons-material/Close";
 import SaveIcon from "@mui/icons-material/Save";
 
 import { useEmployeeAuth } from "../hooks/useEmployeeAuth";
+import { LootBuyPhotos } from "../components/LootBuyPhotos";
 import {
   fetchLootBuyLog,
   type LootBuyLogRecord,
@@ -343,7 +344,7 @@ const getChangeSummary = (
   return changes;
 };
 
-export default function LootBuyLogPage({ completedOnly = false }: { completedOnly?: boolean }) {
+export default function LootBuyLogPage({ completedOnly = false, sectionId }: { completedOnly?: boolean; sectionId?: BuyLogSectionId }) {
   const [view, setView] = useState<"table" | "cards">("table");
   const [search, setSearch] = useState("");
   const [typeFilter, setTypeFilter] = useState("");
@@ -354,7 +355,7 @@ export default function LootBuyLogPage({ completedOnly = false }: { completedOnl
   const [staff, setStaff] = useState<LootStaffProfileRecord[]>([]);
   const [updatingContact, setUpdatingContact] = useState(false);
   const [preferencesLoaded, setPreferencesLoaded] = useState(false);
-  const preferenceKey = completedOnly ? "geekd.completedBuys.filters" : "geekd.buyLog.filters";
+  const preferenceKey = sectionId ? `geekd.buyLog.${sectionId}.filters` : completedOnly ? "geekd.completedBuys.filters" : "geekd.buyLog.filters";
   useEffect(() => {
     try {
       const saved = JSON.parse(sessionStorage.getItem(preferenceKey) || "null");
@@ -372,7 +373,7 @@ export default function LootBuyLogPage({ completedOnly = false }: { completedOnl
     if (!preferencesLoaded) return;
     try { sessionStorage.setItem(preferenceKey, JSON.stringify({ view, search, typeFilter, dateFrom, dateTo, timeFrom, timeTo })); } catch { /* Storage is optional. */ }
   }, [preferencesLoaded, preferenceKey, view, search, typeFilter, dateFrom, dateTo, timeFrom, timeTo]);
-  const visibleSections = completedOnly ? sections.filter((section) => section.id === "completed") : sections;
+  const visibleSections = sectionId ? sections.filter((section) => section.id === sectionId) : completedOnly ? sections.filter((section) => section.id === "completed") : sections;
   const { profile } = useEmployeeAuth();
   const [rows, setRows] = useState<LootBuyLogRecord[]>([]);
   const [sectionSorts, setSectionSorts] = useState<Record<BuyLogSectionId, BuyLogSort>>({
@@ -489,14 +490,14 @@ export default function LootBuyLogPage({ completedOnly = false }: { completedOnl
               <Stack direction="row" spacing={1.5} alignItems="center">
                 <ListAltIcon color="primary" sx={{ fontSize: 36 }} />
                 <Box>
-                  <Typography variant="h1">{completedOnly ? "Completed Buys" : "Buy Log"}</Typography>
+                  <Typography variant="h1">{sectionId === "needs_pricing" ? "Not Started" : sectionId ? sections.find((section) => section.id === sectionId)?.title : completedOnly ? "Completed Buys" : "Buy Log"}</Typography>
                   <Typography color="text.secondary">
                     {completedOnly ? "Review completed purchases and transaction details." : "Review customer buys and prioritize the next pickup."}
                   </Typography>
                 </Box>
               </Stack>
 
-              <Chip label={`${rows.length} buys`} color="primary" variant="outlined" />
+              <Chip label={`${visibleSections.reduce((count, section) => count + (rowsBySection.get(section.id)?.length ?? 0), 0)} buys`} color="primary" variant="outlined" />
             </Stack>
           </Paper>
 
@@ -637,7 +638,7 @@ export default function LootBuyLogPage({ completedOnly = false }: { completedOnl
                               sx={{ p: 2, border: "1px solid", borderColor: "divider", borderRadius: 2, bgcolor: "background.paper", color: "text.primary", font: "inherit", textAlign: "left", cursor: "pointer", minWidth: 0, overflowWrap: "anywhere", "&:hover": { borderColor: "primary.main", bgcolor: "action.hover" }, "&:focus-visible": { outline: "2px solid", outlineColor: "primary.main", outlineOffset: 2 } }}
                             >
                               <Stack spacing={1.5}>
-                                {row.photo_urls?.[0] ? <Box component="img" src={row.photo_urls[0]} alt="Buy cards" loading="lazy" sx={{ width: "100%", height: 160, objectFit: "contain" }} /> : null}
+                                <LootBuyPhotos transactionId={row.id} legacyPhotos={row.photo_urls} compact />
                                 <Box>
                                   <Typography fontWeight={800}>{row.customer_name || "Unknown customer"}</Typography>
                                   <Typography variant="body2" color="text.secondary">{formatPhone(row.customer_phone)}</Typography>
@@ -1020,6 +1021,7 @@ function BuyEditDialog({
                   </Box>
 
                   {saveError ? <Alert severity="error">{saveError}</Alert> : null}
+                  {row ? <LootBuyPhotos transactionId={row.id} legacyPhotos={row.photo_urls} /> : null}
 
                   <TextField
                     label="Reason for editing"
