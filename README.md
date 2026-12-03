@@ -2,6 +2,16 @@
 
 React + TypeScript + Vite app for Geek'd store tools. The current branch includes the reservations app plus the toolkit-native buy workflow being migrated from Loot Tracker.
 
+## Loot Tracker Integration Status
+
+Integration work continues on `feature/loot-tracker-parity`, using the updated Loot Tracker as a functional reference while retaining toolkit styling and Supabase services.
+
+- New Buy Entry opens the customer-facing intake form in a separate tab.
+- Buy Log and Completed Buys include table/card views, customer search, buy-type and date/time filters, and session preferences.
+- Buy cards show available photos and staff attribution, with contact-status actions for active buys.
+- Next: link buy transactions and cash-log entries for navigation and payment traceability.
+- Browser verification of the latest buy-log changes remains pending.
+
 ## Requirements
 
 - Node.js 20.19+ or 22.12+
