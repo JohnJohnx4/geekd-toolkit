@@ -25,7 +25,6 @@ import ArticleIcon from "@mui/icons-material/Article";
 import EditIcon from "@mui/icons-material/Edit";
 import LaunchIcon from "@mui/icons-material/Launch";
 import LockIcon from "@mui/icons-material/Lock";
-import LogoutIcon from "@mui/icons-material/Logout";
 import SaveIcon from "@mui/icons-material/Save";
 
 import RichTextEditor from "../components/RichTextEditor";
@@ -78,7 +77,6 @@ export default function InfoHubPage() {
     setError,
     setMessage,
     login,
-    logout,
     saveProfile,
     requestPasswordReset,
   } = useEmployeeAuth();
@@ -407,17 +405,7 @@ export default function InfoHubPage() {
             </Stack>
 
             <Stack direction="row" spacing={1} useFlexGap flexWrap="wrap">
-              <Chip label={profile.display_name} color="success" />
-              <Chip label={isAdmin ? "Admin" : "Employee"} />
               <Chip label={`${publishedCount} published`} variant="outlined" />
-              <Button
-                variant="outlined"
-                startIcon={<LogoutIcon />}
-                onClick={logout}
-                disabled={authLoading}
-              >
-                Log Out
-              </Button>
             </Stack>
           </Stack>
         </Paper>

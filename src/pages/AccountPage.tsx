@@ -12,7 +12,6 @@ import {
   Typography,
 } from "@mui/material";
 import LockResetIcon from "@mui/icons-material/LockReset";
-import LogoutIcon from "@mui/icons-material/Logout";
 import PersonIcon from "@mui/icons-material/Person";
 import SaveIcon from "@mui/icons-material/Save";
 
@@ -45,7 +44,6 @@ export default function AccountPage() {
     isConfigured,
     setError,
     login,
-    logout,
     saveProfile,
     changePassword,
     requestPasswordReset,
@@ -218,14 +216,6 @@ export default function AccountPage() {
                 </Typography>
               </Box>
             </Stack>
-            <Button
-              variant="outlined"
-              startIcon={<LogoutIcon />}
-              onClick={logout}
-              disabled={authLoading}
-            >
-              Log Out
-            </Button>
           </Stack>
         </Paper>
 

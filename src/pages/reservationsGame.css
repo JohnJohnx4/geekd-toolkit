@@ -1,0 +1,449 @@
+@font-face {
+  font-family: "Pixelify Sans";
+  src: url("../assets/fonts/PixelifySans.ttf") format("truetype");
+  font-weight: 400 700;
+  font-display: swap;
+}
+.reserve-screen.MuiContainer-root {
+  padding: 12px 16px 24px;
+  background: #10151b;
+  min-height: calc(100dvh - 64px);
+}
+.reserve-screen > .MuiStack-root { gap: 12px; }
+.reserve-screen > .MuiStack-root > * { margin-top: 0; }
+.reserve-account.MuiPaper-root { padding: 0; background: transparent; box-shadow: none; border: 0; color: white; }
+.reserve-account > .MuiStack-root > .MuiStack-root:first-child { display: none; }
+.reserve-account .MuiAlert-root { margin: 0 0 12px; }
+.reserve-game {
+  --reserve-ink: #070c18;
+  --reserve-panel: #12303a;
+  --reserve-green: #37e51d;
+  --reserve-edge: #67dbe2;
+  --reserve-text: #edf8f7;
+  --reserve-cut: polygon(14px 0, 100% 0, 100% calc(100% - 14px), calc(100% - 14px) 100%, 0 100%, 0 14px);
+  display: grid;
+  grid-template-columns: minmax(370px, 0.95fr) minmax(0, 1.55fr);
+  grid-template-areas: "header header" "categories releases" "saved releases" "help help";
+  grid-template-rows: auto auto 1fr auto;
+  align-items: start;
+  gap: 26px;
+  min-height: calc(100dvh - 112px);
+  padding: 22px;
+  color: var(--reserve-text);
+  background: #0b171f;
+  border: 2px solid #2a414a;
+  box-shadow: inset 0 0 0 4px #060d14;
+}
+.reserve-game * { letter-spacing: 0; }
+.reserve-game > * { min-width: 0; }
+.reserve-game-header {
+  grid-area: header;
+  display: flex;
+  align-items: center;
+  gap: 24px;
+  padding: 14px 20px;
+  background: #070c18;
+  border: 2px solid #778b94;
+  box-shadow: inset 0 0 0 3px #192d37, 0 4px 0 #0007;
+  position: relative;
+}
+.reserve-game-header::after {
+  content: "";
+  position: absolute;
+  bottom: -2px;
+  left: 20px;
+  width: 120px;
+  height: 4px;
+  background: var(--reserve-green);
+}
+.reserve-game .reserve-brand { width: 128px; height: 56px; object-fit: contain; }
+.reserve-title { display: flex; align-items: center; gap: 12px; }
+.reserve-title > svg { color: var(--reserve-green); font-size: 34px; }
+.reserve-title h2 { font-size: 30px; line-height: 1.2; text-transform: uppercase; font-weight: 900; text-shadow: 2px 2px #000; font-family: "Pixelify Sans", monospace; }
+.reserve-header-count { margin-left: auto; display: flex; gap: 12px; align-items: center; }
+.reserve-header-count strong { font: 900 32px "Pixelify Sans", monospace; color: var(--reserve-green); }
+.reserve-header-count span { font: 700 13px/1.35 "Pixelify Sans", monospace; max-width: 110px; text-transform: uppercase; }
+.reserve-categories { grid-area: categories; }
+.reserve-saved { grid-area: saved; }
+.reserve-game .reserve-categories > .MuiCardContent-root,
+.reserve-game .reserve-saved > .MuiCardContent-root { padding: 0; }
+.reserve-game .reserve-categories h5,
+.reserve-game .reserve-saved h5,
+.reserve-saved-empty h3 {
+  margin: 0;
+  color: #edf8f7;
+  font: 900 18px/1.4 "Pixelify Sans", monospace;
+  text-transform: uppercase;
+}
+.reserve-game .reserve-categories > .MuiCardContent-root > .MuiStack-root { gap: 14px; }
+.reserve-game .reserve-categories > .MuiCardContent-root > .MuiStack-root > .MuiStack-root > .MuiChip-root {
+  color: #ccdfe1;
+  border-color: #5a7680;
+  border-radius: 2px;
+  font-family: "Pixelify Sans", monospace;
+}
+.reserve-game .reserve-category-list {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px 10px;
+  overflow: visible;
+  padding: 3px 0 12px;
+}
+.reserve-game .reserve-category.MuiButton-root {
+  --slot-fill: #0d2837;
+  display: grid;
+  position: relative;
+  isolation: isolate;
+  grid-template-columns: 76px minmax(0, 1fr);
+  grid-template-rows: auto auto 12px;
+  gap: 6px 10px;
+  padding: 22px 14px 16px;
+  min-width: 0;
+  min-height: 142px;
+  align-content: center;
+  text-align: left;
+  justify-content: stretch;
+  color: white;
+  border: 0;
+  border-radius: 0;
+  clip-path: var(--reserve-cut);
+  background: var(--reserve-edge);
+  box-shadow: none;
+  transition: background-color 120ms, transform 120ms;
+}
+.reserve-category::before {
+  content: "";
+  position: absolute;
+  inset: 2px;
+  z-index: -2;
+  clip-path: var(--reserve-cut);
+  background-color: var(--slot-fill);
+  background-image: repeating-linear-gradient(0deg, transparent, transparent 3px, #ffffff05 3px, #ffffff05 4px);
+}
+.reserve-category::after {
+  content: "";
+  position: absolute;
+  inset: 6px;
+  z-index: -1;
+  clip-path: var(--reserve-cut);
+  border: 1px solid #4d8593;
+}
+.reserve-game .reserve-category[aria-pressed="true"] { --slot-fill: #00624e; background: var(--reserve-green); }
+.reserve-game .reserve-category[aria-pressed="true"]::after { border-color: #a1ffb5; }
+.reserve-game .reserve-category:hover { --slot-fill: #214651; background: white; transform: translateY(-2px); }
+.reserve-game .reserve-category[aria-pressed="true"]:hover { --slot-fill: #08735c; background: var(--reserve-green); }
+.reserve-game .reserve-category.Mui-focusVisible { --slot-fill: #214651; background: #ffe36a; }
+.reserve-game .reserve-category-index {
+  position: absolute;
+  right: 13px;
+  top: 7px;
+  color: #9cbfc7;
+  font: 700 10px "Pixelify Sans", monospace;
+}
+.reserve-category-logo {
+  grid-column: 1;
+  grid-row: 1 / 3;
+  display: grid;
+  place-items: center;
+  width: 76px;
+  height: 66px;
+  padding: 4px;
+  background: #070e24;
+  border: 1px solid #48727f;
+}
+.reserve-category-logo img { width: 100%; height: 100%; max-height: 56px; object-fit: contain; }
+.reserve-category-logo > svg { color: var(--reserve-edge); font-size: 36px; }
+.reserve-game .reserve-category .reserve-category-name {
+  grid-column: 2;
+  align-self: end;
+  font: 700 20px/1.2 "Pixelify Sans", monospace;
+  color: white;
+  overflow-wrap: anywhere;
+  text-shadow: 1px 2px #000;
+}
+.reserve-game .reserve-category .reserve-category-meta {
+  grid-column: 2;
+  align-self: start;
+  font: 500 15px/1.3 "Pixelify Sans", monospace;
+  color: #b7e3e1;
+  white-space: normal;
+}
+.reserve-category-meter {
+  grid-column: 1 / -1;
+  height: 10px;
+  border: 2px solid #93b3b9;
+  background: #030a13;
+  margin-right: 18px;
+  box-shadow: 0 2px #000;
+}
+.reserve-category-meter > div { height: 100%; width: 24px; background: #70a6b4; }
+.reserve-category[aria-pressed="true"] .reserve-category-meter > div { width: 100%; background: var(--reserve-green); }
+.reserve-game .reserve-category > svg { position: absolute; right: 10px; bottom: 12px; font-size: 20px; color: #91c0cc; }
+.reserve-game .reserve-category[aria-pressed="true"] > svg { color: var(--reserve-green); }
+.reserve-game .reserve-saved h5 { margin-bottom: 10px; }
+.reserve-game .reserve-saved-item {
+  display: block;
+  width: 100%;
+  padding: 14px;
+  color: white;
+  background: #1b2b35;
+  border: 2px solid #82949d;
+  border-radius: 0;
+  box-shadow: inset 0 0 0 3px #101b23, 0 3px 0 #0005;
+}
+.reserve-game .reserve-saved-item:hover { background: #254950; border-color: var(--reserve-green); }
+.reserve-game .reserve-saved-item:focus-visible { outline: 3px solid var(--reserve-green); outline-offset: 2px; }
+.reserve-game .reserve-saved-item > .MuiStack-root > .MuiBox-root:first-child { flex: 1; min-width: 0; overflow: hidden; }
+.reserve-game .reserve-saved-item .MuiTypography-root { font-family: "Pixelify Sans", monospace; font-size: 14px; color: white; }
+.reserve-game .reserve-saved-item .MuiTypography-colorTextSecondary { color: #b8cbd1; font-size: 12px; }
+.reserve-game .reserve-saved-item .MuiChip-root { height: 20px; background: #060c18; color: #fbe29b; border-radius: 2px; }
+.reserve-game .reserve-saved-item .MuiChip-label { font-size: 10px; padding: 0 6px; }
+.reserve-game .reserve-saved-item > .MuiStack-root > .MuiBox-root[aria-hidden] { background: #081622; color: var(--reserve-green); border-color: var(--reserve-green); border-radius: 2px; }
+.reserve-saved-empty { padding: 18px; border: 2px solid #465b65; background: #101f29; }
+.reserve-saved-empty > svg { display: block; margin: 24px auto 10px; font-size: 40px; color: #7998a4; }
+.reserve-saved-empty > p { text-align: center; color: #b8cbd1; font: 14px "Pixelify Sans", monospace; }
+.reserve-releases { grid-area: releases; }
+.reserve-game .reserve-release-group.MuiAccordion-root { background: transparent; box-shadow: none; border-radius: 0; overflow: visible; margin: 0; color: white; }
+.reserve-game .reserve-release-group .MuiAccordionSummary-root {
+  min-height: 58px;
+  pointer-events: none;
+  color: white;
+  background: #293942;
+  border: 2px solid #c1d1d1;
+  box-shadow: inset 0 0 0 3px #101b23, 0 4px 0 #0007;
+  margin-bottom: 18px;
+}
+.reserve-game .reserve-release-group .MuiAccordionSummary-root .MuiTypography-root { font: 900 20px "Pixelify Sans", monospace; text-transform: uppercase; }
+.reserve-game .reserve-release-group .MuiAccordionSummary-root .MuiChip-root { border-color: #7b979f; color: #dbeaea; border-radius: 2px; }
+.reserve-game .reserve-release-group .MuiAccordionSummary-expandIconWrapper { display: none; }
+.reserve-game .reserve-release-group .MuiAccordionDetails-root { padding: 0; }
+.reserve-game .reserve-release {
+  border: 2px solid #67828c;
+  border-radius: 0;
+  background: #13232d;
+  color: white;
+  box-shadow: inset 0 0 0 3px #0a131c;
+}
+.reserve-game .reserve-release-content { padding: 18px; }
+.reserve-game .reserve-release-content h6 { color: white; font: 900 20px/1.3 "Pixelify Sans", monospace; text-shadow: 1px 2px #000; }
+.reserve-game .reserve-release-content > .MuiStack-root > .MuiBox-root:first-child > .MuiStack-root { flex-wrap: wrap; gap: 8px; padding-bottom: 12px; border-bottom: 2px solid #334d58; }
+.reserve-game .reserve-release-content .MuiTypography-subtitle2 { color: #c6dadd; font: 900 14px "Pixelify Sans", monospace; text-transform: uppercase; }
+.reserve-game .reserve-release-content .MuiChip-root { color: #d5e5e8; border-color: #647f8a; background: #0a151e; border-radius: 2px; }
+.reserve-game .reserve-products { padding: 4px; gap: 6px; border: 1px solid #445d67; background: #08131c; border-radius: 0; }
+.reserve-game .reserve-products .MuiFormControlLabel-root { margin: 0; min-height: 54px; padding: 8px 5px; border: 1px solid #3e5660; border-radius: 0; background: #20333d; color: #e1eeee; }
+.reserve-game .reserve-products .MuiFormControlLabel-root:hover { background: #304951; border-color: #8aceca; }
+.reserve-game .reserve-products .MuiFormControlLabel-label { font: 500 14px/1.45 system-ui, sans-serif; overflow-wrap: anywhere; }
+.reserve-game .reserve-products .MuiCheckbox-root { color: #b4cbd0; }
+.reserve-game .reserve-products .MuiFormControlLabel-root[data-selected="true"] { background: #07513e; color: white; border: 2px solid var(--reserve-green); box-shadow: inset 3px 0 var(--reserve-green); }
+.reserve-game .reserve-products .MuiFormControlLabel-root[data-selected="true"] .MuiCheckbox-root { color: var(--reserve-green); }
+.reserve-game .reserve-release .MuiInputBase-root { color: white; border-radius: 0; background: #0b171f; font-size: 14px; }
+.reserve-game .reserve-release .MuiInputLabel-root { color: #afc5ce; }
+.reserve-game .reserve-release .MuiInputLabel-root.Mui-focused { color: var(--reserve-green); }
+.reserve-game .reserve-release .MuiOutlinedInput-notchedOutline { border-color: #67828c; }
+.reserve-game .reserve-release .Mui-focused .MuiOutlinedInput-notchedOutline { border-color: var(--reserve-green); }
+.reserve-game .reserve-request.MuiButton-root {
+  min-height: 48px;
+  border: 2px solid #b1ff9e;
+  border-radius: 0;
+  color: #07150e;
+  background: var(--reserve-green);
+  box-shadow: inset 0 0 0 2px #139c13, 0 4px 0 #020905;
+  font: 900 16px "Pixelify Sans", monospace;
+  text-transform: uppercase;
+}
+.reserve-game .reserve-request.MuiButton-root:hover { background: #9aff77; }
+.reserve-game .reserve-request.Mui-disabled { border-color: #556971; background: #273b44; color: #94aab2; box-shadow: inset 0 0 0 2px #101f27; }
+.reserve-empty {
+  grid-area: releases;
+  align-self: stretch;
+  min-height: 460px;
+  display: grid;
+  place-items: center;
+  text-align: center;
+  padding: 30px;
+  background: #121e28;
+  border: 2px solid #6a8692;
+  box-shadow: inset 0 0 0 5px #071017;
+}
+.reserve-game .reserve-empty-icon { font-size: 72px; color: var(--reserve-edge); }
+.reserve-empty h3 { margin: 18px 0 8px; color: white; font: 900 26px "Pixelify Sans", monospace; }
+.reserve-game .reserve-empty p { color: #b0c8d0; font: 15px/1.6 "Pixelify Sans", monospace; }
+.reserve-help { grid-area: help; color: white; background: #151d25; border: 3px double #c3cdd0; box-shadow: 0 4px 0 #0008; }
+.reserve-game .reserve-help .MuiCardContent-root { padding: 16px 20px; }
+.reserve-game .reserve-help h5 { font: 900 16px "Pixelify Sans", monospace; color: var(--reserve-green); }
+.reserve-game .reserve-help p { color: #d9e5e7; font: 14px/1.6 "Pixelify Sans", monospace; }
+@media (min-width: 1600px) {
+  .reserve-game { grid-template-columns: minmax(480px, 0.9fr) minmax(0, 1.5fr); padding: 28px; gap: 30px; }
+  .reserve-game .reserve-category.MuiButton-root { min-height: 158px; grid-template-columns: 94px minmax(0, 1fr); }
+  .reserve-category-logo { width: 94px; height: 78px; }
+  .reserve-category-logo img { max-height: 68px; }
+  .reserve-game .reserve-category .reserve-category-name { font-size: 23px; }
+  .reserve-game .reserve-category .reserve-category-meta { font-size: 14px; }
+}
+@media (max-width: 1100px) and (min-width: 900px) {
+  .reserve-game { grid-template-columns: 310px minmax(0, 1fr); gap: 20px; padding: 16px; }
+  .reserve-game .reserve-category-list { grid-template-columns: minmax(0, 1fr); }
+  .reserve-game .reserve-category.MuiButton-root { min-height: 125px; }
+  .reserve-game .reserve-release-group .MuiAccordionDetails-root > .MuiBox-root { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 899px) {
+  .reserve-screen.MuiContainer-root { padding: 8px 8px 20px; }
+  .reserve-game {
+    padding: 12px;
+    gap: 20px;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: "header" "categories" "releases" "saved" "help";
+    grid-template-rows: auto;
+  }
+  .reserve-game-header { display: grid; grid-template-columns: 82px minmax(0, 1fr); gap: 6px 14px; padding: 12px; }
+  .reserve-game .reserve-brand { width: 82px; height: 46px; grid-row: span 2; }
+  .reserve-title { gap: 7px; }
+  .reserve-title h2 { font-size: 22px; }
+  .reserve-title > svg { font-size: 24px; }
+  .reserve-header-count { margin-left: 0; gap: 8px; }
+  .reserve-header-count strong { font-size: 20px; }
+  .reserve-header-count span { max-width: none; font-size: 10px; }
+  .reserve-game .reserve-category-list { display: flex; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: thin; scrollbar-color: #67dbe2 #172831; gap: 10px; padding: 4px 0 12px; }
+  .reserve-game .reserve-category.MuiButton-root { flex: 0 0 276px; grid-template-columns: 86px minmax(0, 1fr); min-height: 142px; }
+  .reserve-category-logo { width: 86px; height: 72px; }
+  .reserve-category-logo img { max-height: 62px; }
+  .reserve-game .reserve-category .reserve-category-name { font-size: 22px; }
+  .reserve-empty { min-height: 260px; padding: 22px; }
+  .reserve-game .reserve-release-content { padding: 14px; }
+  .reserve-game .reserve-release-content h6 { font-size: 20px; }
+}
+@media (max-width: 380px) {
+  .reserve-game-header { grid-template-columns: minmax(0, 1fr); }
+  .reserve-game .reserve-brand { display: none; }
+  .reserve-game .reserve-category.MuiButton-root { flex-basis: 252px; }
+  .reserve-game .reserve-categories h5 { font-size: 15px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .reserve-game .reserve-category { transition: none; }
+}
+
+.reservation-console,
+.reservation-console-tabs,
+.reservation-console-dialog {
+  --reserve-green: #37e51d;
+  --reserve-edge: #67dbe2;
+  --reserve-cut: polygon(12px 0, 100% 0, 100% calc(100% - 12px), calc(100% - 12px) 100%, 0 100%, 0 12px);
+}
+.reservation-console-tabs.MuiPaper-root {
+  background: #0b171f;
+  border: 2px solid #67828c;
+  border-radius: 0;
+  box-shadow: inset 0 0 0 3px #060d14;
+}
+.reservation-console-tabs .MuiTab-root {
+  color: #afc5ce;
+  font: 700 16px/1.25 "Pixelify Sans", monospace;
+  text-transform: uppercase;
+}
+.reservation-console-tabs .MuiTab-root.Mui-selected { color: var(--reserve-green); background: #1c3034; }
+.reservation-console-tabs .MuiTabs-indicator { height: 3px; background: var(--reserve-green); }
+.reservation-console {
+  padding: 22px;
+  min-height: calc(100dvh - 180px);
+  background: #0b171f;
+  border: 2px solid #2a414a;
+  box-shadow: inset 0 0 0 4px #060d14;
+  color: #edf8f7;
+}
+.reservation-console * { letter-spacing: 0; }
+.reservation-console > * { min-width: 0; }
+.reservation-queue .console-heading { grid-area: auto; grid-column: 1 / -1; grid-row: 1; }
+.console-heading .console-brand { width: 128px; height: 56px; object-fit: contain; }
+.console-heading .reserve-title { min-width: 0; }
+.console-heading .reserve-title h2 { font-size: 26px; overflow-wrap: anywhere; }
+.reservation-manage .console-heading { margin-bottom: 22px; }
+.reservation-console .MuiTypography-h5,
+.reservation-console .MuiTypography-h6,
+.reservation-console .MuiTypography-subtitle1 { font-family: "Pixelify Sans", monospace; }
+.reservation-console .MuiButton-root { border-radius: 0; }
+.reservation-console .MuiButton-outlined { border: 2px solid #67a0ac; color: #b6f0f1; }
+.reservation-console .MuiButton-outlined:hover { border-color: var(--reserve-green); background: #164133; }
+.reservation-console .MuiButton-containedPrimary { border: 2px solid #b1ff9e; box-shadow: inset 0 0 0 2px #139c13, 0 3px 0 #020905; }
+.reservation-console .MuiButton-root:focus-visible { outline: 2px solid #ffe36a; outline-offset: 2px; }
+.reservation-console .MuiChip-root { font-size: 12px; }
+.reservation-console .MuiInputBase-root { border-radius: 0; background: #0b171f; }
+.reservation-console .MuiInputLabel-root { color: #afc5ce; }
+.reservation-console .MuiInputLabel-root.Mui-focused { color: var(--reserve-green); }
+.reservation-console .MuiOutlinedInput-notchedOutline { border-color: #67828c; }
+.reservation-console .Mui-focused .MuiOutlinedInput-notchedOutline { border-color: var(--reserve-green); }
+.reservation-console input[type="date"] { color-scheme: dark; }
+.reservation-console .console-controls {
+  border: 3px double #82949d;
+  background: #13232d;
+  border-radius: 0;
+  box-shadow: 0 4px 0 #0006;
+}
+.console-controls .MuiButton-text { color: #dcebed; min-height: 44px; border-bottom: 1px solid #37515c; }
+.console-controls .MuiButton-text:hover { color: var(--reserve-green); background: #1b3c3f; }
+.reservation-console .console-group { background: transparent; border: 0; box-shadow: none; border-radius: 0; }
+.reservation-console .console-group > .MuiCardContent-root { padding: 0; }
+.console-group > .MuiCardContent-root > .MuiStack-root > .MuiStack-root:first-child {
+  padding: 12px;
+  background: #293942;
+  border: 2px solid #a9bfc5;
+  box-shadow: inset 0 0 0 2px #101b23;
+}
+.reservation-console .console-empty-release { border-radius: 0; background: #14212a; border-color: #344952; box-shadow: none; }
+.reservation-console .console-queue-release { background: transparent; border: 0; border-top: 2px solid #4c6c77; border-radius: 0; box-shadow: none; }
+.console-queue-release > .MuiStack-root > .MuiStack-root:first-child { flex-wrap: wrap; gap: 8px; }
+.reservation-console .console-queue-entry { background: #13232d; border: 1px solid #67828c; border-radius: 0; box-shadow: inset 3px 0 #67dbe2; }
+.console-queue-entry > .MuiStack-root > .MuiBox-root { min-width: 0; flex: 1; }
+.console-queue-entry .MuiTypography-root { overflow-wrap: anywhere; }
+.reservation-console .console-queue-product { border: 0; border-left: 3px solid #67dbe2; border-radius: 0; background: #1c303a; }
+.reservation-console .console-queue-product[data-urgency="0"] { border-left-color: #ff9191; background: #34262e; }
+.reservation-console .console-queue-product[data-urgency="1"] { border-left-color: #ffd076; background: #342e24; }
+.reservation-console .console-queue-product[data-urgency="2"] { border-left-color: #83d8ff; background: #1c303a; }
+.console-queue-product > .MuiStack-root { flex-wrap: wrap; gap: 8px; }
+.console-queue-product > .MuiStack-root > .MuiStack-root { flex: 1 1 200px; }
+.console-queue-product > .MuiStack-root > .MuiFormControl-root { flex: 0 1 170px; }
+.reservation-manage .console-manage-content { background: transparent; }
+.reservation-manage .console-manage-content > .MuiCardContent-root { padding: 0; }
+.console-filter-panel { padding: 12px 0; border-top: 1px solid #445d67; border-bottom: 1px solid #445d67; }
+.console-filter-panel > .MuiCardContent-root { padding: 0; }
+.reservation-console .console-game-filter.MuiButton-root {
+  position: relative;
+  isolation: isolate;
+  color: #dbf7f8;
+  background: #67dbe2;
+  clip-path: var(--reserve-cut);
+  border: 0;
+  box-shadow: none;
+  min-height: 58px;
+  padding: 12px 16px;
+}
+.console-game-filter::before { content: ""; position: absolute; inset: 2px; z-index: -1; clip-path: var(--reserve-cut); background: #0d2837; }
+.reservation-console .console-game-filter[aria-pressed="true"] { background: var(--reserve-green); color: white; }
+.console-game-filter[aria-pressed="true"]::before { background: #07513e; }
+.reservation-console .console-game-filter:hover { background: white; }
+.reservation-console .console-game-filter span { color: inherit; }
+.reservation-console .console-manage-group { padding: 16px 0; border: 0; border-top: 2px solid #526f7a; border-radius: 0; background: transparent; box-shadow: none; }
+.reservation-console .console-release-card { border: 2px solid #67828c; border-radius: 0; background: #13232d; box-shadow: inset 0 0 0 3px #0a131c; }
+.console-release-card h3 { font-family: "Pixelify Sans", monospace; font-size: 21px; line-height: 1.3; }
+.reservation-console-dialog .MuiDialog-paper { background: #13232d; color: #edf8f7; border: 3px double #a9bfc5; border-radius: 0; box-shadow: 0 8px 0 #0008; }
+.reservation-console-dialog .MuiDialogTitle-root { font: 700 26px "Pixelify Sans", monospace; border-bottom: 2px solid #67dbe2; }
+.reservation-console-dialog .MuiDialogActions-root { padding: 14px 20px; background: #08131c; gap: 8px; }
+.reservation-console-dialog .MuiInputBase-root { border-radius: 0; }
+.reservation-console-dialog .MuiButton-root { min-height: 44px; }
+.reservation-console-dialog input[type="date"] { color-scheme: dark; }
+@media (max-width: 899px) {
+  .reservation-console { padding: 12px; }
+  .console-heading { display: grid; grid-template-columns: 72px minmax(0, 1fr); gap: 8px 12px; padding: 12px; }
+  .console-heading .console-brand { width: 72px; height: 46px; grid-row: span 2; }
+  .console-heading .reserve-title { gap: 6px; }
+  .console-heading .reserve-title h2 { font-size: 21px; }
+  .console-heading .reserve-title > svg { font-size: 23px; flex-shrink: 0; }
+  .console-heading .reserve-header-count { margin-left: 0; }
+  .console-heading .reserve-header-count strong { font-size: 20px; }
+  .console-heading .reserve-header-count span { font-size: 11px; max-width: none; }
+  .reservation-console .console-game-filter.MuiButton-root { padding: 12px; }
+}
+@media (max-width: 380px) {
+  .console-heading { grid-template-columns: minmax(0, 1fr); }
+  .console-heading .console-brand { display: none; }
+  .reservation-console-tabs .MuiTab-root { font-size: 14px; }
+}
