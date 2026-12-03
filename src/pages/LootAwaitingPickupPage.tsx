@@ -18,6 +18,7 @@ import CheckCircleIcon from "@mui/icons-material/CheckCircle";
 import AssignmentTurnedInIcon from "@mui/icons-material/AssignmentTurnedIn";
 
 import { useEmployeeAuth } from "../hooks/useEmployeeAuth";
+import LootPaymentDialog from "../components/LootPaymentDialog";
 import {
   fetchLootBuyLog,
   type LootBuyLogRecord,
@@ -206,6 +207,7 @@ function TransactionCard({
 }
 
 export default function LootAwaitingPickupPage() {
+  const [paymentBuy, setPaymentBuy] = useState<LootBuyLogRecord | null>(null);
   const { profile } = useEmployeeAuth();
   const [rows, setRows] = useState<LootBuyLogRecord[]>([]);
   const [loading, setLoading] = useState(true);
@@ -329,17 +331,7 @@ export default function LootAwaitingPickupPage() {
                   `${row.customer_name} declined the offer`
                 )
               }
-              onPickedUp={() =>
-                runAction(
-                  row,
-                  {
-                    customer_decision: "accepted",
-                    contact_status: "picked_up",
-                  },
-                  "pickup_completed",
-                  `${row.customer_name} picked up their payment`
-                )
-              }
+              onPickedUp={() => setPaymentBuy(row)}
             />
           ))}
         </Stack>
@@ -354,6 +346,7 @@ export default function LootAwaitingPickupPage() {
   return (
     <Box sx={{ minHeight: "100vh", bgcolor: "#f4f6f8" }}>
       <Container maxWidth="xl" sx={{ py: { xs: 2.5, md: 4 } }}>
+        {paymentBuy ? <LootPaymentDialog buy={paymentBuy} actorLabel={actorLabel || "Employee"} onClose={() => setPaymentBuy(null)} onComplete={() => { setPaymentBuy(null); void loadRows(); }} /> : null}
         <Stack spacing={3}>
           <Paper sx={{ p: { xs: 2, md: 3 } }}>
             <Stack direction="row" spacing={1.5} alignItems="center">

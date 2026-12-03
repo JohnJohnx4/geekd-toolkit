@@ -264,10 +264,23 @@ const createReservationUserDevPlugin = (env: Record<string, string>): Plugin => 
   };
 };
 
-export default defineConfig(({ mode }) => {
+export default defineConfig(({ mode, command }) => {
   const env = loadEnv(mode, process.cwd(), "");
+  const localBackend = command === "serve" && /^http:\/\/(127\.0\.0\.1|localhost):54321\/?$/.test(env.VITE_SUPABASE_URL || "");
 
   return {
+    ...(localBackend ? {
+      define: { "import.meta.env.VITE_SUPABASE_URL": JSON.stringify("/local-supabase") },
+      server: {
+        proxy: {
+          "/local-supabase": {
+            target: env.VITE_SUPABASE_URL,
+            changeOrigin: true,
+            rewrite: (path: string) => path.replace(/^\/local-supabase/, ""),
+          },
+        },
+      },
+    } : {}),
     plugins: [react(), createReservationUserDevPlugin(env)],
     test: {
       css: true,

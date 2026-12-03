@@ -272,6 +272,38 @@ export type CustomerPiiFileRecord = {
   deleted_at: string | null;
 };
 
+export type LootCheckEntryRecord = {
+  id: string;
+  buy_transaction_id: string;
+  check_number: string;
+  payee: string;
+  amount: number;
+  status: "prepared" | "collected";
+  prepared_by: string | null;
+  prepared_at: string;
+  collected_by: string | null;
+  collected_at: string | null;
+};
+
+export const completeLootBuyPaymentPlan = (buyId: string, cashAmount: number, checks: Array<{ check_number: string; amount: number }>, actorLabel: string) =>
+  requestJson<void>("rpc/complete_loot_buy_payment_plan", {
+    method: "POST", headers: getHeaders(),
+    body: JSON.stringify({ p_transaction_id: buyId, p_cash_amount: cashAmount, p_checks: checks, p_actor_label: actorLabel }),
+  });
+
+export const fetchLootCheckEntries = () =>
+  requestJson<LootCheckEntryRecord[]>("loot_check_entries?select=*&order=prepared_at.desc&limit=500");
+
+export const fetchLootChecksForBuy = async (buyId: string) => {
+  return requestJson<LootCheckEntryRecord[]>(`loot_check_entries?buy_transaction_id=eq.${encodeFilter(buyId)}&select=*&order=prepared_at.asc`);
+};
+
+export const prepareLootBuyCheck = (buyId: string, checkNumber: string, amount?: number) =>
+  requestJson<string>("rpc/prepare_loot_buy_check", {
+    method: "POST", headers: getHeaders(),
+    body: JSON.stringify({ p_transaction_id: buyId, p_check_number: checkNumber.trim(), ...(amount === undefined ? {} : { p_amount: amount }) }),
+  });
+
 export type LootSafeCashEntryRecord = {
   id: string;
   buy_transaction_id: string | null;
@@ -959,6 +991,20 @@ export const fetchLootSafeCashEntries = () =>
   requestJson<LootSafeCashEntryRecord[]>(
     "loot_safe_cash_entries?select=*&order=entry_at.desc,created_at.desc&limit=500"
   );
+
+export const fetchLootCashEntryForBuy = async (buyId: string) => {
+  const rows = await requestJson<LootSafeCashEntryRecord[]>(
+    `loot_safe_cash_entries?buy_transaction_id=eq.${encodeFilter(buyId)}&select=*&limit=1`
+  );
+  return rows[0] ?? null;
+};
+
+export const linkLootBuyCashEntry = (buyId: string, cashEntryId: string) =>
+  requestJson<void>("rpc/link_loot_buy_cash_entry", {
+    method: "POST",
+    headers: getHeaders(),
+    body: JSON.stringify({ p_transaction_id: buyId, p_cash_entry_id: cashEntryId }),
+  });
 
 export const createLootSafeCashEntry = async (entry: {
   entry_at: string;
