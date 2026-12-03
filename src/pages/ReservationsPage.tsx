@@ -39,11 +39,14 @@ import EventAvailableIcon from "@mui/icons-material/EventAvailable";
 import ExpandMoreIcon from "@mui/icons-material/ExpandMore";
 import InventoryIcon from "@mui/icons-material/Inventory";
 import LoginIcon from "@mui/icons-material/Login";
-import LogoutIcon from "@mui/icons-material/Logout";
 import LockResetIcon from "@mui/icons-material/LockReset";
 import RefreshIcon from "@mui/icons-material/Refresh";
 import SaveIcon from "@mui/icons-material/Save";
 import SearchIcon from "@mui/icons-material/Search";
+import { createTheme, ThemeProvider } from "@mui/material/styles";
+import geekdLogo from "../assets/GEEKD-Logo-Primary.png";
+import "./reservationsGame.css";
+import { EMPLOYEE_AUTH_CHANGED, notifyEmployeeAuthChanged } from "../hooks/employeeAuthEvents";
 import { clearPasswordCallback, passwordCallback } from "./passwordCallback";
 
 import {
@@ -64,7 +67,6 @@ import {
   type ReservationAuthSession,
   setReservationsAccessToken,
   signInReservationsUser,
-  signOutReservationsUser,
   type ReleaseProductRecord,
   type ReleaseRecord,
   type ReservationProductRecord,
@@ -84,6 +86,34 @@ import { TCG_OPTIONS } from "./timerControllerUtils";
 
 const AUTH_SESSION_KEY = "geekd.reservations.authSession";
 const PROFILE_REQUIRED_KEY = "geekd.reservations.profileRequired";
+const reservationsConsoleTheme = createTheme({
+  palette: {
+    mode: "dark",
+    primary: { main: "#37e51d", contrastText: "#07150e" },
+    secondary: { main: "#67dbe2", contrastText: "#07150e" },
+    background: { default: "#0b171f", paper: "#13232d" },
+    text: { primary: "#edf8f7", secondary: "#afc5ce" },
+    divider: "#445d67",
+    success: { main: "#63e99e" },
+    warning: { main: "#ffd076" },
+    error: { main: "#ff9191" },
+    info: { main: "#83d8ff" },
+  },
+  typography: {
+    fontFamily: "Arial, sans-serif",
+    h1: { fontFamily: '"Pixelify Sans", monospace', fontSize: 30, fontWeight: 700 },
+    h5: { fontFamily: '"Pixelify Sans", monospace', fontSize: 22, fontWeight: 700 },
+    h6: { fontFamily: '"Pixelify Sans", monospace', fontSize: 20, fontWeight: 700 },
+    button: { fontFamily: '"Pixelify Sans", monospace', fontSize: 16, fontWeight: 700 },
+  },
+  shape: { borderRadius: 0 },
+  components: {
+    MuiButton: { styleOverrides: { root: { minHeight: 44, boxShadow: "none" } } },
+    MuiMenuItem: { styleOverrides: { root: { minHeight: 44 } } },
+    MuiChip: { styleOverrides: { root: { borderRadius: 2 } } },
+    MuiPaper: { styleOverrides: { root: { backgroundImage: "none" } } },
+  },
+});
 const QUEUE_SORT_OPTIONS = {
   set: "Group by set",
   urgent: "Urgent first",
@@ -349,7 +379,8 @@ const getStatusColor = (status: ReservationProductStatus) => {
 
 const getReleaseGameOption = (game: string) =>
   TCG_OPTIONS.find(
-    (option) => option.name.toLowerCase() === game.trim().toLowerCase()
+    (option) => option.name.toLowerCase() === game.trim().toLowerCase() ||
+      (option.key === "magic" && /^magic:? the gathering$/i.test(game.trim()))
   );
 
 const OTHER_GAME_VALUE = "__other__";
@@ -776,7 +807,7 @@ export default function ReservationsPage() {
 
   useEffect(() => {
     setManageReleaseGameFilters((currentFilters) => {
-      if (!manageReleaseGameOptions.length) return currentFilters ?? [];
+      if (!manageReleaseGameOptions.length) return currentFilters;
       if (currentFilters === null) return manageReleaseGameOptions;
 
       return currentFilters.filter((game) =>
@@ -843,6 +874,7 @@ export default function ReservationsPage() {
 
   const persistAuthSession = useCallback(
     (session: ReservationAuthSession | null) => {
+      const previous = window.localStorage.getItem(AUTH_SESSION_KEY);
       setAuthSession(session);
 
       if (session) {
@@ -856,9 +888,36 @@ export default function ReservationsPage() {
         setProfileChecked(false);
         setProfileForm({ display_name: "", contact: "" });
       }
+      if (previous !== window.localStorage.getItem(AUTH_SESSION_KEY)) notifyEmployeeAuthChanged();
     },
     []
   );
+
+  useEffect(() => {
+    const sync = () => {
+      const stored = window.localStorage.getItem(AUTH_SESSION_KEY);
+      let session: ReservationAuthSession | null = null;
+      try { session = stored ? JSON.parse(stored) : null; } catch { /* Ignore an invalid stored session. */ }
+      persistAuthSession(session);
+      if (!session) {
+        setPasswordSetupSession(null);
+        setReleases([]);
+        setProducts([]);
+        setReservations([]);
+        setReservationProducts([]);
+        setReservationForms({});
+      }
+    };
+    const onStorage = (event: StorageEvent) => {
+      if (event.key === AUTH_SESSION_KEY || event.key === null) sync();
+    };
+    window.addEventListener(EMPLOYEE_AUTH_CHANGED, sync);
+    window.addEventListener("storage", onStorage);
+    return () => {
+      window.removeEventListener(EMPLOYEE_AUTH_CHANGED, sync);
+      window.removeEventListener("storage", onStorage);
+    };
+  }, [persistAuthSession]);
 
   useEffect(() => {
     const restoreSession = async () => {
@@ -1137,22 +1196,6 @@ export default function ReservationsPage() {
     }
   };
 
-  const logout = async () => {
-    const currentAccessToken = authSession?.access_token;
-
-    persistAuthSession(null);
-    setPasswordSetupSession(null);
-    setReleases([]);
-    setProducts([]);
-    setReservations([]);
-    setReservationProducts([]);
-    setReservationForms({});
-
-    if (currentAccessToken) {
-      await signOutReservationsUser(currentAccessToken).catch(() => {});
-    }
-  };
-
   const saveProfile = async () => {
     if (!authSession) return;
 
@@ -1180,6 +1223,7 @@ export default function ReservationsPage() {
       });
 
       setProfile(savedProfile);
+      notifyEmployeeAuthChanged();
       setProfileForm({
         display_name: savedProfile.display_name,
         contact: savedProfile.contact ?? "",
@@ -1873,13 +1917,6 @@ export default function ReservationsPage() {
                 >
                   {profileSaving ? "Saving..." : "Save Profile"}
                 </Button>
-                <Button
-                  variant="text"
-                  startIcon={<LogoutIcon />}
-                  onClick={logout}
-                >
-                  Log Out
-                </Button>
               </Stack>
             </CardContent>
           </Card>
@@ -1899,15 +1936,17 @@ export default function ReservationsPage() {
     : [];
 
   return (
+    <ThemeProvider theme={reservationsConsoleTheme}>
     <Container
-      maxWidth="xl"
+      className="reserve-screen"
+      maxWidth={false}
       sx={{
         pt: { xs: 2, md: 4 },
         pb: { xs: isAdmin ? 11 : 2, md: 4 },
       }}
     >
       <Stack spacing={2.5}>
-        <Paper sx={{ p: { xs: 2, sm: 3 } }}>
+        <Paper className="reserve-account" sx={{ p: { xs: 2, sm: 3 } }}>
           <Stack
             direction={{ xs: "column", md: "row" }}
             spacing={2}
@@ -1924,28 +1963,6 @@ export default function ReservationsPage() {
               </Box>
             </Stack>
 
-            <Stack
-              direction="row"
-              spacing={1}
-              flexWrap="wrap"
-              useFlexGap
-              sx={{ justifyContent: { xs: "flex-start", md: "flex-end" } }}
-            >
-              <Chip label={profile.display_name} color="success" />
-              <Chip
-                label={isAdmin ? "Admin" : "Employee"}
-                color={isAdmin ? "secondary" : "default"}
-                icon={isAdmin ? <AdminPanelSettingsIcon /> : undefined}
-              />
-              <Button
-                variant="outlined"
-                startIcon={<LogoutIcon />}
-                onClick={logout}
-              >
-                Log Out
-              </Button>
-            </Stack>
-
             {!isReservationsConfigured ? (
               <Alert severity="warning">
                 Supabase is not configured. Add VITE_SUPABASE_URL and
@@ -1960,6 +1977,7 @@ export default function ReservationsPage() {
 
         {isAdmin ? (
           <Paper
+            className="reservation-console-tabs"
             sx={(theme) => ({
               overflow: "hidden",
               position: { xs: "fixed", md: "static" },
@@ -2024,9 +2042,14 @@ export default function ReservationsPage() {
         ) : null}
 
         {tab === 0 ? (
-          <Stack spacing={2}>
+          <Box className="reserve-game">
+            <Box className="reserve-game-header">
+              <Box component="img" src={geekdLogo} alt="Geek'd" className="reserve-brand" />
+              <Box className="reserve-title"><InventoryIcon /><Typography component="h2">Reserve</Typography></Box>
+              <Box className="reserve-header-count"><Typography component="strong">{currentUserReservations.length.toString().padStart(2, "0")}</Typography><Typography component="span">Your reservations</Typography></Box>
+            </Box>
             {!isAdmin ? (
-              <Card>
+              <Box className="reserve-help">
                 <CardContent>
                   <Stack spacing={1}>
                     <Typography variant="h5">Make a Reservation</Typography>
@@ -2038,11 +2061,11 @@ export default function ReservationsPage() {
                     </Typography>
                   </Stack>
                 </CardContent>
-              </Card>
+              </Box>
             ) : null}
 
             {currentUserReservations.length ? (
-              <Card>
+              <Box className="reserve-saved">
                 <CardContent
                   sx={{
                     p: { xs: 1.25, sm: 2 },
@@ -2066,6 +2089,7 @@ export default function ReservationsPage() {
 
                         return (
                           <Paper
+                            className="reserve-saved-item"
                             key={reservation.id}
                             variant="outlined"
                             component="button"
@@ -2157,12 +2181,7 @@ export default function ReservationsPage() {
                                 justifyContent="flex-end"
                                 sx={{ flexShrink: 0, display: { xs: "none", sm: "flex" } }}
                               >
-                                <Chip
-                                  label="Edit"
-                                  icon={<EditIcon />}
-                                  size="small"
-                                  variant="outlined"
-                                />
+                                <ChevronRightIcon aria-hidden="true" fontSize="small" />
                               </Stack>
                             </Stack>
                           </Paper>
@@ -2171,11 +2190,11 @@ export default function ReservationsPage() {
                     </Stack>
                   </Stack>
                 </CardContent>
-              </Card>
-            ) : null}
+              </Box>
+            ) : <Box className="reserve-saved reserve-saved-empty"><Typography component="h3">Your Reservations</Typography><InventoryIcon /><Typography>No reservations yet</Typography></Box>}
 
             {reserveTocItems.length ? (
-              <Card>
+              <Box className="reserve-categories">
                 <CardContent
                   sx={{
                     p: { xs: 1.25, sm: 2 },
@@ -2202,6 +2221,7 @@ export default function ReservationsPage() {
                       />
                     </Stack>
                     <Box
+                      className="reserve-category-list"
                       sx={{
                         display: "grid",
                         gridTemplateColumns: {
@@ -2212,8 +2232,9 @@ export default function ReservationsPage() {
                         gap: 0.75,
                       }}
                     >
-                      {reserveTocItems.map((item) => (
+                      {reserveTocItems.map((item, index) => (
                         <Button
+                          className="reserve-category"
                           key={item.id}
                           size="small"
                           variant={
@@ -2253,7 +2274,12 @@ export default function ReservationsPage() {
                             },
                           }}
                         >
+                          <Box component="span" className="reserve-category-index" aria-hidden="true">{(index + 1).toString().padStart(2, "0")}</Box>
+                          <Box className="reserve-category-logo">
+                            {getReleaseGameOption(item.game) ? <Box component="img" src={getReleaseGameOption(item.game)!.logoImage} alt="" /> : <InventoryIcon />}
+                          </Box>
                           <Typography
+                            className="reserve-category-name"
                             component="span"
                             sx={{
                               minWidth: 0,
@@ -2265,6 +2291,7 @@ export default function ReservationsPage() {
                             {item.label}
                           </Typography>
                           <Typography
+                            className="reserve-category-meta"
                             component="span"
                             noWrap
                             sx={{
@@ -2278,29 +2305,33 @@ export default function ReservationsPage() {
                           >
                             {item.meta}
                           </Typography>
+                          <Box className="reserve-category-meter" aria-hidden="true"><Box /></Box>
                           <ChevronRightIcon aria-hidden="true" fontSize="small" sx={{ flexShrink: 0 }} />
                         </Button>
                       ))}
                     </Box>
                   </Stack>
                 </CardContent>
-              </Card>
+              </Box>
             ) : null}
 
             {reserveTocItems.length && !selectedReserveGroup ? (
-              <Card>
+              <Box className="reserve-empty">
                 <CardContent sx={{ p: { xs: 1.25, sm: 2 } }}>
+                  <InventoryIcon className="reserve-empty-icon" />
+                  <Typography component="h3">Choose your game</Typography>
                   <Typography color="text.secondary">
-                    Choose a TCG above to view available releases.
+                    Select a game to browse its upcoming releases.
                   </Typography>
                 </CardContent>
-              </Card>
+              </Box>
             ) : null}
 
             {selectedReserveGroup ? (
-              <Stack spacing={1.25}>
+              <Stack className="reserve-releases" spacing={1.25}>
                 {[selectedReserveGroup].map((group) => (
                 <Accordion
+                  className="reserve-release-group"
                   key={group.game}
                   id={getReserveSectionId(group.game)}
                   expanded
@@ -2324,7 +2355,7 @@ export default function ReservationsPage() {
                       },
                     }}
                   >
-                    <GameBadge game={group.game} />
+                    <Typography sx={{ fontWeight: 900 }}>{group.game}</Typography>
                     <Chip
                       label={`${group.releases.length} releases`}
                       size="small"
@@ -2357,6 +2388,7 @@ export default function ReservationsPage() {
 
                         return (
                           <Card
+                            className="reserve-release"
                             key={release.id}
                             variant="outlined"
                             sx={{
@@ -2378,6 +2410,7 @@ export default function ReservationsPage() {
                               />
                             ) : null}
                             <CardContent
+                              className="reserve-release-content"
                               sx={{
                                 p: { xs: 1.25, sm: 1.5 },
                                 "&:last-child": { pb: { xs: 1.25, sm: 1.5 } },
@@ -2441,6 +2474,7 @@ export default function ReservationsPage() {
                                       />
                                     </Stack>
                                     <FormGroup
+                                      className="reserve-products"
                                       sx={{
                                         display: "grid",
                                         gridTemplateColumns: "1fr",
@@ -2526,6 +2560,7 @@ export default function ReservationsPage() {
                                   size="small"
                                 />
                                 <Button
+                                  className="reserve-request"
                                   variant="contained"
                                   size="small"
                                   startIcon={<CheckCircleIcon />}
@@ -2577,26 +2612,27 @@ export default function ReservationsPage() {
             ) : null}
 
             {!activeReleases.length ? (
-              <Card>
+              <Box className="reserve-empty">
                 <CardContent>
                   <Typography>No active releases are open right now.</Typography>
                 </CardContent>
-              </Card>
+              </Box>
             ) : null}
             {activeReleases.length && !unrequestedActiveReleases.length ? (
-              <Card>
+              <Box className="reserve-empty">
                 <CardContent>
                   <Typography>
                     You have already requested every active release.
                   </Typography>
                 </CardContent>
-              </Card>
+              </Box>
             ) : null}
-          </Stack>
+          </Box>
         ) : null}
 
         {tab === 1 ? (
           <Box
+            className="reservation-console reservation-queue"
             sx={{
               display: "grid",
               gridTemplateColumns: { xs: "1fr", lg: "280px 1fr" },
@@ -2604,7 +2640,12 @@ export default function ReservationsPage() {
               alignItems: "start",
             }}
           >
-                <Card sx={{ position: { lg: "sticky" }, top: { lg: 88 } }}>
+                <Box className="reserve-game-header console-heading">
+                  <Box component="img" src={geekdLogo} alt="Geek'd" className="console-brand" />
+                  <Box className="reserve-title"><InventoryIcon /><Typography component="h2">Reservation Queue</Typography></Box>
+                  <Box className="reserve-header-count"><Typography component="strong">{reservations.length.toString().padStart(2, "0")}</Typography><Typography component="span">Requests</Typography></Box>
+                </Box>
+                <Card className="console-controls" sx={{ position: { lg: "sticky" }, top: { lg: 88 } }}>
                   <CardContent sx={{ p: { xs: 1.25, sm: 2 } }}>
                     <Stack
                       direction={{ xs: "row", lg: "column" }}
@@ -2742,6 +2783,7 @@ export default function ReservationsPage() {
                 <Stack spacing={{ xs: 1.25, md: 2 }} sx={{ minWidth: 0 }}>
                 {reservationQueueGroups.map((group) => (
                   <Card
+                    className="console-group"
                     key={group.key}
                     id={getQueueSectionId(group.key)}
                     sx={{ scrollMarginTop: { xs: 16, lg: 96 } }}
@@ -2774,6 +2816,7 @@ export default function ReservationsPage() {
                             if (!hasReservations) {
                               return (
                                 <Paper
+                                  className="console-empty-release"
                                   key={release.id}
                                   variant="outlined"
                                   sx={{
@@ -2846,6 +2889,7 @@ export default function ReservationsPage() {
 
                             return (
                               <Paper
+                                className="console-queue-release"
                                 key={release.id}
                                 variant="outlined"
                                 sx={{ p: { xs: 1, sm: 1.5, md: 2 } }}
@@ -2890,6 +2934,7 @@ export default function ReservationsPage() {
                                     {releaseReservations.map(
                                       (reservation, index) => (
                                         <Paper
+                                          className="console-queue-entry"
                                           key={reservation.id}
                                           variant="outlined"
                                           sx={{
@@ -2976,6 +3021,8 @@ export default function ReservationsPage() {
 
                                                   return (
                                                     <Paper
+                                                      className="console-queue-product"
+                                                      data-urgency={releaseUrgency?.priority}
                                                       key={product.id}
                                                       variant="outlined"
                                                       sx={{
@@ -3162,8 +3209,14 @@ export default function ReservationsPage() {
         ) : null}
 
         {tab === 2 ? (
-          <Box>
+          <Box className="reservation-console reservation-manage">
+                <Box className="reserve-game-header console-heading">
+                  <Box component="img" src={geekdLogo} alt="Geek'd" className="console-brand" />
+                  <Box className="reserve-title"><AdminPanelSettingsIcon /><Typography component="h2">Manage Releases</Typography></Box>
+                  <Box className="reserve-header-count"><Typography component="strong">{releases.length.toString().padStart(2, "0")}</Typography><Typography component="span">Releases</Typography></Box>
+                </Box>
                 <Dialog
+                  className="reservation-console-dialog"
                   open={isAdmin && addReleaseOpen}
                   onClose={() => { if (!savingRelease) setAddReleaseOpen(false); }}
                   fullWidth
@@ -3402,7 +3455,7 @@ export default function ReservationsPage() {
                   </DialogActions>
                 </Dialog>
 
-                <Card>
+                <Box className="console-manage-content">
                   <CardContent>
                     <Stack spacing={2}>
                       <Stack
@@ -3488,7 +3541,7 @@ export default function ReservationsPage() {
                       </Box>
 
                       {manageReleaseGameOptions.length ? (
-                        <Card variant="outlined">
+                        <Box className="console-filter-panel">
                           <CardContent
                             sx={{
                               p: { xs: 1, sm: 1.25 },
@@ -3550,6 +3603,7 @@ export default function ReservationsPage() {
 
                                   return (
                                     <Button
+                                      className="console-game-filter"
                                       key={game}
                                       size="small"
                                       variant={
@@ -3639,12 +3693,13 @@ export default function ReservationsPage() {
                               </Box>
                             </Stack>
                           </CardContent>
-                        </Card>
+                        </Box>
                       ) : null}
 
                       <Stack spacing={1.25}>
                         {managedReleaseGroups.map((group) => (
                           <Paper
+                            className="console-manage-group"
                             key={group.game}
                             variant="outlined"
                             sx={{ p: { xs: 1, sm: 1.25 } }}
@@ -3679,7 +3734,7 @@ export default function ReservationsPage() {
                                   const photoUrl = getReleasePhotoUrl(release.image_url);
 
                                   return (
-                                    <Card key={release.id} variant="outlined" sx={{ borderRadius: 2, minWidth: 0 }}>
+                                    <Card className="console-release-card" key={release.id} variant="outlined" sx={{ borderRadius: 2, minWidth: 0 }}>
                                       {photoUrl ? (
                                         <Box
                                           key={photoUrl}
@@ -3731,13 +3786,14 @@ export default function ReservationsPage() {
                       </Stack>
                     </Stack>
                   </CardContent>
-                </Card>
+                </Box>
           </Box>
         ) : null}
       </Stack>
 
       {isAdmin && releaseBeingEdited && editReleaseForm ? (
         <Dialog
+          className="reservation-console-dialog"
           open
           onClose={() => { if (!savingRelease) cancelEditingRelease(); }}
           fullWidth
@@ -4054,6 +4110,7 @@ export default function ReservationsPage() {
       ) : null}
 
       <Dialog
+        className="reservation-console-dialog"
         open={Boolean(editingReservation)}
         onClose={closeReservationEditor}
         fullWidth
@@ -4162,5 +4219,6 @@ export default function ReservationsPage() {
         </DialogActions>
       </Dialog>
     </Container>
+    </ThemeProvider>
   );
 }

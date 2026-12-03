@@ -3,6 +3,8 @@ import { Outlet, useLocation, useNavigate } from "@tanstack/react-router";
 import {
   AppBar,
   Box,
+  Chip,
+  Divider,
   IconButton,
   ListItemIcon,
   ListItemText,
@@ -10,6 +12,7 @@ import {
   MenuItem,
   Stack,
   Toolbar,
+  Typography,
 } from "@mui/material";
 
 import GeekLogo from "../assets/GEEKD-Logo-Primary.png";
@@ -24,6 +27,8 @@ import EventAvailableIcon from "@mui/icons-material/EventAvailable";
 import ArticleIcon from "@mui/icons-material/Article";
 import PersonIcon from "@mui/icons-material/Person";
 import EventNoteIcon from "@mui/icons-material/EventNote";
+import LogoutIcon from "@mui/icons-material/Logout";
+import { useEmployeeAuth } from "../hooks/useEmployeeAuth";
 
 const RESERVATION_PROFILE_REQUIRED_KEY =
   "geekd.reservations.profileRequired";
@@ -31,6 +36,7 @@ const RESERVATION_PROFILE_REQUIRED_KEY =
 export default function AppLayout() {
   const navigate = useNavigate();
   const location = useLocation();
+  const { authSession, profile, logout, authLoading } = useEmployeeAuth();
 
   const [anchorEl, setAnchorEl] = useState<null | HTMLElement>(null);
   const open = Boolean(anchorEl);
@@ -58,7 +64,7 @@ export default function AppLayout() {
   };
 
   return (
-    <Box sx={{ pb: 7 }}>
+    <Box sx={{ pb: location.pathname === "/reservations" ? 0 : 7 }}>
       <AppBar position="sticky">
         <Toolbar>
           <Box
@@ -82,8 +88,16 @@ export default function AppLayout() {
             />
           </Box>
 
-          <Stack direction="row" sx={{ ml: "auto" }}>
-            <IconButton onClick={handleClick} sx={{ ml: "auto" }}>
+          <Stack direction="row" alignItems="center" spacing={{ xs: 0.75, sm: 1.5 }} sx={{ ml: "auto", minWidth: 0, pl: 1.5 }}>
+            {authSession && profile ? (
+              <>
+                <Typography title={profile.display_name} noWrap sx={{ minWidth: 0, maxWidth: { xs: 100, sm: 220 }, fontWeight: 700, fontSize: { xs: "0.8rem", sm: "0.95rem" } }}>
+                  {profile.display_name}
+                </Typography>
+                <Chip label={profile.is_admin ? "Admin" : "Employee"} size="small" sx={{ flexShrink: 0, height: 24, color: profile.is_admin ? "#050a2c" : "white", bgcolor: profile.is_admin ? "secondary.main" : "rgba(255,255,255,0.12)", "& .MuiChip-label": { px: 1, fontSize: "0.7rem", fontWeight: 700 } }} />
+              </>
+            ) : null}
+            <IconButton id="app-menu-button" aria-label="Open navigation menu" aria-controls={open ? "basic-menu" : undefined} aria-haspopup="menu" aria-expanded={open} onClick={handleClick} sx={{ width: 44, height: 44, flexShrink: 0 }}>
               <MenuIcon color="secondary" />
             </IconButton>
             <Menu
@@ -93,7 +107,7 @@ export default function AppLayout() {
               onClose={handleClose}
               slotProps={{
                 list: {
-                  "aria-labelledby": "basic-button",
+                  "aria-labelledby": "app-menu-button",
                 },
               }}
             >
@@ -157,6 +171,16 @@ export default function AppLayout() {
                 </ListItemIcon>
                 <ListItemText>Account</ListItemText>
               </MenuItem>
+              {authSession ? <Divider /> : null}
+              {authSession ? (
+                <MenuItem disabled={authLoading} sx={{ minHeight: 44 }} onClick={async () => {
+                  try { await logout(); } catch { /* Local logout still completes when the server is unreachable. */ }
+                  handleClose();
+                }}>
+                  <ListItemIcon><LogoutIcon fontSize="small" /></ListItemIcon>
+                  <ListItemText>{authLoading ? "Logging out..." : "Log Out"}</ListItemText>
+                </MenuItem>
+              ) : null}
             </Menu>
           </Stack>
         </Toolbar>

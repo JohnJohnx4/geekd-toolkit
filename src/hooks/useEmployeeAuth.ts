@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { EMPLOYEE_AUTH_CHANGED, notifyEmployeeAuthChanged } from "./employeeAuthEvents";
 
 import {
   fetchReservationProfile,
@@ -40,6 +41,7 @@ export const useEmployeeAuth = () => {
   const [message, setMessage] = useState("");
 
   const persistSession = useCallback((session: ReservationAuthSession | null) => {
+    const previous = window.localStorage.getItem(EMPLOYEE_AUTH_SESSION_KEY);
     setAuthSession(session);
 
     if (session) {
@@ -51,14 +53,50 @@ export const useEmployeeAuth = () => {
     } else {
       setReservationsAccessToken("");
       window.localStorage.removeItem(EMPLOYEE_AUTH_SESSION_KEY);
+      window.localStorage.removeItem("geekd.reservations.profileRequired");
       setProfile(null);
+    }
+    if (previous !== window.localStorage.getItem(EMPLOYEE_AUTH_SESSION_KEY)) {
+      notifyEmployeeAuthChanged();
     }
   }, []);
 
   const loadProfile = useCallback(async (session: ReservationAuthSession) => {
     const profileRow = await fetchReservationProfile(session.user.id);
-    setProfile(profileRow);
+    if (readStoredSession()?.access_token === session.access_token) setProfile(profileRow);
     return profileRow;
+  }, []);
+
+  useEffect(() => {
+    let generation = 0;
+    const sync = async () => {
+      const current = ++generation;
+      const session = readStoredSession();
+      setAuthSession(session);
+      setProfile(null);
+      if (!session) {
+        setReservationsAccessToken("");
+        setLoading(false);
+        return;
+      }
+      setReservationsAccessToken(session.access_token);
+      try {
+        const nextProfile = await fetchReservationProfile(session.user.id);
+        if (current === generation) setProfile(nextProfile);
+      } catch {
+        if (current === generation) setProfile(null);
+      }
+    };
+    const onStorage = (event: StorageEvent) => {
+      if (event.key === EMPLOYEE_AUTH_SESSION_KEY || event.key === null) void sync();
+    };
+    window.addEventListener(EMPLOYEE_AUTH_CHANGED, sync);
+    window.addEventListener("storage", onStorage);
+    return () => {
+      generation++;
+      window.removeEventListener(EMPLOYEE_AUTH_CHANGED, sync);
+      window.removeEventListener("storage", onStorage);
+    };
   }, []);
 
   useEffect(() => {
@@ -165,6 +203,7 @@ export const useEmployeeAuth = () => {
         contact: authSession.user.email,
       });
       setProfile(savedProfile);
+      notifyEmployeeAuthChanged();
       setMessage("Profile saved.");
       return savedProfile;
     } catch (err) {
