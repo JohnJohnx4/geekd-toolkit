@@ -58,7 +58,7 @@ export function BuyPhotoInput({ photos, onChange, disabled, onBusyChange }: {
   </Stack>;
 }
 
-export function LootBuyPhotos({ transactionId, legacyPhotos = [], compact = false }: { transactionId: string; legacyPhotos?: string[]; compact?: boolean }) {
+export function LootBuyPhotos({ transactionId, legacyPhotos = [], compact = false, banner = false }: { transactionId: string; legacyPhotos?: string[]; compact?: boolean; banner?: boolean }) {
   const [photos, setPhotos] = useState<Array<{ id: string; thumbnail: string; path?: string; full?: string }>>([]);
   const [error, setError] = useState('');
   const [selected, setSelected] = useState<number | null>(null);
@@ -93,11 +93,12 @@ export function LootBuyPhotos({ transactionId, legacyPhotos = [], compact = fals
   }, [selected, photos]);
   return <Box onClick={(event) => event.stopPropagation()}>
     {error && <Alert severity="error">{error}</Alert>}
-    <Stack direction="row" gap={1} flexWrap="wrap">
-      {(compact ? photos.slice(0, 1) : photos).map((photo, index) => <Button key={photo.id} aria-label={`Inspect buy photo ${index + 1}`} onClick={() => setSelected(index)} sx={{ p: 0, minWidth: 0 }}>
-        <Box component="img" loading="lazy" src={photo.thumbnail} alt={`Buy photo ${index + 1}`} sx={{ width: compact ? 120 : 80, height: 80, objectFit: 'cover', borderRadius: 1 }} />
+    <Stack direction="row" gap={banner ? 0 : 1} flexWrap="wrap" sx={banner ? { position: 'relative', height: 120, bgcolor: '#f2f3f6' } : undefined}>
+      {banner && photos.length === 0 && !error && <Stack direction="row" spacing={0.75} alignItems="center" justifyContent="center" sx={{ width: '100%', color: 'text.secondary' }}><CameraAltIcon fontSize="small" /><Typography variant="caption">No photos</Typography></Stack>}
+      {(compact || banner ? photos.slice(0, 1) : photos).map((photo, index) => <Button key={photo.id} aria-label={`Inspect buy photo ${index + 1}`} onClick={() => setSelected(index)} sx={{ p: 0, minWidth: 0, ...(banner ? { width: '100%', height: '100%', borderRadius: 0 } : {}) }}>
+        <Box component="img" loading="lazy" src={photo.thumbnail} alt={`Buy photo ${index + 1}`} sx={{ width: banner ? '100%' : compact ? 120 : 80, height: banner ? '100%' : 80, objectFit: 'cover', borderRadius: banner ? 0 : 1 }} />
       </Button>)}
-      {compact && photos.length > 1 && <Typography variant="caption">+{photos.length - 1} photos</Typography>}
+      {(compact || banner) && photos.length > 1 && <Typography variant="caption" sx={banner ? { position: 'absolute', bottom: 6, right: 8, bgcolor: '#111b', color: '#fff', px: 0.75, borderRadius: 1, pointerEvents: 'none' } : undefined}>+{photos.length - 1}{banner ? '' : ' photos'}</Typography>}
     </Stack>
     <Dialog open={selected !== null} fullScreen onClose={() => setSelected(null)}>
       <DialogTitle sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>

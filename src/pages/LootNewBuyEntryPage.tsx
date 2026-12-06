@@ -465,16 +465,38 @@ export default function LootNewBuyEntryPage() {
                     label="Items being sold"
                     value={form.buyType}
                     onChange={(event) => updateForm("buyType", typeof event.target.value === "string" ? event.target.value.split(",") : event.target.value)}
-                    SelectProps={{ multiple: true, renderValue: (selected) => buyTypeOptions.filter((option) => (selected as string[]).includes(option.value)).map((option) => option.label).join(", "), MenuProps: { PaperProps: { sx: { maxHeight: 360 } } } }}
+                    SelectProps={{
+                      multiple: true,
+                      renderValue: (selected) => buyTypeOptions
+                        .filter((option) => (selected as string[]).includes(option.value))
+                        .map((option) => option.label).join(", "),
+                      MenuProps: {
+                        PaperProps: { sx: { maxHeight: "min(360px, 60dvh)" } },
+                        MenuListProps: {
+                          sx: {
+                            display: "grid",
+                            gridTemplateColumns: "repeat(2, minmax(0, 1fr))",
+                            "& .MuiMenuItem-root": {
+                              minWidth: 0,
+                              minHeight: 52,
+                              px: 1,
+                              whiteSpace: "normal",
+                            },
+                            "& .MuiCheckbox-root": { p: 0.75 },
+                            "& .MuiListItemText-primary": { fontSize: "0.875rem" },
+                          },
+                        },
+                      },
+                    }}
                     helperText={categories.length ? "Select all games and product types included in this buy." : "No games are currently enabled for buying in Admin Controls."}
                     disabled={!categories.length}
                     required
                     fullWidth
                   >
                     {categories.flatMap((category) => [
-                      <ListSubheader key={category.id}>{category.name}</ListSubheader>,
+                      <ListSubheader key={category.id} sx={{ gridColumn: "1 / -1", position: "static", lineHeight: "36px" }}>{category.name}</ListSubheader>,
                       ...buyTypeOptions.filter((option) => option.category_id === category.id).map((option) => (
-                        <MenuItem key={option.value} value={option.value}>
+                        <MenuItem key={option.value} value={option.value} aria-label={option.label}>
                           <Checkbox checked={form.buyType.includes(option.value)} />
                           <ListItemText primary={option.format === "singles" ? "Singles" : "Sealed Product"} />
                         </MenuItem>

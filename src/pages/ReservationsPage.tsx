@@ -101,10 +101,10 @@ const reservationsConsoleTheme = createTheme({
   },
   typography: {
     fontFamily: "Arial, sans-serif",
-    h1: { fontFamily: '"Pixelify Sans", monospace', fontSize: 30, fontWeight: 700 },
-    h5: { fontFamily: '"Pixelify Sans", monospace', fontSize: 22, fontWeight: 700 },
-    h6: { fontFamily: '"Pixelify Sans", monospace', fontSize: 20, fontWeight: 700 },
-    button: { fontFamily: '"Pixelify Sans", monospace', fontSize: 16, fontWeight: 700 },
+    h1: { fontFamily: '"Geist Pixel", monospace', fontSize: 30, fontWeight: 700 },
+    h5: { fontFamily: '"Geist Pixel", monospace', fontSize: 22, fontWeight: 700 },
+    h6: { fontFamily: '"Geist Pixel", monospace', fontSize: 20, fontWeight: 700 },
+    button: { fontFamily: '"Geist Pixel", monospace', fontSize: 16, fontWeight: 700 },
   },
   shape: { borderRadius: 0 },
   components: {

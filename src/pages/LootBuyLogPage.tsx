@@ -38,6 +38,7 @@ import SaveIcon from "@mui/icons-material/Save";
 
 import { useEmployeeAuth } from "../hooks/useEmployeeAuth";
 import { LootBuyPhotos } from "../components/LootBuyPhotos";
+import { LootBuyLogCard } from "../components/LootBuyLogCard";
 import {
   fetchLootBuyLog,
   type LootBuyLogRecord,
@@ -345,7 +346,7 @@ const getChangeSummary = (
 };
 
 export default function LootBuyLogPage({ completedOnly = false, sectionId }: { completedOnly?: boolean; sectionId?: BuyLogSectionId }) {
-  const [view, setView] = useState<"table" | "cards">("table");
+  const [view, setView] = useState<"table" | "cards">("cards");
   const [search, setSearch] = useState("");
   const [typeFilter, setTypeFilter] = useState("");
   const [dateFrom, setDateFrom] = useState("");
@@ -360,7 +361,7 @@ export default function LootBuyLogPage({ completedOnly = false, sectionId }: { c
     try {
       const saved = JSON.parse(sessionStorage.getItem(preferenceKey) || "null");
       if (saved) {
-        setView(saved.view === "cards" ? "cards" : "table");
+        setView(saved.view === "table" ? "table" : "cards");
         setSearch(saved.search || ""); setTypeFilter(saved.typeFilter || "");
         setDateFrom(saved.dateFrom || ""); setDateTo(saved.dateTo || "");
         setTimeFrom(saved.timeFrom || ""); setTimeTo(saved.timeTo || "");
@@ -627,58 +628,25 @@ export default function LootBuyLogPage({ completedOnly = false, sectionId }: { c
                           </Typography>
                         </Box>
                       ) : view === "cards" ? (
-                        <Box sx={{ display: "grid", gridTemplateColumns: { xs: "1fr", sm: "repeat(2, minmax(0, 1fr))", xl: "repeat(3, minmax(0, 1fr))" }, gap: 2, p: 2 }}>
+                        <Box sx={{ display: "grid", gridTemplateColumns: { xs: "1fr", sm: "repeat(2, minmax(0, 1fr))", lg: "repeat(3, minmax(0, 1fr))" }, gap: 1.5, p: 1.5 }}>
                           {sectionRows.map((row) => (
-                            <Paper key={row.id} variant="outlined" sx={{ p: 2, minWidth: 0 }}>
-                            <Box
+                            <LootBuyLogCard
                               key={row.id}
-                              component="button"
-                              type="button"
-                              onClick={() => openEditDialog(row)}
-                              sx={{ p: 2, border: "1px solid", borderColor: "divider", borderRadius: 2, bgcolor: "background.paper", color: "text.primary", font: "inherit", textAlign: "left", cursor: "pointer", minWidth: 0, overflowWrap: "anywhere", "&:hover": { borderColor: "primary.main", bgcolor: "action.hover" }, "&:focus-visible": { outline: "2px solid", outlineColor: "primary.main", outlineOffset: 2 } }}
-                            >
-                              <Stack spacing={1.5}>
-                                <LootBuyPhotos transactionId={row.id} legacyPhotos={row.photo_urls} compact />
-                                <Box>
-                                  <Typography fontWeight={800}>{row.customer_name || "Unknown customer"}</Typography>
-                                  <Typography variant="body2" color="text.secondary">{formatPhone(row.customer_phone)}</Typography>
-                                </Box>
-                                <Typography>{row.buy_type || "Unspecified"}</Typography>
-                                <Typography variant="body2" color="text.secondary">Intake: {row.accepted_by_staff_ids.map((id) => staff.find((person) => person.id === id)?.display_name || "Unknown staff").join(", ") || "Not recorded"}</Typography>
-                                <Typography variant="body2" color="text.secondary">Priced by: {row.priced_by_staff_ids.map((id) => staff.find((person) => person.id === id)?.display_name || "Unknown staff").join(", ") || "Not assigned"}</Typography>
-                                <Box>
-                                  <Typography variant="body2" color="text.secondary">Priced value</Typography>
-                                  <Typography fontWeight={800}>{formatMoney(row.total_appraised_value)}</Typography>
-                                </Box>
-                                {row.bulk_appraised_value || row.bulk_cash_offer ? <Typography variant="body2" color="text.secondary">Includes bulk cards</Typography> : null}
-                                {!isCardSupervisorView ? (
-                                  <>
-                                    <Typography variant="body2">Cash offer: {formatMoney(row.total_cash_offer)}</Typography>
-                                    <Stack direction="row" gap={0.75} flexWrap="wrap">
-                                      <Chip size="small" label={getContactLabel(row.contact_status)} variant="outlined" />
-                                      <Chip size="small" label={getDecisionLabel(row.customer_decision)} />
-                                    </Stack>
-                                    <Typography variant="body2" color="text.secondary">{formatDate(row.transaction_date || row.submitted_at)}</Typography>
-                                    {row.notes ? <Typography variant="body2" sx={{ whiteSpace: "pre-wrap" }}>{row.notes}</Typography> : null}
-                                  </>
-                                ) : null}
-                              </Stack>
-                            </Box>
-                            {!["completed", "declined"].includes(section.id) ? (
-                              <Stack direction="row" spacing={1} sx={{ mt: 1 }}>
-                                {(["contacted_awaiting_pickup", "no_answer"] as const).map((status) => (
-                                  <Button key={status} size="small" disabled={updatingContact || row.contact_status === status} onClick={async () => {
+                              row={row}
+                              status={section.title}
+                              staffNames={row.accepted_by_staff_ids.map((id) => staff.find((person) => person.id === id)?.display_name || "Unknown staff").join(", ")}
+                              showOffer={!isCardSupervisorView}
+                              updatingContact={updatingContact}
+                              onEdit={() => openEditDialog(row)}
+                              onContact={!["completed", "declined"].includes(section.id) ? async (status) => {
                                     setUpdatingContact(true); setError(null);
                                     try {
                                       await updateLootPickupWorkflow(row, { contact_status: status }, { action: "customer_contact_updated", description: `Contact status changed to ${getContactLabel(status)}`, actor_label: profile?.display_name });
                                       await loadRows();
                                     } catch (error) { setError(error instanceof Error ? error.message : "Unable to update contact status."); }
                                     finally { setUpdatingContact(false); }
-                                  }}>{status === "no_answer" ? "No answer" : "Contacted"}</Button>
-                                ))}
-                              </Stack>
-                            ) : null}
-                            </Paper>
+                              } : undefined}
+                            />
                           ))}
                         </Box>
                       ) : (

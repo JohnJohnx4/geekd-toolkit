@@ -1,0 +1,64 @@
+import { useState } from "react";
+import { Avatar, Box, Button, IconButton, Menu, MenuItem, Paper, Stack, Tooltip, Typography } from "@mui/material";
+import MoreVertIcon from "@mui/icons-material/MoreVert";
+import EditOutlinedIcon from "@mui/icons-material/EditOutlined";
+import AccessTimeIcon from "@mui/icons-material/AccessTime";
+import { LootBuyPhotos } from "./LootBuyPhotos";
+import type { LootBuyLogRecord } from "../pages/reservationSupabase";
+
+const money = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" });
+
+export function LootBuyLogCard({ row, status, staffNames, showOffer, updatingContact, onEdit, onContact }: {
+  row: LootBuyLogRecord;
+  status: string;
+  staffNames: string;
+  showOffer: boolean;
+  updatingContact: boolean;
+  onEdit: () => void;
+  onContact?: (status: "contacted_awaiting_pickup" | "no_answer") => Promise<void>;
+}) {
+  const [menuAnchor, setMenuAnchor] = useState<HTMLElement | null>(null);
+  const name = row.customer_name || "Unknown customer";
+  const initials = name.trim().split(/\s+/).slice(0, 2).map((part) => part[0]).join("").toUpperCase();
+  const submitted = new Date(row.submitted_at);
+  const validDate = !Number.isNaN(submitted.getTime());
+  const games = [...new Set((row.buy_type || "Unspecified").split(/,\s*/).map((label) => label.replace(/\s*-\s*(Singles|Sealed Product)$/i, "").trim()).filter(Boolean))];
+  const statusColor = status === "Completed" ? "#24825c" : status === "Declined" ? "#bb3e45" : "#936311";
+
+  return (
+    <Paper component="article" aria-label={`Buy from ${name}`} variant="outlined" sx={{ minWidth: 0, overflow: "hidden", borderRadius: "8px", display: "flex", flexDirection: "column", boxShadow: "0 2px 4px #1720470a" }}>
+      <Stack direction="row" alignItems="center" spacing={1} sx={{ pl: 1.5, pr: 0.5, py: 0.75 }}>
+        <Avatar sx={{ width: 34, height: 34, bgcolor: "#172047", fontSize: 12, fontWeight: 700 }}>{initials}</Avatar>
+        <Box sx={{ minWidth: 0, flex: 1 }}>
+          <Typography noWrap title={name} sx={{ fontSize: 14, fontWeight: 700, lineHeight: 1.4 }}>{name}</Typography>
+          <Stack direction="row" spacing={0.5} alignItems="center" sx={{ color: "text.secondary" }}>
+            <Typography variant="caption" sx={{ fontSize: 11 }}>{validDate ? submitted.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }) : "Date unavailable"}</Typography>
+            <AccessTimeIcon sx={{ fontSize: 12 }} />
+            <Typography variant="caption" sx={{ fontSize: 11 }}>{validDate ? submitted.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" }) : "--"}</Typography>
+          </Stack>
+        </Box>
+        <Tooltip title="Buy actions"><IconButton aria-label={`Actions for ${name}`} onClick={(event) => setMenuAnchor(event.currentTarget)} sx={{ width: 44, height: 44, color: "text.secondary" }}><MoreVertIcon fontSize="small" /></IconButton></Tooltip>
+      </Stack>
+      <LootBuyPhotos transactionId={row.id} legacyPhotos={row.photo_urls} compact banner />
+      <Box sx={{ px: 1.5, pt: 1, pb: 1.25, flex: 1 }}>
+        <Stack direction="row" gap={0.5} flexWrap="wrap" sx={{ minHeight: 22, mb: 1 }}>
+          {games.map((game) => <Box component="span" key={game} sx={{ px: 0.75, py: 0.25, borderRadius: 0.5, bgcolor: "#f2f3f6", fontSize: 11, lineHeight: 1.5 }}>{game}</Box>)}
+        </Stack>
+        <Box sx={{ display: "grid", gridTemplateColumns: showOffer ? "1fr 1fr" : "1fr", gap: 1, pb: 0.75, mb: 0.75, borderBottom: "1px solid", borderColor: "divider" }}>
+          <Box><Typography sx={{ fontSize: 10, color: "text.secondary" }}>VALUE</Typography><Typography sx={{ fontSize: 14, fontWeight: 700 }}>{money.format(Number(row.total_appraised_value) || 0)}</Typography></Box>
+          {showOffer && <Box><Typography sx={{ fontSize: 10, color: "text.secondary" }}>OFFER</Typography><Typography sx={{ fontSize: 14, fontWeight: 700, color: "#24825c" }}>{money.format(Number(row.total_cash_offer) || 0)}</Typography></Box>}
+        </Box>
+        <Typography sx={{ fontSize: 12, color: "text.secondary" }}>{row.customer_phone || "No phone recorded"}</Typography>
+        <Typography sx={{ fontSize: 12, color: "text.secondary", mt: 0.25, overflowWrap: "anywhere" }}>By {staffNames || "Not recorded"}</Typography>
+      </Box>
+      <Stack direction="row" alignItems="center" justifyContent="space-between" sx={{ borderTop: "1px solid", borderColor: "divider", pl: 1, pr: 0.5, minHeight: 44 }}>
+        <Box component="span" sx={{ border: "1px solid", borderColor: `${statusColor}40`, color: statusColor, bgcolor: `${statusColor}09`, borderRadius: 1, px: 1, py: 0.5, fontSize: 11 }}>{status}</Box>
+        <Button size="small" startIcon={<EditOutlinedIcon sx={{ fontSize: "15px !important" }} />} onClick={onEdit} aria-label={`Edit buy from ${name}`} sx={{ minHeight: 44, fontSize: 12, color: "text.secondary", minWidth: 64 }}>Edit</Button>
+      </Stack>
+      <Menu anchorEl={menuAnchor} open={Boolean(menuAnchor)} onClose={() => setMenuAnchor(null)}>
+        <MenuItem onClick={() => { setMenuAnchor(null); onEdit(); }}>Edit buy</MenuItem>
+        {onContact && (["contacted_awaiting_pickup", "no_answer"] as const).map((contact) => <MenuItem key={contact} disabled={updatingContact || row.contact_status === contact} onClick={() => { setMenuAnchor(null); void onContact(contact); }}>{contact === "no_answer" ? "Mark no answer" : "Mark contacted"}</MenuItem>)}
+      </Menu>
+    </Paper>
+  );
+}

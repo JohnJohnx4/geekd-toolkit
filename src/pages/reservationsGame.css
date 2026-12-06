@@ -1,8 +1,16 @@
 @font-face {
-  font-family: "Pixelify Sans";
-  src: url("../assets/fonts/PixelifySans.ttf") format("truetype");
-  font-weight: 400 700;
+  font-family: "Geist Pixel";
+  src: url("../assets/fonts/GeistPixel-latin.woff2") format("woff2");
+  font-weight: 400;
   font-display: swap;
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: "Geist Pixel";
+  src: url("../assets/fonts/GeistPixel-latin-ext.woff2") format("woff2");
+  font-weight: 400;
+  font-display: swap;
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
 }
 .reserve-screen.MuiContainer-root {
   padding: 12px 16px 24px;
@@ -59,10 +67,10 @@
 .reserve-game .reserve-brand { width: 128px; height: 56px; object-fit: contain; }
 .reserve-title { display: flex; align-items: center; gap: 12px; }
 .reserve-title > svg { color: var(--reserve-green); font-size: 34px; }
-.reserve-title h2 { font-size: 30px; line-height: 1.2; text-transform: uppercase; font-weight: 900; text-shadow: 2px 2px #000; font-family: "Pixelify Sans", monospace; }
+.reserve-title h2 { font-size: 30px; line-height: 1.2; text-transform: uppercase; font-weight: 900; text-shadow: 2px 2px #000; font-family: "Geist Pixel", monospace; }
 .reserve-header-count { margin-left: auto; display: flex; gap: 12px; align-items: center; }
-.reserve-header-count strong { font: 900 32px "Pixelify Sans", monospace; color: var(--reserve-green); }
-.reserve-header-count span { font: 700 13px/1.35 "Pixelify Sans", monospace; max-width: 110px; text-transform: uppercase; }
+.reserve-header-count strong { font: 900 32px "Geist Pixel", monospace; color: var(--reserve-green); }
+.reserve-header-count span { font: 700 13px/1.35 "Geist Pixel", monospace; max-width: 110px; text-transform: uppercase; }
 .reserve-categories { grid-area: categories; }
 .reserve-saved { grid-area: saved; }
 .reserve-game .reserve-categories > .MuiCardContent-root,
@@ -72,7 +80,7 @@
 .reserve-saved-empty h3 {
   margin: 0;
   color: #edf8f7;
-  font: 900 18px/1.4 "Pixelify Sans", monospace;
+  font: 900 18px/1.4 "Geist Pixel", monospace;
   text-transform: uppercase;
 }
 .reserve-game .reserve-categories > .MuiCardContent-root > .MuiStack-root { gap: 14px; }
@@ -80,7 +88,7 @@
   color: #ccdfe1;
   border-color: #5a7680;
   border-radius: 2px;
-  font-family: "Pixelify Sans", monospace;
+  font-family: "Geist Pixel", monospace;
 }
 .reserve-game .reserve-category-list {
   display: grid;
@@ -138,7 +146,7 @@
   right: 13px;
   top: 7px;
   color: #9cbfc7;
-  font: 700 10px "Pixelify Sans", monospace;
+  font: 700 10px "Geist Pixel", monospace;
 }
 .reserve-category-logo {
   grid-column: 1;
@@ -156,7 +164,7 @@
 .reserve-game .reserve-category .reserve-category-name {
   grid-column: 2;
   align-self: end;
-  font: 700 20px/1.2 "Pixelify Sans", monospace;
+  font: 700 20px/1.2 "Geist Pixel", monospace;
   color: white;
   overflow-wrap: anywhere;
   text-shadow: 1px 2px #000;
@@ -164,7 +172,7 @@
 .reserve-game .reserve-category .reserve-category-meta {
   grid-column: 2;
   align-self: start;
-  font: 500 15px/1.3 "Pixelify Sans", monospace;
+  font: 500 15px/1.3 "Geist Pixel", monospace;
   color: #b7e3e1;
   white-space: normal;
 }
@@ -194,14 +202,14 @@
 .reserve-game .reserve-saved-item:hover { background: #254950; border-color: var(--reserve-green); }
 .reserve-game .reserve-saved-item:focus-visible { outline: 3px solid var(--reserve-green); outline-offset: 2px; }
 .reserve-game .reserve-saved-item > .MuiStack-root > .MuiBox-root:first-child { flex: 1; min-width: 0; overflow: hidden; }
-.reserve-game .reserve-saved-item .MuiTypography-root { font-family: "Pixelify Sans", monospace; font-size: 14px; color: white; }
+.reserve-game .reserve-saved-item .MuiTypography-root { font-family: "Geist Pixel", monospace; font-size: 14px; color: white; }
 .reserve-game .reserve-saved-item .MuiTypography-colorTextSecondary { color: #b8cbd1; font-size: 12px; }
 .reserve-game .reserve-saved-item .MuiChip-root { height: 20px; background: #060c18; color: #fbe29b; border-radius: 2px; }
 .reserve-game .reserve-saved-item .MuiChip-label { font-size: 10px; padding: 0 6px; }
 .reserve-game .reserve-saved-item > .MuiStack-root > .MuiBox-root[aria-hidden] { background: #081622; color: var(--reserve-green); border-color: var(--reserve-green); border-radius: 2px; }
 .reserve-saved-empty { padding: 18px; border: 2px solid #465b65; background: #101f29; }
 .reserve-saved-empty > svg { display: block; margin: 24px auto 10px; font-size: 40px; color: #7998a4; }
-.reserve-saved-empty > p { text-align: center; color: #b8cbd1; font: 14px "Pixelify Sans", monospace; }
+.reserve-saved-empty > p { text-align: center; color: #b8cbd1; font: 14px "Geist Pixel", monospace; }
 .reserve-releases { grid-area: releases; }
 .reserve-game .reserve-release-group.MuiAccordion-root { background: transparent; box-shadow: none; border-radius: 0; overflow: visible; margin: 0; color: white; }
 .reserve-game .reserve-release-group .MuiAccordionSummary-root {
@@ -213,7 +221,7 @@
   box-shadow: inset 0 0 0 3px #101b23, 0 4px 0 #0007;
   margin-bottom: 18px;
 }
-.reserve-game .reserve-release-group .MuiAccordionSummary-root .MuiTypography-root { font: 900 20px "Pixelify Sans", monospace; text-transform: uppercase; }
+.reserve-game .reserve-release-group .MuiAccordionSummary-root .MuiTypography-root { font: 900 20px "Geist Pixel", monospace; text-transform: uppercase; }
 .reserve-game .reserve-release-group .MuiAccordionSummary-root .MuiChip-root { border-color: #7b979f; color: #dbeaea; border-radius: 2px; }
 .reserve-game .reserve-release-group .MuiAccordionSummary-expandIconWrapper { display: none; }
 .reserve-game .reserve-release-group .MuiAccordionDetails-root { padding: 0; }
@@ -225,9 +233,9 @@
   box-shadow: inset 0 0 0 3px #0a131c;
 }
 .reserve-game .reserve-release-content { padding: 18px; }
-.reserve-game .reserve-release-content h6 { color: white; font: 900 20px/1.3 "Pixelify Sans", monospace; text-shadow: 1px 2px #000; }
+.reserve-game .reserve-release-content h6 { color: white; font: 900 20px/1.3 "Geist Pixel", monospace; text-shadow: 1px 2px #000; }
 .reserve-game .reserve-release-content > .MuiStack-root > .MuiBox-root:first-child > .MuiStack-root { flex-wrap: wrap; gap: 8px; padding-bottom: 12px; border-bottom: 2px solid #334d58; }
-.reserve-game .reserve-release-content .MuiTypography-subtitle2 { color: #c6dadd; font: 900 14px "Pixelify Sans", monospace; text-transform: uppercase; }
+.reserve-game .reserve-release-content .MuiTypography-subtitle2 { color: #c6dadd; font: 900 14px "Geist Pixel", monospace; text-transform: uppercase; }
 .reserve-game .reserve-release-content .MuiChip-root { color: #d5e5e8; border-color: #647f8a; background: #0a151e; border-radius: 2px; }
 .reserve-game .reserve-products { padding: 4px; gap: 6px; border: 1px solid #445d67; background: #08131c; border-radius: 0; }
 .reserve-game .reserve-products .MuiFormControlLabel-root { margin: 0; min-height: 54px; padding: 8px 5px; border: 1px solid #3e5660; border-radius: 0; background: #20333d; color: #e1eeee; }
@@ -248,7 +256,7 @@
   color: #07150e;
   background: var(--reserve-green);
   box-shadow: inset 0 0 0 2px #139c13, 0 4px 0 #020905;
-  font: 900 16px "Pixelify Sans", monospace;
+  font: 900 16px "Geist Pixel", monospace;
   text-transform: uppercase;
 }
 .reserve-game .reserve-request.MuiButton-root:hover { background: #9aff77; }
@@ -266,12 +274,12 @@
   box-shadow: inset 0 0 0 5px #071017;
 }
 .reserve-game .reserve-empty-icon { font-size: 72px; color: var(--reserve-edge); }
-.reserve-empty h3 { margin: 18px 0 8px; color: white; font: 900 26px "Pixelify Sans", monospace; }
-.reserve-game .reserve-empty p { color: #b0c8d0; font: 15px/1.6 "Pixelify Sans", monospace; }
+.reserve-empty h3 { margin: 18px 0 8px; color: white; font: 900 26px "Geist Pixel", monospace; }
+.reserve-game .reserve-empty p { color: #b0c8d0; font: 15px/1.6 "Geist Pixel", monospace; }
 .reserve-help { grid-area: help; color: white; background: #151d25; border: 3px double #c3cdd0; box-shadow: 0 4px 0 #0008; }
 .reserve-game .reserve-help .MuiCardContent-root { padding: 16px 20px; }
-.reserve-game .reserve-help h5 { font: 900 16px "Pixelify Sans", monospace; color: var(--reserve-green); }
-.reserve-game .reserve-help p { color: #d9e5e7; font: 14px/1.6 "Pixelify Sans", monospace; }
+.reserve-game .reserve-help h5 { font: 900 16px "Geist Pixel", monospace; color: var(--reserve-green); }
+.reserve-game .reserve-help p { color: #d9e5e7; font: 14px/1.6 "Geist Pixel", monospace; }
 @media (min-width: 1600px) {
   .reserve-game { grid-template-columns: minmax(480px, 0.9fr) minmax(0, 1.5fr); padding: 28px; gap: 30px; }
   .reserve-game .reserve-category.MuiButton-root { min-height: 158px; grid-template-columns: 94px minmax(0, 1fr); }
@@ -337,7 +345,7 @@
 }
 .reservation-console-tabs .MuiTab-root {
   color: #afc5ce;
-  font: 700 16px/1.25 "Pixelify Sans", monospace;
+  font: 700 16px/1.25 "Geist Pixel", monospace;
   text-transform: uppercase;
 }
 .reservation-console-tabs .MuiTab-root.Mui-selected { color: var(--reserve-green); background: #1c3034; }
@@ -359,7 +367,7 @@
 .reservation-manage .console-heading { margin-bottom: 22px; }
 .reservation-console .MuiTypography-h5,
 .reservation-console .MuiTypography-h6,
-.reservation-console .MuiTypography-subtitle1 { font-family: "Pixelify Sans", monospace; }
+.reservation-console .MuiTypography-subtitle1 { font-family: "Geist Pixel", monospace; }
 .reservation-console .MuiButton-root { border-radius: 0; }
 .reservation-console .MuiButton-outlined { border: 2px solid #67a0ac; color: #b6f0f1; }
 .reservation-console .MuiButton-outlined:hover { border-color: var(--reserve-green); background: #164133; }
@@ -423,9 +431,9 @@
 .reservation-console .console-game-filter span { color: inherit; }
 .reservation-console .console-manage-group { padding: 16px 0; border: 0; border-top: 2px solid #526f7a; border-radius: 0; background: transparent; box-shadow: none; }
 .reservation-console .console-release-card { border: 2px solid #67828c; border-radius: 0; background: #13232d; box-shadow: inset 0 0 0 3px #0a131c; }
-.console-release-card h3 { font-family: "Pixelify Sans", monospace; font-size: 21px; line-height: 1.3; }
+.console-release-card h3 { font-family: "Geist Pixel", monospace; font-size: 21px; line-height: 1.3; }
 .reservation-console-dialog .MuiDialog-paper { background: #13232d; color: #edf8f7; border: 3px double #a9bfc5; border-radius: 0; box-shadow: 0 8px 0 #0008; }
-.reservation-console-dialog .MuiDialogTitle-root { font: 700 26px "Pixelify Sans", monospace; border-bottom: 2px solid #67dbe2; }
+.reservation-console-dialog .MuiDialogTitle-root { font: 700 26px "Geist Pixel", monospace; border-bottom: 2px solid #67dbe2; }
 .reservation-console-dialog .MuiDialogActions-root { padding: 14px 20px; background: #08131c; gap: 8px; }
 .reservation-console-dialog .MuiInputBase-root { border-radius: 0; }
 .reservation-console-dialog .MuiButton-root { min-height: 44px; }

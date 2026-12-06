@@ -30,4 +30,14 @@ describe('buy photo viewer', () => {
     expect(await screen.findByText('Unable to load buy photos.')).toBeInTheDocument();
     expect(mocks.sign).not.toHaveBeenCalled();
   });
+  it('shows an edge-to-edge banner and keeps additional photos inspectable', async () => {
+    const user = userEvent.setup();
+    render(<LootBuyPhotos transactionId="buy" compact banner legacyPhotos={['https://example.invalid/legacy.jpg']} />);
+    const preview = await screen.findByRole('button', { name: 'Inspect buy photo 1' });
+    expect(getComputedStyle(preview).width).toBe('100%');
+    expect(screen.getByText('+1')).toBeInTheDocument();
+    await user.click(preview);
+    await user.click(screen.getByRole('button', { name: 'Next' }));
+    await waitFor(() => expect(screen.getByAltText('Buy photo inspection')).toHaveAttribute('src', 'https://example.invalid/legacy.jpg'));
+  });
 });
