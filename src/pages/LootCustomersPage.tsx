@@ -190,7 +190,7 @@ export default function LootCustomersPage() {
   }, []);
 
   return (
-    <Box sx={{ minHeight: "100vh", bgcolor: "#f4f6f8" }}>
+    <Box sx={{ minHeight: "100vh", bgcolor: "background.default" }}>
       <Container maxWidth="xl" sx={{ py: { xs: 2.5, md: 4 } }}>
         <Stack spacing={3}>
           <Paper sx={{ p: { xs: 2, md: 3 } }}>
@@ -476,7 +476,7 @@ function CustomerEditDialog({
             height: "100%",
             display: "flex",
             flexDirection: "column",
-            bgcolor: "#f4f6f8",
+            bgcolor: "background.default",
           }}
         >
           <Box
@@ -485,7 +485,7 @@ function CustomerEditDialog({
               top: 0,
               zIndex: 1,
               bgcolor: "primary.main",
-              color: "#fff",
+              color: "primary.contrastText",
               px: 2,
               py: 1.5,
               borderBottom: "1px solid rgba(255,255,255,0.12)",

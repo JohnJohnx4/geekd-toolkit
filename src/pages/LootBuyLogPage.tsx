@@ -39,6 +39,7 @@ import SaveIcon from "@mui/icons-material/Save";
 import { useEmployeeAuth } from "../hooks/useEmployeeAuth";
 import { LootBuyPhotos } from "../components/LootBuyPhotos";
 import { LootBuyLogCard } from "../components/LootBuyLogCard";
+import { buyLogSections as sections, getBuyStage as getSectionId, type BuyLogSectionId } from "../utils/buyStages";
 import {
   fetchLootBuyLog,
   type LootBuyLogRecord,
@@ -49,55 +50,12 @@ import {
 } from "./reservationSupabase";
 
 type BuyLogSort = "oldest" | "newest" | "pickup_ready";
-type BuyLogSectionId =
-  | "in_progress"
-  | "needs_pricing"
-  | "ready_for_pickup"
-  | "awaiting_customer"
-  | "completed"
-  | "declined";
 
 const sortOptions: Array<{ value: BuyLogSort; label: string }> = [
   { value: "oldest", label: "Oldest first" },
   { value: "newest", label: "Newest first" },
 ];
 
-const sections: Array<{
-  id: BuyLogSectionId;
-  title: string;
-  description: string;
-}> = [
-  {
-    id: "in_progress",
-    title: "In Progress",
-    description: "Buys still being entered or reviewed at intake.",
-  },
-  {
-    id: "needs_pricing",
-    title: "Needs Pricing",
-    description: "Submitted buys that still need supervisor pricing.",
-  },
-  {
-    id: "awaiting_customer",
-    title: "Awaiting Customer",
-    description: "Priced buys waiting on contact, pickup, or customer decision.",
-  },
-  {
-    id: "ready_for_pickup",
-    title: "Ready for Pickup",
-    description: "Buys where cash is ready or the customer has been notified.",
-  },
-  {
-    id: "completed",
-    title: "Completed",
-    description: "Accepted buys that have been picked up or completed.",
-  },
-  {
-    id: "declined",
-    title: "Declined",
-    description: "Buys the customer declined.",
-  },
-];
 
 const moneyFormatter = new Intl.NumberFormat("en-US", {
   style: "currency",
@@ -135,20 +93,7 @@ const getRowTime = (row: LootBuyLogRecord) =>
   new Date(row.transaction_date || row.submitted_at).getTime();
 
 const isPickupReady = (row: LootBuyLogRecord) =>
-  row.cash_ready || row.contact_status === "contacted_awaiting_pickup";
-
-const isPriced = (row: LootBuyLogRecord) =>
-  toNumber(row.total_appraised_value) > 0 || Boolean(row.pricing_completed_at);
-
-const getSectionId = (row: LootBuyLogRecord): BuyLogSectionId => {
-  if (row.customer_decision === "declined") return "declined";
-  if (row.contact_status === "picked_up") return "completed";
-  if (isPickupReady(row)) return "ready_for_pickup";
-  if (isPriced(row)) return "awaiting_customer";
-  if (row.is_in_progress) return "in_progress";
-
-  return "needs_pricing";
-};
+  getSectionId(row) === "ready_for_pickup";
 
 const getContactLabel = (status: LootBuyLogRecord["contact_status"]) => {
   switch (status) {
@@ -381,19 +326,17 @@ export default function LootBuyLogPage({ completedOnly = false, sectionId }: { c
     in_progress: "oldest",
     needs_pricing: "oldest",
     ready_for_pickup: "oldest",
-    awaiting_customer: "oldest",
+    needs_payment: "oldest",
     completed: "newest",
-    declined: "newest",
   });
   const [expandedSections, setExpandedSections] = useState<
     Record<BuyLogSectionId, boolean>
   >({
     in_progress: true,
     needs_pricing: true,
-    ready_for_pickup: false,
-    awaiting_customer: false,
-    completed: completedOnly,
-    declined: false,
+    ready_for_pickup: sectionId === "ready_for_pickup",
+    needs_payment: sectionId === "needs_payment",
+    completed: completedOnly || sectionId === "completed",
   });
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -478,7 +421,7 @@ export default function LootBuyLogPage({ completedOnly = false, sectionId }: { c
   };
 
   return (
-    <Box sx={{ minHeight: "100vh", bgcolor: "#f4f6f8" }}>
+    <Box sx={{ minHeight: "100vh", bgcolor: "background.default" }}>
       <Container maxWidth="xl" sx={{ py: { xs: 2.5, md: 4 } }}>
         <Stack spacing={3}>
           <Paper sx={{ p: { xs: 2, md: 3 } }}>
@@ -491,7 +434,7 @@ export default function LootBuyLogPage({ completedOnly = false, sectionId }: { c
               <Stack direction="row" spacing={1.5} alignItems="center">
                 <ListAltIcon color="primary" sx={{ fontSize: 36 }} />
                 <Box>
-                  <Typography variant="h1">{sectionId === "needs_pricing" ? "Not Started" : sectionId ? sections.find((section) => section.id === sectionId)?.title : completedOnly ? "Completed Buys" : "Buy Log"}</Typography>
+                  <Typography variant="h1">{sectionId ? sections.find((section) => section.id === sectionId)?.title : completedOnly ? "Completed" : "All Buys"}</Typography>
                   <Typography color="text.secondary">
                     {completedOnly ? "Review completed purchases and transaction details." : "Review customer buys and prioritize the next pickup."}
                   </Typography>
@@ -586,7 +529,7 @@ export default function LootBuyLogPage({ completedOnly = false, sectionId }: { c
                                   ? undefined
                                   : {
                                       bgcolor: "primary.main",
-                                      color: "#fff",
+                                      color: "primary.contrastText",
                                       fontWeight: 800,
                                     }
                               }
@@ -628,12 +571,12 @@ export default function LootBuyLogPage({ completedOnly = false, sectionId }: { c
                           </Typography>
                         </Box>
                       ) : view === "cards" ? (
-                        <Box sx={{ display: "grid", gridTemplateColumns: { xs: "1fr", sm: "repeat(2, minmax(0, 1fr))", lg: "repeat(3, minmax(0, 1fr))" }, gap: 1.5, p: 1.5 }}>
+                        <Box sx={{ display: "grid", gridTemplateColumns: { xs: "1fr", sm: "repeat(auto-fill, minmax(0, 240px))" }, alignItems: "start", gap: 1.5, p: 1.5 }}>
                           {sectionRows.map((row) => (
                             <LootBuyLogCard
                               key={row.id}
                               row={row}
-                              status={section.title}
+                              status={row.customer_decision === "declined" ? "Declined" : section.title}
                               staffNames={row.accepted_by_staff_ids.map((id) => staff.find((person) => person.id === id)?.display_name || "Unknown staff").join(", ")}
                               showOffer={!isCardSupervisorView}
                               updatingContact={updatingContact}
@@ -891,11 +834,6 @@ function BuyEditDialog({
   const requestSaveEdit = () => {
     if (!row || !editForm) return;
 
-    if (!editForm.edit_reason.trim()) {
-      setSaveError("Enter a reason for editing this buy.");
-      return;
-    }
-
     if (editChangeSummary.length === 0) {
       setSaveError("Make at least one change before saving this buy.");
       return;
@@ -968,7 +906,7 @@ function BuyEditDialog({
               color="inherit"
               startIcon={<SaveIcon />}
               onClick={requestSaveEdit}
-              disabled={saving || !editForm?.edit_reason.trim()}
+              disabled={saving || !editForm}
             >
               {saving ? "Saving..." : "Save Edit"}
             </Button>
@@ -983,8 +921,7 @@ function BuyEditDialog({
                   <Box>
                     <Typography variant="h1">Edit Buy Transaction</Typography>
                     <Typography color="text.secondary">
-                      Edits should only be made to correct a mistake. A reason is
-                      required and will be saved to the activity log.
+                      Changes are saved to the activity log. An edit reason is optional.
                     </Typography>
                   </Box>
 
@@ -992,12 +929,11 @@ function BuyEditDialog({
                   {row ? <LootBuyPhotos transactionId={row.id} legacyPhotos={row.photo_urls} /> : null}
 
                   <TextField
-                    label="Reason for editing"
+                    label="Reason for editing (optional)"
                     value={editForm.edit_reason}
                     onChange={(event) =>
                       updateEditForm("edit_reason", event.target.value)
                     }
-                    required
                     multiline
                     minRows={2}
                     helperText="Example: Corrected customer phone number entered during intake."
@@ -1213,14 +1149,13 @@ function BuyEditDialog({
         <DialogContent>
           <Stack spacing={2}>
             <Alert severity="warning">
-              This will edit the buy transaction and write an audit event with
-              the reason below.
+              This will edit the buy transaction and record the changes in the activity log.
             </Alert>
 
             <Box>
               <Typography fontWeight={800}>Reason</Typography>
               <Typography color="text.secondary">
-                {editForm?.edit_reason.trim()}
+                {editForm?.edit_reason.trim() || "No reason provided"}
               </Typography>
             </Box>
 

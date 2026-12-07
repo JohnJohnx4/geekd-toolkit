@@ -19,6 +19,7 @@ import AssignmentTurnedInIcon from "@mui/icons-material/AssignmentTurnedIn";
 
 import { useEmployeeAuth } from "../hooks/useEmployeeAuth";
 import LootPaymentDialog from "../components/LootPaymentDialog";
+import { getBuyStage } from "../utils/buyStages";
 import {
   fetchLootBuyLog,
   type LootBuyLogRecord,
@@ -53,8 +54,6 @@ const formatPhone = (value: string | null) => {
   return value || "No phone";
 };
 
-const isPriced = (row: LootBuyLogRecord) =>
-  toNumber(row.total_appraised_value) > 0 || Boolean(row.pricing_completed_at);
 
 function SummaryCard({
   label,
@@ -123,7 +122,7 @@ function TransactionCard({
               <Chip label="No answer" color="warning" size="small" />
             ) : null}
             {row.contact_status === "contacted_awaiting_pickup" ? (
-              <Chip label="Awaiting pickup" color="success" size="small" />
+              <Chip label={row.cash_ready ? "Awaiting pickup" : "Contacted"} color={row.cash_ready ? "success" : "info"} size="small" />
             ) : null}
           </Stack>
           <Stack
@@ -157,7 +156,7 @@ function TransactionCard({
               onClick={onMarkCashReady}
               disabled={actionLoading}
             >
-              Cash Ready
+              Cash / Check Ready
             </Button>
           ) : null}
 
@@ -185,7 +184,7 @@ function TransactionCard({
             </>
           ) : null}
 
-          {row.contact_status === "contacted_awaiting_pickup" ? (
+          {row.cash_ready && row.contact_status === "contacted_awaiting_pickup" ? (
             <>
               <Button variant="outlined" color="error" onClick={onDeclined} disabled={actionLoading}>
                 Customer Declined
@@ -206,7 +205,8 @@ function TransactionCard({
   );
 }
 
-export default function LootAwaitingPickupPage() {
+export default function LootAwaitingPickupPage({ stage = "ready_for_pickup" }: { stage?: "needs_payment" | "ready_for_pickup" }) {
+  const pageTitle = stage === "needs_payment" ? "Needs Cash / Check" : "Ready for Pickup";
   const [paymentBuy, setPaymentBuy] = useState<LootBuyLogRecord | null>(null);
   const { profile } = useEmployeeAuth();
   const [rows, setRows] = useState<LootBuyLogRecord[]>([]);
@@ -239,12 +239,9 @@ export default function LootAwaitingPickupPage() {
     () =>
       rows.filter(
         (row) =>
-          isPriced(row) &&
-          row.contact_status !== "picked_up" &&
-          row.customer_decision !== "accepted" &&
-          row.customer_decision !== "declined"
+          getBuyStage(row) === stage
       ),
-    [rows]
+    [rows, stage]
   );
   const needsCash = pendingRows.filter((row) => !row.cash_ready);
   const needsContact = pendingRows.filter(
@@ -301,7 +298,7 @@ export default function LootAwaitingPickupPage() {
                   row,
                   { cash_ready: true },
                   "cash_ready",
-                  `Cash ready for ${row.customer_name}`
+                  `Cash or check ready for ${row.customer_name}`
                 )
               }
               onContacted={() =>
@@ -344,17 +341,17 @@ export default function LootAwaitingPickupPage() {
   );
 
   return (
-    <Box sx={{ minHeight: "100vh", bgcolor: "#f4f6f8" }}>
+    <Box sx={{ minHeight: "100vh", bgcolor: "background.default" }}>
       <Container maxWidth="xl" sx={{ py: { xs: 2.5, md: 4 } }}>
         {paymentBuy ? <LootPaymentDialog buy={paymentBuy} actorLabel={actorLabel || "Employee"} onClose={() => setPaymentBuy(null)} onComplete={() => { setPaymentBuy(null); void loadRows(); }} /> : null}
         <Stack spacing={3}>
           <Paper sx={{ p: { xs: 2, md: 3 } }}>
             <Stack direction="row" spacing={1.5} alignItems="center">
-              <LocalShippingIcon color="primary" sx={{ fontSize: 36 }} />
+              {stage === "needs_payment" ? <PaymentsIcon color="primary" sx={{ fontSize: 36 }} /> : <LocalShippingIcon color="primary" sx={{ fontSize: 36 }} />}
               <Box>
-                <Typography variant="h1">Awaiting Pickup</Typography>
+                <Typography variant="h1">{pageTitle}</Typography>
                 <Typography color="text.secondary">
-                  Track priced buys that need cash, customer contact, or pickup.
+                  {stage === "needs_payment" ? "Prepare cash or a check for these priced buys." : "Contact customers and finalize pickup for buys with payment ready."}
                 </Typography>
               </Box>
             </Stack>
@@ -366,7 +363,7 @@ export default function LootAwaitingPickupPage() {
             <Paper sx={{ p: 3 }}>
               <Stack direction="row" spacing={2} alignItems="center">
                 <CircularProgress size={24} />
-                <Typography>Loading awaiting pickup...</Typography>
+                <Typography>Loading buys...</Typography>
               </Stack>
             </Paper>
           ) : (
@@ -377,15 +374,16 @@ export default function LootAwaitingPickupPage() {
                   gridTemplateColumns: {
                     xs: "1fr",
                     sm: "repeat(2, 1fr)",
-                    lg: "repeat(4, 1fr)",
+                    lg: stage === "needs_payment" ? "1fr" : "repeat(3, 1fr)",
                   },
                   gap: 2,
                 }}
               >
-                <SummaryCard label="Needs Cash" value={needsCash.length} icon={PaymentsIcon} />
+                {stage === "needs_payment" ? <SummaryCard label="Needs Cash / Check" value={needsCash.length} icon={PaymentsIcon} /> : <>
                 <SummaryCard label="Needs Contact" value={needsContact.length} icon={PhoneIcon} />
                 <SummaryCard label="Awaiting Pickup" value={awaitingPickup.length} icon={LocalShippingIcon} />
-                <SummaryCard label="Total Pending" value={pendingRows.length} icon={CheckCircleIcon} />
+                <SummaryCard label="Total Ready" value={pendingRows.length} icon={CheckCircleIcon} />
+                </>}
               </Box>
 
               {pendingRows.length === 0 ? (
@@ -393,14 +391,15 @@ export default function LootAwaitingPickupPage() {
                   <CheckCircleIcon color="success" sx={{ fontSize: 42, mb: 1 }} />
                   <Typography fontWeight={800}>All clear.</Typography>
                   <Typography color="text.secondary">
-                    No buys are currently awaiting pickup.
+                    No buys are currently in {pageTitle.toLowerCase()}.
                   </Typography>
                 </Paper>
               ) : (
                 <Stack spacing={3}>
-                  {renderSection("Needs Cash", needsCash)}
+                  {stage === "needs_payment" ? renderSection("Needs Cash / Check", needsCash) : <>
                   {renderSection("Needs Contact", needsContact)}
                   {renderSection("Contacted, Awaiting Pickup", awaitingPickup)}
+                  </>}
                 </Stack>
               )}
             </>

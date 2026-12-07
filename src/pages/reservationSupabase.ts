@@ -1602,11 +1602,7 @@ export const updateLootBuyTransactionWithEvent = async (
     actor_label: string | null;
   }
 ) => {
-  const editReason = input.edit_reason.trim();
-
-  if (!editReason) {
-    throw new Error("An edit reason is required.");
-  }
+  const editReason = input.edit_reason.trim() || "No reason provided";
 
   await requestJson<void>("rpc/update_loot_buy_transaction_with_event", {
     method: "POST",

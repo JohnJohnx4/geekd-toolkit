@@ -93,7 +93,7 @@ export function LootBuyPhotos({ transactionId, legacyPhotos = [], compact = fals
   }, [selected, photos]);
   return <Box onClick={(event) => event.stopPropagation()}>
     {error && <Alert severity="error">{error}</Alert>}
-    <Stack direction="row" gap={banner ? 0 : 1} flexWrap="wrap" sx={banner ? { position: 'relative', height: 120, bgcolor: '#f2f3f6' } : undefined}>
+    <Stack direction="row" gap={banner ? 0 : 1} flexWrap="wrap" sx={banner ? { position: 'relative', height: 88, bgcolor: 'action.hover' } : undefined}>
       {banner && photos.length === 0 && !error && <Stack direction="row" spacing={0.75} alignItems="center" justifyContent="center" sx={{ width: '100%', color: 'text.secondary' }}><CameraAltIcon fontSize="small" /><Typography variant="caption">No photos</Typography></Stack>}
       {(compact || banner ? photos.slice(0, 1) : photos).map((photo, index) => <Button key={photo.id} aria-label={`Inspect buy photo ${index + 1}`} onClick={() => setSelected(index)} sx={{ p: 0, minWidth: 0, ...(banner ? { width: '100%', height: '100%', borderRadius: 0 } : {}) }}>
         <Box component="img" loading="lazy" src={photo.thumbnail} alt={`Buy photo ${index + 1}`} sx={{ width: banner ? '100%' : compact ? 120 : 80, height: banner ? '100%' : 80, objectFit: 'cover', borderRadius: banner ? 0 : 1 }} />

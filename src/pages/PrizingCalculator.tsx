@@ -356,7 +356,7 @@ export default function StaircasePrizingCalculator() {
                   sx={{
                     p: 1.5,
                     borderRadius: 2,
-                    bgcolor: "grey.100",
+                    bgcolor: "action.hover",
                     textAlign: "center",
                   }}
                 >
@@ -371,7 +371,7 @@ export default function StaircasePrizingCalculator() {
                   sx={{
                     p: 1.5,
                     borderRadius: 2,
-                    bgcolor: "grey.100",
+                    bgcolor: "action.hover",
                     textAlign: "center",
                   }}
                 >
@@ -450,7 +450,7 @@ export default function StaircasePrizingCalculator() {
                           minHeight: 58,
                           width: "100%",
                           borderRadius: 2,
-                          bgcolor: index === 0 ? "info.light" : "primary.light",
+                          bgcolor: index === 0 ? "rgba(131,216,255,0.12)" : "rgba(55,229,29,0.08)",
                         }}
                       >
                         <Stack

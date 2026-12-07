@@ -272,7 +272,7 @@ export default function LootNewBuyEntryPage() {
   };
 
   return (
-    <Box sx={{ minHeight: "100vh", bgcolor: "#f4f6f8" }}>
+    <Box sx={{ minHeight: "100vh", bgcolor: "background.default" }}>
       <Container maxWidth="md" sx={{ py: { xs: 2.5, md: 5 } }}>
         <Stack spacing={3}>
           <Paper sx={{ p: { xs: 2.5, md: 4 } }}>

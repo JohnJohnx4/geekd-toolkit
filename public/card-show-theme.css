@@ -1,0 +1,29 @@
+@font-face {
+  font-family: "Geist Pixel";
+  src: url("fonts/GeistPixel-latin.woff2") format("woff2");
+  font-display: swap;
+}
+html:root {
+  color-scheme: dark;
+  --ink: #edf8f7;
+  --muted: #afc5ce;
+  --line: #445d67;
+  --mint: #1c3034;
+  --green: #37e51d;
+}
+html body { background: #10151b; }
+html header { background: #070c18; border-bottom: 2px solid var(--line); }
+html h1, html h2, html h3, html button, html .button { font-family: "Geist Pixel", monospace; letter-spacing: 0; }
+html h1 { font-size: 30px; }
+html h2 { font-size: 22px; }
+html .panel, html .editor, html #binderMenu { background: #13232d; border: 1px solid var(--line); border-radius: 0; }
+html .panel { box-shadow: inset 0 0 0 3px #0a131c; }
+html button, html .button { min-height: 44px; background: #13232d; border-radius: 0; }
+html button:hover { border-color: #67dbe2; }
+html .primary { background: var(--green); color: #07150e; border-color: var(--green); }
+html input:not([type=checkbox]), html select { background: #0c1922; border-color: #67828c; border-radius: 0; }
+html .summary, html .tier { background: #1c3034; border-radius: 0; }
+html .binder-tab[aria-selected="true"] { background: #1c3034; }
+html .warn { color: #ffd076; }
+html :focus-visible { outline-color: #67dbe2; }
+html #offer { border-radius: 0; }

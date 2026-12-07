@@ -21,7 +21,7 @@ export default function LootCustomerPortalPage() {
       .finally(() => { if (active) setBusy(false); });
     return () => { active = false; };
   }, [authSession?.access_token, loading, refresh]);
-  return <Box sx={{ minHeight: "100vh", bgcolor: "#f4f6f8" }}><Container maxWidth="md" sx={{ py: 4 }}><Stack spacing={3}>
+  return <Box sx={{ minHeight: "100vh", bgcolor: "background.default" }}><Container maxWidth="md" sx={{ py: 4 }}><Stack spacing={3}>
     <Box><Typography variant="h1">Geek'd Customer Portal</Typography><Typography color="text.secondary">View your buys and their progress.</Typography></Box>
     {loading ? <Typography>Checking sign-in...</Typography> : !authSession ? <UnifiedLoginPanel /> : <>
       <Stack direction="row" spacing={1} flexWrap="wrap"><Typography sx={{ flex: 1, overflowWrap: "anywhere" }}>{authSession.user.email}</Typography><Button onClick={() => setRefresh((value) => value + 1)} disabled={busy}>Refresh</Button><Button onClick={() => void logout()}>Sign out</Button></Stack>

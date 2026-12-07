@@ -173,6 +173,18 @@ const lootBuyWorkspaceRoute = createRoute({
   component: LootBuyWorkspacePage,
 });
 
+const lootNeedsPaymentRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/loot-tracker/BuyLog/NeedsPayment",
+  component: () => <LootAwaitingPickupPage stage="needs_payment" />,
+});
+
+const lootReadyForPickupRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/loot-tracker/BuyLog/ReadyForPickup",
+  component: () => <LootAwaitingPickupPage stage="ready_for_pickup" />,
+});
+
 const lootCustomersRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/loot-tracker/Customers",
@@ -233,6 +245,8 @@ const routeTree = rootRoute.addChildren([
   lootBuyLogRoute,
   lootNotStartedRoute,
   lootInProgressLogRoute,
+  lootNeedsPaymentRoute,
+  lootReadyForPickupRoute,
   lootCompletedBuysRoute,
   lootWorkInProgressRoute,
   lootBuyWorkspaceRoute,

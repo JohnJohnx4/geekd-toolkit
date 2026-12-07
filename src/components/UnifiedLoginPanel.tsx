@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
-import { Alert, Button, Paper, Stack, TextField, Typography } from "@mui/material";
+import { Alert, Box, Button, Paper, Stack, TextField, Typography } from "@mui/material";
+import GeekLogo from "../assets/GEEKD-Logo-Primary.png";
 import { useEmployeeAuth } from "../hooks/useEmployeeAuth";
 import { fetchReservationProfile, sendUnifiedLoginCode } from "../pages/reservationSupabase";
 
@@ -27,6 +28,7 @@ export default function UnifiedLoginPanel() {
   };
   return <Paper sx={{ p: 3, width: "100%", maxWidth: 480, mx: "auto" }}>
     <Stack component="form" spacing={2} onSubmit={(event) => { event.preventDefault(); void submit(); }}>
+      <Box component="img" src={GeekLogo} alt="Geek'd" sx={{ width: 140, height: 65, objectFit: "contain", alignSelf: "flex-start" }} />
       <Typography variant="h2">Sign in to Geek'd</Typography>
       <Typography color="text.secondary">Customers and employees use the same sign-in.</Typography>
       {error ? <Alert severity="error">{error}</Alert> : null}

@@ -27,6 +27,7 @@ import AssignmentIndIcon from "@mui/icons-material/AssignmentInd";
 import LocalShippingIcon from "@mui/icons-material/LocalShipping";
 
 import { useEmployeeAuth } from "../hooks/useEmployeeAuth";
+import { getBuyStage } from "../utils/buyStages";
 import {
   assignLootBuyForPricing,
   fetchLootBuyLog,
@@ -236,9 +237,7 @@ export default function LootDashboardPage() {
         : [],
       readyForPickupRows: rows.filter(
         (row) =>
-          isOpenBuy(row) &&
-          (row.cash_ready ||
-            row.contact_status === "contacted_awaiting_pickup")
+          getBuyStage(row) === "ready_for_pickup"
       ),
     };
   }, [profile?.staff_profile_id, rows]);
@@ -268,7 +267,7 @@ export default function LootDashboardPage() {
   };
 
   return (
-    <Box sx={{ minHeight: "100vh", bgcolor: "#f4f6f8" }}>
+    <Box sx={{ minHeight: "100vh", bgcolor: "background.default" }}>
       <Container maxWidth="xl" sx={{ py: { xs: 2.5, md: 4 } }}>
         <Stack spacing={3}>
           <Paper sx={{ p: { xs: 2, md: 3 } }}>
@@ -401,7 +400,7 @@ export default function LootDashboardPage() {
                       variant="outlined"
                     />
                     <Chip
-                      label={`${stats.openRows.filter((row) => row.cash_ready || row.contact_status === "contacted_awaiting_pickup").length} pickup ready`}
+                      label={`${stats.readyForPickupRows.length} pickup ready`}
                       variant="outlined"
                     />
                   </Stack>

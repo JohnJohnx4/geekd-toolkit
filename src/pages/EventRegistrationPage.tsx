@@ -20,6 +20,7 @@ import {
   ToggleButton,
   ToggleButtonGroup,
   Typography,
+  ThemeProvider,
 } from "@mui/material";
 import AddIcon from "@mui/icons-material/Add";
 import DeleteOutlineIcon from "@mui/icons-material/DeleteOutline";
@@ -28,6 +29,7 @@ import SaveIcon from "@mui/icons-material/Save";
 import ContentCopyIcon from "@mui/icons-material/ContentCopy";
 import GeekdLogo from "../assets/GEEKD-Logo-Primary.png";
 import PokemonPrereleasePrint from "./PokemonPrereleasePrint";
+import { printTheme } from "../appTheme";
 import Barcode from "../components/EventSkuBarcode";
 
 type Attendee = {
@@ -459,6 +461,7 @@ export default function EventRegistrationPage() {
           </Stack>
         </Paper>
 
+        <ThemeProvider theme={printTheme}>
         {sheet.template === "pokemon" ? <PokemonPrereleasePrint sku={sheet.sku} banner={sheet.banner} date={sheet.date} time={sheet.time} entryFee={sheet.entryFee} attendees={sheet.attendees} waitlist={sheet.waitlist} /> : <Paper className={`event-print${sheet.printEmail ? "" : " omit-print-email"}`} elevation={0} sx={{ p: { xs: 1.5, md: 2.5 } }}>
           <Stack spacing={1.5}>
             <Box className="event-sheet-header print-section" sx={{ display: "flex", flexDirection: "column", gap: 1.5, alignItems: "stretch" }}>
@@ -525,6 +528,7 @@ export default function EventRegistrationPage() {
             </Box>
           </Stack>
         </Paper>}
+        </ThemeProvider>
       </Stack>
     </Container>
   );

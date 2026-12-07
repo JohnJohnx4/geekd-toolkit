@@ -57,7 +57,6 @@ type NavItem = {
   path: string;
   icon: typeof HomeIcon;
   end?: boolean;
-  children?: NavItem[];
   relatedPaths?: string[];
 };
 
@@ -78,12 +77,12 @@ const toolkitItems: NavItem[] = [
 const lootItems: NavItem[] = [
   { label: "Loot Dashboard", path: "/loot-tracker", icon: InventoryIcon, end: true },
   { label: "New Buy Entry", path: "/loot-tracker/NewBuyEntry", icon: AddCircleIcon },
-  { label: "Buy Log", path: "/loot-tracker/BuyLog", icon: ListAltIcon, children: [
     { label: "Not Started", path: "/loot-tracker/BuyLog/NotStarted", icon: ListAltIcon },
     { label: "In Progress", path: "/loot-tracker/BuyLog/InProgress", icon: AssignmentIndIcon, relatedPaths: ["/loot-tracker/WorkInProgress"] },
-    { label: "Awaiting Pickup", path: "/loot-tracker/AwaitingPickup", icon: LocalShippingIcon },
-    { label: "Completed Buys", path: "/loot-tracker/CompletedBuys", icon: HistoryIcon },
-  ] },
+    { label: "Needs Cash / Check", path: "/loot-tracker/BuyLog/NeedsPayment", icon: AccountBalanceIcon },
+    { label: "Ready for Pickup", path: "/loot-tracker/BuyLog/ReadyForPickup", icon: LocalShippingIcon, relatedPaths: ["/loot-tracker/AwaitingPickup"] },
+    { label: "Completed", path: "/loot-tracker/CompletedBuys", icon: HistoryIcon },
+    { label: "All Buys", path: "/loot-tracker/BuyLog", icon: ListAltIcon, end: true },
   { label: "Customers", path: "/loot-tracker/Customers", icon: GroupsIcon },
   {
     label: "Safe Cash Log",
@@ -118,7 +117,6 @@ export default function AppLayout() {
     label: string | null;
   } | null>(null);
   const [sidebarOpen, setSidebarOpen] = useState(false);
-  const [buyLogExpansion, setBuyLogExpansion] = useState<{ pathname: string; expanded: boolean } | null>(null);
   const [accountMenuOpen, setAccountMenuOpen] = useState(false);
   const hadEmployeeSession = useRef(false);
   const isCustomerPortal = location.pathname.startsWith("/loot-tracker/customer");
@@ -218,7 +216,7 @@ export default function AppLayout() {
   };
 
   const isActive = (item: NavItem): boolean =>
-    Boolean(item.children?.some(isActive)) || Boolean(item.relatedPaths?.some((path) => location.pathname === path || location.pathname.startsWith(`${path}/`))) || (item.end
+    Boolean(item.relatedPaths?.some((path) => location.pathname === path || location.pathname.startsWith(`${path}/`))) || (item.end
       ? location.pathname === item.path
       : location.pathname === item.path ||
         location.pathname.startsWith(`${item.path}/`));
@@ -226,17 +224,14 @@ export default function AppLayout() {
   const renderNavItem = (item: NavItem): ReactNode => {
     const Icon = item.icon;
     const active = isActive(item);
-    const expanded = buyLogExpansion?.pathname === location.pathname ? buyLogExpansion.expanded : active;
 
     return (
       <Box key={item.path}>
       <Box
         component="button"
         type="button"
-        onClick={() => item.children ? setBuyLogExpansion({ pathname: location.pathname, expanded: !expanded }) : handleNavigation(item.path)}
-        aria-expanded={item.children ? expanded : undefined}
-        aria-controls={item.children ? "buy-log-subsections" : undefined}
-        aria-current={!item.children && active ? "page" : undefined}
+        onClick={() => handleNavigation(item.path)}
+        aria-current={active ? "page" : undefined}
         sx={{
           width: "100%",
           display: "flex",
@@ -244,17 +239,18 @@ export default function AppLayout() {
           gap: 1.5,
           px: 2,
           py: 1.25,
-          border: 0,
-          borderRadius: 2,
+          border: "1px solid",
+          borderColor: active ? "primary.main" : "transparent",
+          borderRadius: 0,
           bgcolor: active ? "rgba(70, 232, 61, 0.12)" : "transparent",
-          color: active ? "secondary.main" : "rgba(255,255,255,0.72)",
+          color: active ? "primary.main" : "rgba(255,255,255,0.72)",
           cursor: "pointer",
           font: "inherit",
           textAlign: "left",
           transition: "background 140ms ease, color 140ms ease",
           "&:hover": {
             bgcolor: active ? "rgba(70, 232, 61, 0.16)" : "rgba(255,255,255,0.06)",
-            color: active ? "secondary.main" : "#fff",
+            color: active ? "primary.main" : "#fff",
           },
           "&:focus-visible": {
             outline: "2px solid",
@@ -269,13 +265,12 @@ export default function AppLayout() {
         <ListItemText
           primary={item.label}
           primaryTypographyProps={{
-            fontSize: 14,
+            fontSize: 16,
+            fontFamily: '"Geist Pixel", monospace',
             fontWeight: active ? 800 : 600,
           }}
         />
-        {item.children ? <ExpandMoreIcon sx={{ fontSize: 18, transform: expanded ? "rotate(180deg)" : "none" }} /> : null}
       </Box>
-      {item.children ? <Collapse in={expanded}><Stack id="buy-log-subsections" spacing={0.5} sx={{ pl: 2 }}>{item.children.map(renderNavItem)}</Stack></Collapse> : null}
       </Box>
     );
   };
@@ -305,7 +300,7 @@ export default function AppLayout() {
       sx={{
         width: SIDEBAR_WIDTH,
         height: "100%",
-        bgcolor: "primary.main",
+        bgcolor: "#070c18",
         color: "#fff",
         display: "flex",
         flexDirection: "column",
@@ -353,7 +348,7 @@ export default function AppLayout() {
                 bgcolor: "transparent",
                 cursor: "pointer",
                 textAlign: "left",
-                fontFamily: "inherit",
+                fontFamily: '"Geist Pixel", monospace',
                 px: 2,
                 py: 1,
                 color: "rgba(255,255,255,0.72)",
@@ -504,7 +499,7 @@ export default function AppLayout() {
   );
 
   const loginScreen = (
-    <Box sx={{ minHeight: "100vh", bgcolor: "#f4f6f8" }}>
+    <Box sx={{ minHeight: "100vh", bgcolor: "background.default" }}>
       <Container maxWidth="sm" sx={{ py: { xs: 4, md: 8 } }}>
         <UnifiedLoginPanel />
       </Container>
@@ -513,7 +508,7 @@ export default function AppLayout() {
 
   if (isCustomerPortal && (!authSession || isBuyIntakeOnly)) {
     return (
-      <Box sx={{ minHeight: "100vh", bgcolor: "#f4f6f8" }}>
+      <Box sx={{ minHeight: "100vh", bgcolor: "background.default" }}>
         <Box component="main" sx={{ minHeight: "100vh" }}>
           <Outlet />
         </Box>
@@ -523,7 +518,7 @@ export default function AppLayout() {
 
   if (loading) {
     return (
-      <Box sx={{ minHeight: "100vh", bgcolor: "#f4f6f8" }}>
+      <Box sx={{ minHeight: "100vh", bgcolor: "background.default" }}>
         <Container maxWidth="sm" sx={{ py: { xs: 4, md: 8 } }}>
           <Paper sx={{ p: 3 }}>
             <Stack direction="row" spacing={2} alignItems="center">
@@ -545,7 +540,7 @@ export default function AppLayout() {
   }
 
   return (
-    <Box sx={{ minHeight: "100vh", bgcolor: "#f4f6f8" }}>
+    <Box sx={{ minHeight: "100vh", bgcolor: "background.default" }}>
       <Box
         sx={{
           display: { xs: "none", lg: "block" },
@@ -568,7 +563,7 @@ export default function AppLayout() {
           alignItems: "center",
           justifyContent: "space-between",
           px: 2,
-          bgcolor: "primary.main",
+          bgcolor: "#070c18",
           color: "#fff",
           borderBottom: "1px solid rgba(255,255,255,0.08)",
         }}
@@ -582,7 +577,7 @@ export default function AppLayout() {
         >
           <img src={GeekLogo} alt="GEEK'd" style={{ width: 76 }} />
         </Box>
-        <IconButton onClick={() => setSidebarOpen(true)} sx={{ color: "secondary.main" }}>
+        <IconButton aria-label="Open navigation" onClick={() => setSidebarOpen(true)} sx={{ color: "primary.main" }}>
           <MenuIcon />
         </IconButton>
       </Box>

@@ -43,7 +43,8 @@ import LockResetIcon from "@mui/icons-material/LockReset";
 import RefreshIcon from "@mui/icons-material/Refresh";
 import SaveIcon from "@mui/icons-material/Save";
 import SearchIcon from "@mui/icons-material/Search";
-import { createTheme, ThemeProvider } from "@mui/material/styles";
+import { ThemeProvider } from "@mui/material/styles";
+import { appTheme as reservationsConsoleTheme } from "../appTheme";
 import geekdLogo from "../assets/GEEKD-Logo-Primary.png";
 import "./reservationsGame.css";
 import { EMPLOYEE_AUTH_CHANGED, notifyEmployeeAuthChanged } from "../hooks/employeeAuthEvents";
@@ -86,34 +87,6 @@ import { TCG_OPTIONS } from "./timerControllerUtils";
 
 const AUTH_SESSION_KEY = "geekd.reservations.authSession";
 const PROFILE_REQUIRED_KEY = "geekd.reservations.profileRequired";
-const reservationsConsoleTheme = createTheme({
-  palette: {
-    mode: "dark",
-    primary: { main: "#37e51d", contrastText: "#07150e" },
-    secondary: { main: "#67dbe2", contrastText: "#07150e" },
-    background: { default: "#0b171f", paper: "#13232d" },
-    text: { primary: "#edf8f7", secondary: "#afc5ce" },
-    divider: "#445d67",
-    success: { main: "#63e99e" },
-    warning: { main: "#ffd076" },
-    error: { main: "#ff9191" },
-    info: { main: "#83d8ff" },
-  },
-  typography: {
-    fontFamily: "Arial, sans-serif",
-    h1: { fontFamily: '"Geist Pixel", monospace', fontSize: 30, fontWeight: 700 },
-    h5: { fontFamily: '"Geist Pixel", monospace', fontSize: 22, fontWeight: 700 },
-    h6: { fontFamily: '"Geist Pixel", monospace', fontSize: 20, fontWeight: 700 },
-    button: { fontFamily: '"Geist Pixel", monospace', fontSize: 16, fontWeight: 700 },
-  },
-  shape: { borderRadius: 0 },
-  components: {
-    MuiButton: { styleOverrides: { root: { minHeight: 44, boxShadow: "none" } } },
-    MuiMenuItem: { styleOverrides: { root: { minHeight: 44 } } },
-    MuiChip: { styleOverrides: { root: { borderRadius: 2 } } },
-    MuiPaper: { styleOverrides: { root: { backgroundImage: "none" } } },
-  },
-});
 const QUEUE_SORT_OPTIONS = {
   set: "Group by set",
   urgent: "Urgent first",
