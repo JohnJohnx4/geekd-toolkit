@@ -567,6 +567,7 @@ function CustomerEditDialog({
                     />
                     <TextField
                       label="Phone"
+                      type="tel"
                       value={formatPhone(editForm.phone)}
                       onChange={(event) =>
                         updateEditForm("phone", cleanPhone(event.target.value))

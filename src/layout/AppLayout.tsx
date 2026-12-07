@@ -4,7 +4,6 @@ import {
   Box,
   Button,
   CircularProgress,
-  Collapse,
   Container,
   Divider,
   IconButton,
@@ -18,7 +17,6 @@ import {
 import GeekLogo from "../assets/GEEKD-Logo-Primary.png";
 import MenuIcon from "@mui/icons-material/Menu";
 import CloseIcon from "@mui/icons-material/Close";
-import ExpandMoreIcon from "@mui/icons-material/ExpandMore";
 import HomeIcon from "@mui/icons-material/Home";
 import PrizingIcon from "@mui/icons-material/EmojiEvents";
 import SellOutlinedIcon from "@mui/icons-material/SellOutlined";
@@ -112,13 +110,10 @@ const nativeLootRoutes = new Set([
 export default function AppLayout() {
   const navigate = useNavigate();
   const location = useLocation();
-  const [navigationExpansion, setNavigationExpansion] = useState<{
-    pathname: string;
-    label: string | null;
-  } | null>(null);
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [accountMenuOpen, setAccountMenuOpen] = useState(false);
   const hadEmployeeSession = useRef(false);
+  const shellRef = useRef<HTMLDivElement>(null);
   const isCustomerPortal = location.pathname.startsWith("/loot-tracker/customer");
   const {
     authSession,
@@ -131,6 +126,27 @@ export default function AppLayout() {
   const profileRoleLabel = profile?.role
     ? EMPLOYEE_ROLE_OPTIONS.find((option) => option.value === profile.role)?.label || profile.role.replace(/_/g, " ")
     : "Employee";
+
+  useEffect(() => {
+    let frame = 0;
+    const revealActivePage = () => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(() => {
+        shellRef.current?.querySelectorAll<HTMLElement>('nav[aria-label="Main navigation"]').forEach((navigation) => {
+          if (!navigation.clientHeight) return;
+          const active = navigation.querySelector<HTMLElement>('[aria-current="page"]');
+          if (!active) return;
+          const bounds = navigation.getBoundingClientRect();
+          const target = active.getBoundingClientRect();
+          // Scroll only the sidebar, leaving the page's own scroll position alone.
+          navigation.scrollTo({ top: Math.max(0, navigation.scrollTop + target.top - bounds.top - (navigation.clientHeight - target.height) / 2), behavior: "instant" });
+        });
+      });
+    };
+    revealActivePage();
+    window.addEventListener("resize", revealActivePage);
+    return () => { cancelAnimationFrame(frame); window.removeEventListener("resize", revealActivePage); };
+  }, [location.pathname, sidebarOpen, accountMenuOpen, loading, authSession?.user.id, profile?.role]);
 
   useEffect(() => {
     if (loading) return;
@@ -280,20 +296,13 @@ export default function AppLayout() {
     : lootItems;
   const navigationGroups = [
     { label: "", items: toolkitItems.filter((item) => item.path === "/") },
-    { label: "Employee Tools", items: toolkitItems.filter((item) => ["/info-hub", "/reservations"].includes(item.path)).reverse() },
+    { label: "Employee Tools", items: ["/reservations", "/info-hub", "/set-symbols"].flatMap((path) => toolkitItems.filter((item) => item.path === path)) },
     { label: "Lead Tools", items: toolkitItems.filter((item) => item.path === "/cash-calculator") },
     { label: "Event Tools", items: ["/timer-controller", "/event-registration", "/prizing"].flatMap((path) => toolkitItems.filter((item) => item.path === path)) },
-    { label: "Card Supervisor Tools", items: [...visibleLootItems, ...toolkitItems.filter((item) => ["/set-symbols", "/card-show-deal-desk"].includes(item.path))] },
+    { label: "Card Supervisor Tools", items: [...visibleLootItems, ...toolkitItems.filter((item) => item.path === "/card-show-deal-desk")] },
     { label: "Account", items: toolkitItems.filter((item) => ["/account", "/admin-controls"].includes(item.path)) },
   ].filter((group) => !isBuyIntakeOnly || group.label === "Card Supervisor Tools")
     .map((group) => ({ ...group, items: isBuyIntakeOnly ? visibleLootItems : group.items }));
-
-  const activeGroup = navigationGroups.find((group) =>
-    group.label && group.items.some(isActive)
-  )?.label ?? null;
-  const expandedGroup = navigationExpansion?.pathname === location.pathname
-    ? navigationExpansion.label
-    : activeGroup;
 
   const sidebar = (
     <Box
@@ -314,6 +323,7 @@ export default function AppLayout() {
         aria-label="Go to dashboard"
         sx={{
           p: 2.5,
+          flexShrink: 0,
           border: 0,
           bgcolor: "transparent",
           cursor: "pointer",
@@ -324,36 +334,23 @@ export default function AppLayout() {
         <img src={GeekLogo} alt="GEEK'd" style={{ width: 98 }} />
       </Box>
 
-      <Box sx={{ flex: 1, overflowY: "auto", px: 1.5, py: 2 }}>
+      <Box component="nav" aria-label="Main navigation" sx={{ flex: 1, minHeight: 0, overflowY: "auto", px: 1.5, py: 2 }}>
         {navigationGroups.map((group, index) => (
           <Box key={group.label || "dashboard"}>
             {index > 0 ? <Divider sx={{ borderColor: "rgba(255,255,255,0.1)", my: 2 }} /> : null}
             {group.label ? (
-            <Box
-              component="button"
-              type="button"
-              aria-expanded={expandedGroup === group.label}
-              aria-controls={`nav-section-${index}`}
-              onClick={() => setNavigationExpansion({
-                pathname: location.pathname,
-                label: expandedGroup === group.label ? null : group.label,
-              })}
+            <Typography
+              component="h2"
+              id={`nav-heading-${index}`}
               sx={{
                 display: "flex",
                 alignItems: "center",
-                justifyContent: "space-between",
                 width: "100%",
-                border: 0,
-                borderRadius: 1,
-                bgcolor: "transparent",
-                cursor: "pointer",
                 textAlign: "left",
                 fontFamily: '"Geist Pixel", monospace',
                 px: 2,
                 py: 1,
                 color: "rgba(255,255,255,0.72)",
-                "&:hover": { bgcolor: "rgba(255,255,255,0.06)", color: "#fff" },
-                "&:focus-visible": { outline: "2px solid", outlineColor: "secondary.main" },
                 fontSize: 11,
                 fontWeight: 800,
                 letterSpacing: 0,
@@ -371,18 +368,15 @@ export default function AppLayout() {
                   />
                 ) : null}
               </Box>
-              <ExpandMoreIcon sx={{ fontSize: 18, transform: expandedGroup === group.label ? "rotate(180deg)" : "none", transition: "transform 150ms ease" }} />
-            </Box>
+            </Typography>
             ) : null}
-            <Collapse in={!group.label || expandedGroup === group.label}>
-              <Stack id={`nav-section-${index}`} spacing={0.5}>{group.items.map(renderNavItem)}</Stack>
-            </Collapse>
+            <Stack id={`nav-section-${index}`} aria-labelledby={group.label ? `nav-heading-${index}` : undefined} spacing={0.5}>{group.items.map(renderNavItem)}</Stack>
           </Box>
         ))}
       </Box>
 
       {authSession ? (
-        <Box sx={{ borderTop: "1px solid rgba(255,255,255,0.08)", p: 1.5 }}>
+        <Box sx={{ borderTop: "1px solid rgba(255,255,255,0.08)", p: 1.5, flexShrink: 0 }}>
           <Box
             component="button"
             type="button"
@@ -540,7 +534,7 @@ export default function AppLayout() {
   }
 
   return (
-    <Box sx={{ minHeight: "100vh", bgcolor: "background.default" }}>
+    <Box ref={shellRef} sx={{ minHeight: "100vh", bgcolor: "background.default" }}>
       <Box
         sx={{
           display: { xs: "none", lg: "block" },

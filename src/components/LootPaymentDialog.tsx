@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
-import { Alert, Button, Dialog, DialogActions, DialogContent, DialogTitle, Stack, TextField, Typography } from "@mui/material";
+import { Alert, Button, Dialog, DialogActions, DialogContent, DialogTitle, Stack, Typography } from "@mui/material";
+import TextField from "./NumericTextField";
 import { authorizeLootBuy, hasEmployeePermission, completeLootBuyPaymentPlan, fetchLootChecksForBuy, type LootBuyLogRecord, type LootCheckEntryRecord } from "../pages/reservationSupabase";
 
 const cents = (value: string | number) => Math.round(Number(value) * 100);

@@ -39,6 +39,7 @@ import SaveIcon from "@mui/icons-material/Save";
 import { useEmployeeAuth } from "../hooks/useEmployeeAuth";
 import { LootBuyPhotos } from "../components/LootBuyPhotos";
 import { LootBuyLogCard } from "../components/LootBuyLogCard";
+import { BuyOfferFields } from "../components/BuyOfferFields";
 import { buyLogSections as sections, getBuyStage as getSectionId, type BuyLogSectionId } from "../utils/buyStages";
 import {
   fetchLootBuyLog,
@@ -956,6 +957,7 @@ function BuyEditDialog({
                     />
                     <TextField
                       label="Phone"
+                      type="tel"
                       value={formatPhone(editForm.customer_phone)}
                       onChange={(event) =>
                         updateEditForm("customer_phone", cleanPhone(event.target.value))
@@ -990,47 +992,9 @@ function BuyEditDialog({
                     />
                   </Stack>
 
-                  <Stack direction={{ xs: "column", md: "row" }} spacing={2}>
-                    <TextField
-                      label="Market value total"
-                      type="number"
-                      value={editForm.appraised_value}
-                      onChange={(event) =>
-                        updateEditForm("appraised_value", event.target.value)
-                      }
-                      fullWidth
-                    />
-                    <TextField
-                      label="Priced offer amount"
-                      type="number"
-                      value={editForm.cash_offer}
-                      onChange={(event) =>
-                        updateEditForm("cash_offer", event.target.value)
-                      }
-                      fullWidth
-                    />
-                  </Stack>
-
-                  <Stack direction={{ xs: "column", md: "row" }} spacing={2}>
-                    <TextField
-                      label="Bulk market value"
-                      type="number"
-                      value={editForm.bulk_appraised_value}
-                      onChange={(event) =>
-                        updateEditForm("bulk_appraised_value", event.target.value)
-                      }
-                      fullWidth
-                    />
-                    <TextField
-                      label="Bulk offer amount"
-                      type="number"
-                      value={editForm.bulk_cash_offer}
-                      onChange={(event) =>
-                        updateEditForm("bulk_cash_offer", event.target.value)
-                      }
-                      fullWidth
-                    />
-                  </Stack>
+                  <BuyOfferFields key={row?.id} disabled={saving}
+                    values={{ singlesMarket: editForm.appraised_value, singlesOffer: editForm.cash_offer, bulkMarket: editForm.bulk_appraised_value, bulkOffer: editForm.bulk_cash_offer }}
+                    onChange={(values) => setEditForm((previous) => previous ? { ...previous, appraised_value: values.singlesMarket, cash_offer: values.singlesOffer, bulk_appraised_value: values.bulkMarket, bulk_cash_offer: values.bulkOffer } : previous)} />
 
                   <TextField
                     label="Notes"

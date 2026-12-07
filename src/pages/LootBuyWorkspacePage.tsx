@@ -10,9 +10,9 @@ import {
   Divider,
   Paper,
   Stack,
-  TextField,
   Typography,
 } from "@mui/material";
+import TextField from "../components/NumericTextField";
 import AssignmentIndIcon from "@mui/icons-material/AssignmentInd";
 import CheckCircleIcon from "@mui/icons-material/CheckCircle";
 import NotificationsActiveIcon from "@mui/icons-material/NotificationsActive";
@@ -21,6 +21,7 @@ import SaveIcon from "@mui/icons-material/Save";
 import SearchIcon from "@mui/icons-material/Search";
 
 import { useEmployeeAuth } from "../hooks/useEmployeeAuth";
+import { BuyOfferFields } from "../components/BuyOfferFields";
 import { LootBuyPhotos } from "../components/LootBuyPhotos";
 import {
   completeLootBuyPricing,
@@ -363,43 +364,10 @@ export default function LootBuyWorkspacePage() {
                         }
                         fullWidth
                       />
-                      <TextField
-                        label="Market value total"
-                        type="number"
-                        value={form.marketValueTotal}
-                        onChange={(event) =>
-                          updateForm("marketValueTotal", event.target.value)
-                        }
-                        fullWidth
-                      />
-                      <TextField
-                        label="Priced offer amount"
-                        type="number"
-                        value={form.pricedOfferAmount}
-                        onChange={(event) =>
-                          updateForm("pricedOfferAmount", event.target.value)
-                        }
-                        fullWidth
-                      />
-                      <TextField
-                        label="Bulk market value"
-                        type="number"
-                        value={form.bulkMarketValue}
-                        onChange={(event) =>
-                          updateForm("bulkMarketValue", event.target.value)
-                        }
-                        fullWidth
-                      />
-                      <TextField
-                        label="Bulk offer amount"
-                        type="number"
-                        value={form.bulkOfferAmount}
-                        onChange={(event) =>
-                          updateForm("bulkOfferAmount", event.target.value)
-                        }
-                        fullWidth
-                      />
                     </Box>
+                    <BuyOfferFields key={row.id} disabled={saving}
+                      values={{ singlesMarket: form.marketValueTotal, singlesOffer: form.pricedOfferAmount, bulkMarket: form.bulkMarketValue, bulkOffer: form.bulkOfferAmount }}
+                      onChange={(values) => setForm((previous) => previous ? { ...previous, marketValueTotal: values.singlesMarket, pricedOfferAmount: values.singlesOffer, bulkMarketValue: values.bulkMarket, bulkOfferAmount: values.bulkOffer } : previous)} />
                     <TextField
                       label="Pricing notes"
                       value={form.pricingNotes}

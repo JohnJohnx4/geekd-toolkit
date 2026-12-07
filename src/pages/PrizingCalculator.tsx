@@ -4,20 +4,18 @@ import {
   Card,
   CardContent,
   Container,
-  TextField,
   Typography,
   Stack,
   Divider,
   Chip,
   IconButton,
-  OutlinedInput,
   InputAdornment,
   FormControl,
-  InputLabel,
   Button,
   FormControlLabel,
   Switch,
 } from "@mui/material";
+import TextField from "../components/NumericTextField";
 
 import ControlPointIcon from "@mui/icons-material/ControlPoint";
 import RemoveCircleOutlineIcon from "@mui/icons-material/RemoveCircleOutline";
@@ -315,10 +313,7 @@ export default function StaircasePrizingCalculator() {
                     <RemoveCircleOutlineIcon />
                   </IconButton>
                   <FormControl fullWidth>
-                    <InputLabel htmlFor="outlined-adornment-amount">
-                      Credit per Pack Rate
-                    </InputLabel>
-                    <OutlinedInput
+                    <TextField
                       type="number"
                       value={creditPerPack}
                       onChange={(e) =>
@@ -329,12 +324,13 @@ export default function StaircasePrizingCalculator() {
                       fullWidth
                       id="outlined-adornment-amount"
                       label="Credit per Pack Rate"
+                      inputProps={{ inputMode: "decimal", step: "0.01" }}
                       onBlur={() => {
                         if (Number(creditPerPack) < 0) setCreditPerPack("0");
                       }}
-                      startAdornment={
+                      InputProps={{ startAdornment:
                         <InputAdornment position="start">$</InputAdornment>
-                      }
+                      }}
                     />
                   </FormControl>
                   <IconButton onClick={() => handleIncrement("creditPerPack")}>

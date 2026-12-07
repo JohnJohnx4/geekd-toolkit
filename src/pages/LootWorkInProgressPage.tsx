@@ -9,15 +9,16 @@ import {
   Container,
   Paper,
   Stack,
-  TextField,
   Typography,
 } from "@mui/material";
+import TextField from "../components/NumericTextField";
 import AssignmentIndIcon from "@mui/icons-material/AssignmentInd";
 import SaveIcon from "@mui/icons-material/Save";
 import CheckCircleIcon from "@mui/icons-material/CheckCircle";
 import NotificationsActiveIcon from "@mui/icons-material/NotificationsActive";
 
 import { useEmployeeAuth } from "../hooks/useEmployeeAuth";
+import { BuyOfferFields } from "../components/BuyOfferFields";
 import {
   completeLootBuyPricing,
   fetchLootBuyLog,
@@ -164,57 +165,10 @@ function ProgressCard({
             }
             fullWidth
           />
-          <TextField
-            label="Market value total"
-            type="number"
-            value={form.marketValueTotal}
-            onChange={(event) =>
-              setForm((previous) => ({
-                ...previous,
-                marketValueTotal: event.target.value,
-              }))
-            }
-            fullWidth
-          />
-          <TextField
-            label="Priced offer amount"
-            type="number"
-            value={form.pricedOfferAmount}
-            onChange={(event) =>
-              setForm((previous) => ({
-                ...previous,
-                pricedOfferAmount: event.target.value,
-              }))
-            }
-            fullWidth
-          />
-          <TextField
-            label="Bulk market value"
-            type="number"
-            value={form.bulkMarketValue}
-            onChange={(event) =>
-              setForm((previous) => ({
-                ...previous,
-                bulkMarketValue: event.target.value,
-              }))
-            }
-            helperText="Optional"
-            fullWidth
-          />
-          <TextField
-            label="Bulk offer amount"
-            type="number"
-            value={form.bulkOfferAmount}
-            onChange={(event) =>
-              setForm((previous) => ({
-                ...previous,
-                bulkOfferAmount: event.target.value,
-              }))
-            }
-            helperText="Optional"
-            fullWidth
-          />
         </Box>
+        <BuyOfferFields disabled={saving}
+          values={{ singlesMarket: form.marketValueTotal, singlesOffer: form.pricedOfferAmount, bulkMarket: form.bulkMarketValue, bulkOffer: form.bulkOfferAmount }}
+          onChange={(values) => setForm((previous) => ({ ...previous, marketValueTotal: values.singlesMarket, pricedOfferAmount: values.singlesOffer, bulkMarketValue: values.bulkMarket, bulkOfferAmount: values.bulkOffer }))} />
 
         <Stack spacing={1}>
           <TextField

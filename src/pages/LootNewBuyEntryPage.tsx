@@ -18,9 +18,9 @@ import {
   DialogTitle,
   Paper,
   Stack,
-  TextField,
   Typography,
 } from "@mui/material";
+import TextField from "../components/NumericTextField";
 import AddCircleIcon from "@mui/icons-material/AddCircle";
 import CheckCircleIcon from "@mui/icons-material/CheckCircle";
 
@@ -380,6 +380,7 @@ export default function LootNewBuyEntryPage() {
                       <Stack direction={{ xs: "column", sm: "row" }} spacing={1}>
                         <TextField
                           label="Phone number"
+                          type="tel"
                           value={lookupPhone}
                           disabled={lookupLoading || saving || Boolean(createdBuyId)}
                           onChange={(event) =>
@@ -436,6 +437,7 @@ export default function LootNewBuyEntryPage() {
                   />
                   <TextField
                     label="Customer phone number"
+                    type="tel"
                     value={form.customerPhone}
                     onChange={(event) =>
                       updateForm("customerPhone", formatPhoneInput(event.target.value))

@@ -15,9 +15,9 @@ import {
   Select,
   Stack,
   Switch,
-  TextField,
   Typography,
 } from "@mui/material";
+import TextField from "../components/NumericTextField";
 import AddAlarmIcon from "@mui/icons-material/AddAlarm";
 import AddIcon from "@mui/icons-material/Add";
 import CloseFullscreenIcon from "@mui/icons-material/CloseFullscreen";

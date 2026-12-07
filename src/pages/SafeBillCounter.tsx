@@ -10,10 +10,10 @@ import {
   FormControlLabel,
   IconButton,
   Stack,
-  TextField,
   Tooltip,
   Typography,
 } from "@mui/material";
+import TextField from "../components/NumericTextField";
 
 import AddIcon from "@mui/icons-material/Add";
 import RemoveIcon from "@mui/icons-material/Remove";

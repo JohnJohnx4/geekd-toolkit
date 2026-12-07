@@ -16,12 +16,12 @@ import {
   TableCell,
   TableHead,
   TableRow,
-  TextField,
   ToggleButton,
   ToggleButtonGroup,
   Typography,
   ThemeProvider,
 } from "@mui/material";
+import TextField from "../components/NumericTextField";
 import AddIcon from "@mui/icons-material/Add";
 import DeleteOutlineIcon from "@mui/icons-material/DeleteOutline";
 import PrintIcon from "@mui/icons-material/Print";
@@ -184,7 +184,7 @@ function AttendeeRow({
     <TableRow className="attendee-row">
       <TableCell className="attendee-number"><Typography fontWeight={800}>{index + 1}</Typography></TableCell>
       {(["name", "phone", "email"] as const).map((field) => (
-        <TableCell key={field} className={`attendee-${field}`}><TextField fullWidth size="small" value={attendee[field]} onChange={(event) => onChange(attendee.id, field, event.target.value)} placeholder={field === "name" ? "Name" : field === "phone" ? "Phone" : "Email"} inputProps={{ "aria-label": `${field} for entry ${index + 1}` }} /></TableCell>
+        <TableCell key={field} className={`attendee-${field}`}><TextField type={field === "phone" ? "tel" : field === "email" ? "email" : "text"} fullWidth size="small" value={attendee[field]} onChange={(event) => onChange(attendee.id, field, event.target.value)} placeholder={field === "name" ? "Name" : field === "phone" ? "Phone" : "Email"} inputProps={{ "aria-label": `${field} for entry ${index + 1}` }} /></TableCell>
       ))}
       <TableCell className="attendee-paid"><Checkbox className="print-check" checked={attendee.paid} onChange={(event) => onChange(attendee.id, "paid", event.target.checked)} inputProps={{ "aria-label": `Paid for entry ${index + 1}` }} /></TableCell>
       <TableCell className="attendee-software"><Checkbox className="print-check" checked={attendee.enteredInSoftware} onChange={(event) => onChange(attendee.id, "enteredInSoftware", event.target.checked)} inputProps={{ "aria-label": `Entered in software for entry ${index + 1}` }} /></TableCell>
@@ -414,7 +414,7 @@ export default function EventRegistrationPage() {
               <TextField label="Software column heading" value={sheet.softwareLabel} onChange={(e) => updateSheet("softwareLabel", e.target.value)} /></> : null}
               <TextField label="Date" type="date" value={sheet.date} onChange={(e) => updateSheet("date", e.target.value)} InputLabelProps={{ shrink: true }} />
               <TextField label="Start time" type="time" value={sheet.time} onChange={(e) => updateSheet("time", e.target.value)} InputLabelProps={{ shrink: true }} />
-              <TextField label="Entry fee" value={sheet.entryFee} onChange={(e) => updateSheet("entryFee", e.target.value)} placeholder="$35.00" />
+              <TextField label="Entry fee" inputProps={{ inputMode: "decimal" }} value={sheet.entryFee} onChange={(e) => updateSheet("entryFee", e.target.value)} />
               {sheet.template === "standard" ? <TextField label="Host / lead" value={sheet.host} onChange={(e) => updateSheet("host", e.target.value)} /> : null}
               <TextField label="Number of spots" type="number" value={sheet.spots} onChange={(e) => {
                 const spots = Math.min(200, Math.max(0, Number(e.target.value) || 0));

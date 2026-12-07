@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
-import { Alert, Button, Paper, Stack, Switch, FormControlLabel, TextField, Typography } from "@mui/material";
+import { Alert, Button, Paper, Stack, Switch, FormControlLabel, Typography } from "@mui/material";
+import TextField from "./NumericTextField";
 import { fetchEmployeeApprovalRules, fetchEmployeeRolePermissions, hasEmployeePermission, updateEmployeeApprovalThreshold, updateEmployeeRolePermissions, type EmployeeApprovalRule, type EmployeeRolePermission } from "../pages/reservationSupabase";
 
 export default function EmployeeAuthorityControls() {

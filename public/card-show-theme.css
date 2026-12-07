@@ -27,3 +27,4 @@ html .binder-tab[aria-selected="true"] { background: #1c3034; }
 html .warn { color: #ffd076; }
 html :focus-visible { outline-color: #67dbe2; }
 html #offer { border-radius: 0; }
+html input[type="number"]:focus::placeholder { opacity: 0; }

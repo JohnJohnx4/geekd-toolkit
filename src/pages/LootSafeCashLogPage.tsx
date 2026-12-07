@@ -18,9 +18,9 @@ import {
   TableContainer,
   TableHead,
   TableRow,
-  TextField,
   Typography,
 } from "@mui/material";
+import TextField from "../components/NumericTextField";
 import AccountBalanceIcon from "@mui/icons-material/AccountBalance";
 import AddIcon from "@mui/icons-material/Add";
 import TrendingUpIcon from "@mui/icons-material/TrendingUp";
@@ -378,6 +378,7 @@ export default function LootSafeCashLogPage() {
             <TextField
               label="Amount"
               type="number"
+              inputProps={{ inputMode: "decimal", step: "0.01", min: 0 }}
               value={form.amount}
               onChange={(event) =>
                 setForm((previous) => ({ ...previous, amount: event.target.value }))
