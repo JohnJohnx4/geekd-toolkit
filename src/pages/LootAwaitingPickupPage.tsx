@@ -19,6 +19,7 @@ import AssignmentTurnedInIcon from "@mui/icons-material/AssignmentTurnedIn";
 
 import { useEmployeeAuth } from "../hooks/useEmployeeAuth";
 import LootPaymentDialog from "../components/LootPaymentDialog";
+import { BuyActivityHistory } from "../components/BuyActivityHistory";
 import { getBuyStage } from "../utils/buyStages";
 import {
   fetchLootBuyLog,
@@ -201,6 +202,7 @@ function TransactionCard({
           ) : null}
         </Stack>
       </Stack>
+      <Box sx={{ mt: 1.5 }}><BuyActivityHistory buyId={row.id} customerId={row.customer_id} revision={row} compact /></Box>
     </Paper>
   );
 }

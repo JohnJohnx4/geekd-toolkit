@@ -6,6 +6,8 @@ import type { LootBuyLogRecord } from './reservationSupabase';
 
 const mocks = vi.hoisted(() => ({ update: vi.fn() }));
 vi.mock('./reservationSupabase', () => ({ updateLootBuyTransactionWithEvent: mocks.update,
+  BUY_HISTORY_PAGE_SIZE: 30,
+  fetchLootBuyActivityEvents: vi.fn().mockResolvedValue([]),
   fetchLootBuyCategories: vi.fn().mockResolvedValue([{ id: 'pokemon', name: 'Pokemon', is_active: true, is_buying: true }]),
 }));
 vi.mock('../components/LootBuyPhotos', () => ({ LootBuyPhotos: () => null }));
@@ -39,6 +41,32 @@ describe('working on an in-progress buy', () => {
     render(<BuyEditDialog row={{ ...buy, contact_status: 'picked_up' }} actorLabel="Supervisor" onClose={vi.fn()} onSaved={vi.fn()} />);
     expect(await screen.findByText('Edit Buy Transaction')).toBeInTheDocument();
     expect(screen.getByLabelText('Reason for editing (optional)')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Pricing Complete - Ready for Cash' })).not.toBeInTheDocument();
+  });
+  it('saves current pricing and explicitly completes it without marking cash ready', async () => {
+    const user = userEvent.setup();
+    const onSaved = vi.fn().mockResolvedValue(undefined);
+    render(<BuyEditDialog row={buy} actorLabel="Supervisor" onClose={vi.fn()} onSaved={onSaved} />);
+    await user.type(await screen.findByLabelText('Singles market value'), '100');
+    await user.type(screen.getByLabelText('Singles cash offer'), '60');
+    await user.type(screen.getByLabelText('Bulk market value'), '50');
+    await user.type(screen.getByLabelText('Bulk cash offer'), '10');
+    await user.click(screen.getByRole('button', { name: 'Pricing Complete - Ready for Cash' }));
+    expect(await screen.findByText('Complete pricing and send to cash?')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Complete Pricing' }));
+    await waitFor(() => expect(mocks.update).toHaveBeenCalledWith(buy, expect.objectContaining({
+      appraised_value: 100, cash_offer: 60, bulk_appraised_value: 50, bulk_cash_offer: 10,
+      complete_pricing: true, is_in_progress: false, cash_ready: false, customer_decision: null,
+      actor_label: 'Supervisor',
+    })));
+    expect(onSaved).toHaveBeenCalledOnce();
+  });
+  it('requires pricing totals before completing', async () => {
+    const user = userEvent.setup();
+    render(<BuyEditDialog row={buy} actorLabel="Supervisor" onClose={vi.fn()} onSaved={vi.fn()} />);
+    await user.click(await screen.findByRole('button', { name: 'Pricing Complete - Ready for Cash' }));
+    expect(screen.getByText('Enter market value and offer totals before completing pricing.')).toBeInTheDocument();
+    expect(mocks.update).not.toHaveBeenCalled();
   });
   it('uses the intake checklist and saves structured Buy Type selections', async () => {
     const user = userEvent.setup();

@@ -3,24 +3,32 @@ import { Avatar, Box, Button, IconButton, Menu, MenuItem, Paper, Stack, Tooltip,
 import MoreVertIcon from "@mui/icons-material/MoreVert";
 import EditOutlinedIcon from "@mui/icons-material/EditOutlined";
 import AccessTimeIcon from "@mui/icons-material/AccessTime";
+import PlayArrowIcon from "@mui/icons-material/PlayArrow";
 import { LootBuyPhotos } from "./LootBuyPhotos";
 import type { LootBuyLogRecord } from "../pages/reservationSupabase";
 import { getBuyStage } from "../utils/buyStages";
 
 const money = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" });
 
-export function LootBuyLogCard({ row, status, staffNames, showOffer, updatingContact, onEdit, onContact }: {
+export function LootBuyLogCard({ row, status, staffNames, showOffer, updatingContact, onEdit, onContact, onStart, starting = false, startDisabled = false }: {
   row: LootBuyLogRecord;
   status: string;
   staffNames: string;
   showOffer: boolean;
   updatingContact: boolean;
   onEdit: () => void;
+  onStart?: () => void;
+  starting?: boolean;
+  startDisabled?: boolean;
   onContact?: (status: "contacted_awaiting_pickup" | "no_answer") => Promise<void>;
 }) {
   const [menuAnchor, setMenuAnchor] = useState<HTMLElement | null>(null);
   const name = row.customer_name || "Unknown customer";
-  const working = getBuyStage(row) === "in_progress";
+  const stage = getBuyStage(row);
+  const working = stage === "in_progress";
+  const canStart = stage === "needs_pricing";
+  const canEdit = working || stage === "completed";
+  const hasActions = canStart || canEdit || Boolean(onContact);
   const initials = name.trim().split(/\s+/).slice(0, 2).map((part) => part[0]).join("").toUpperCase();
   const submitted = new Date(row.submitted_at);
   const validDate = !Number.isNaN(submitted.getTime());
@@ -41,7 +49,7 @@ export function LootBuyLogCard({ row, status, staffNames, showOffer, updatingCon
             </Box>
           </Stack>
         </Box>
-        <Tooltip title="Buy actions"><IconButton aria-label={`Actions for ${name}`} onClick={(event) => setMenuAnchor(event.currentTarget)} sx={{ width: 44, height: 44, color: "text.secondary" }}><MoreVertIcon fontSize="small" /></IconButton></Tooltip>
+        {hasActions && <Tooltip title="Buy actions"><IconButton aria-label={`Actions for ${name}`} onClick={(event) => setMenuAnchor(event.currentTarget)} sx={{ width: 44, height: 44, color: "text.secondary" }}><MoreVertIcon fontSize="small" /></IconButton></Tooltip>}
       </Stack>
       <LootBuyPhotos transactionId={row.id} legacyPhotos={row.photo_urls} compact banner />
       <Box sx={{ px: 1, py: 0.75, flex: 1 }}>
@@ -57,10 +65,12 @@ export function LootBuyLogCard({ row, status, staffNames, showOffer, updatingCon
       </Box>
       <Stack direction="row" alignItems="center" justifyContent="space-between" sx={{ borderTop: "1px solid", borderColor: "divider", pl: 1, pr: 0.5, minHeight: 44 }}>
         <Box component="span" sx={{ border: "1px solid", borderColor: `${statusColor}40`, color: statusColor, bgcolor: `${statusColor}09`, borderRadius: 1, px: 1, py: 0.5, fontSize: 11 }}>{status}</Box>
-        <Button size="small" startIcon={<EditOutlinedIcon sx={{ fontSize: "15px !important" }} />} onClick={onEdit} aria-label={`${working ? "Work on" : "Edit"} buy from ${name}`} sx={{ minHeight: 44, fontSize: 12, color: "text.secondary", minWidth: 64 }}>{working ? "Work on buy" : "Edit"}</Button>
+        {canStart && <Button size="small" startIcon={<PlayArrowIcon fontSize="small" />} onClick={onStart} disabled={starting || startDisabled || !onStart} aria-label={`Start Buy for ${name}`} sx={{ minHeight: 44, fontSize: 12 }}>{starting ? "Starting..." : "Start Buy"}</Button>}
+        {canEdit && <Button size="small" startIcon={<EditOutlinedIcon sx={{ fontSize: "15px !important" }} />} onClick={onEdit} aria-label={`${working ? "Work on" : "Edit"} buy from ${name}`} sx={{ minHeight: 44, fontSize: 12, color: "text.secondary", minWidth: 64 }}>{working ? "Work on buy" : "Edit"}</Button>}
       </Stack>
       <Menu anchorEl={menuAnchor} open={Boolean(menuAnchor)} onClose={() => setMenuAnchor(null)}>
-        <MenuItem onClick={() => { setMenuAnchor(null); onEdit(); }}>{working ? "Work on buy" : "Edit buy"}</MenuItem>
+        {canStart && <MenuItem disabled={starting || startDisabled || !onStart} onClick={() => { setMenuAnchor(null); onStart?.(); }}>Start Buy</MenuItem>}
+        {canEdit && <MenuItem onClick={() => { setMenuAnchor(null); onEdit(); }}>{working ? "Work on buy" : "Edit buy"}</MenuItem>}
         {onContact && (["contacted_awaiting_pickup", "no_answer"] as const).map((contact) => <MenuItem key={contact} disabled={updatingContact || row.contact_status === contact} onClick={() => { setMenuAnchor(null); void onContact(contact); }}>{contact === "no_answer" ? "Mark no answer" : "Mark contacted"}</MenuItem>)}
       </Menu>
     </Paper>

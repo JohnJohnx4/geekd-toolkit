@@ -1060,10 +1060,22 @@ export const deleteLootSafeCashEntry = async (id: string) => {
   });
 };
 
-export const fetchLootActivityEvents = () =>
+export const ACTIVITY_PAGE_SIZE = 500;
+export const fetchLootActivityEvents = (offset = 0) =>
   requestJson<LootActivityEventRecord[]>(
-    "loot_activity_event_summary?select=*&order=created_at.desc&limit=500"
+    `loot_activity_event_summary?select=*&order=created_at.desc,id.desc&limit=${ACTIVITY_PAGE_SIZE + 1}&offset=${offset}`
   );
+
+export const BUY_HISTORY_PAGE_SIZE = 30;
+export const fetchLootBuyActivityEvents = (buyId: string, customerId?: string, offset = 0) => {
+  const query = new URLSearchParams({ select: "*", order: "created_at.desc,id.desc", limit: String(BUY_HISTORY_PAGE_SIZE + 1), offset: String(offset) });
+  if (customerId) {
+    query.set("or", `(buy_transaction_id.eq.${buyId},and(buy_transaction_id.is.null,customer_id.eq.${customerId}))`);
+  } else {
+    query.set("buy_transaction_id", `eq.${buyId}`);
+  }
+  return requestJson<LootActivityEventRecord[]>(`loot_activity_event_summary?${query}`);
+};
 
 const createLootActivityEvent = async (event: {
   action: string;
@@ -1602,6 +1614,7 @@ export const updateLootBuyTransactionWithEvent = async (
     contact_status: LootBuyTransactionRecord["contact_status"];
     customer_decision: LootBuyTransactionRecord["customer_decision"];
     edit_reason: string;
+    complete_pricing?: boolean;
     actor_label: string | null;
   }
 ) => {
@@ -1627,6 +1640,7 @@ export const updateLootBuyTransactionWithEvent = async (
       p_contact_status: input.contact_status,
       p_customer_decision: input.customer_decision,
       p_edit_reason: editReason,
+      ...(input.complete_pricing ? { p_complete_pricing: true } : {}),
       p_actor_label: input.actor_label,
     }),
   });

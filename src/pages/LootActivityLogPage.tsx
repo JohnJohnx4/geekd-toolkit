@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import {
   Alert,
   Box,
+  Button,
   Chip,
   CircularProgress,
   Container,
@@ -26,6 +27,7 @@ import PersonIcon from "@mui/icons-material/Person";
 
 import {
   fetchLootActivityEvents,
+  ACTIVITY_PAGE_SIZE,
   type LootActivityEventRecord,
 } from "./reservationSupabase";
 
@@ -69,6 +71,8 @@ const matchesSearch = (event: LootActivityEventRecord, search: string) => {
 export default function LootActivityLogPage() {
   const [events, setEvents] = useState<LootActivityEventRecord[]>([]);
   const [search, setSearch] = useState("");
+  const [hasMore, setHasMore] = useState(false);
+  const [loadingMore, setLoadingMore] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const filteredEvents = useMemo(
@@ -85,7 +89,7 @@ export default function LootActivityLogPage() {
 
       try {
         const rows = await fetchLootActivityEvents();
-        if (isMounted) setEvents(rows);
+        if (isMounted) { setEvents(rows.slice(0, ACTIVITY_PAGE_SIZE)); setHasMore(rows.length > ACTIVITY_PAGE_SIZE); }
       } catch (loadError) {
         if (isMounted) {
           setError(
@@ -106,6 +110,16 @@ export default function LootActivityLogPage() {
     };
   }, []);
 
+  const loadMore = async () => {
+    setLoadingMore(true); setError(null);
+    try {
+      const rows = await fetchLootActivityEvents(events.length);
+      setEvents((previous) => [...previous, ...rows.slice(0, ACTIVITY_PAGE_SIZE).filter((event) => !previous.some((existing) => existing.id === event.id))]);
+      setHasMore(rows.length > ACTIVITY_PAGE_SIZE);
+    } catch (cause) { setError(cause instanceof Error ? cause.message : "Unable to load older activity."); }
+    finally { setLoadingMore(false); }
+  };
+
   return (
     <Box sx={{ minHeight: "100vh", bgcolor: "background.default" }}>
       <Container maxWidth="xl" sx={{ py: { xs: 2.5, md: 4 } }}>
@@ -123,7 +137,7 @@ export default function LootActivityLogPage() {
                   <Box>
                     <Typography variant="h1">Activity Log</Typography>
                     <Typography color="text.secondary">
-                      Read-only history of customer, buy, and workflow activity.
+                      Read-only history of saved application changes and employee actions.
                     </Typography>
                   </Box>
                 </Stack>
@@ -206,6 +220,7 @@ export default function LootActivityLogPage() {
               </TableContainer>
             )}
           </Paper>
+          {hasMore && <Button variant="outlined" disabled={loadingMore} onClick={() => void loadMore()}>{loadingMore ? "Loading..." : "Load older activity"}</Button>}
         </Stack>
       </Container>
     </Box>

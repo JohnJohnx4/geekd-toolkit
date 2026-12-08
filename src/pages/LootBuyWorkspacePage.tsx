@@ -22,6 +22,7 @@ import SearchIcon from "@mui/icons-material/Search";
 
 import { useEmployeeAuth } from "../hooks/useEmployeeAuth";
 import { BuyOfferFields } from "../components/BuyOfferFields";
+import { BuyActivityHistory } from "../components/BuyActivityHistory";
 import { LootBuyPhotos } from "../components/LootBuyPhotos";
 import {
   completeLootBuyPricing,
@@ -406,6 +407,8 @@ export default function LootBuyWorkspacePage() {
                 </Paper>
               </Stack>
 
+              <Stack spacing={2}>
+              <BuyActivityHistory buyId={row.id} customerId={row.customer_id} revision={row} />
               <Paper sx={{ p: { xs: 2, md: 2.5 } }}>
                 <Stack spacing={2}>
                   <Box>
@@ -482,6 +485,7 @@ export default function LootBuyWorkspacePage() {
                   )}
                 </Stack>
               </Paper>
+              </Stack>
             </Box>
           )}
         </Stack>

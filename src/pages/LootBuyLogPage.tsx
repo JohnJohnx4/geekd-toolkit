@@ -35,16 +35,22 @@ import ListAltIcon from "@mui/icons-material/ListAlt";
 import ExpandMoreIcon from "@mui/icons-material/ExpandMore";
 import CloseIcon from "@mui/icons-material/Close";
 import SaveIcon from "@mui/icons-material/Save";
+import PlayArrowIcon from "@mui/icons-material/PlayArrow";
+import EditOutlinedIcon from "@mui/icons-material/EditOutlined";
+import CheckCircleIcon from "@mui/icons-material/CheckCircle";
 
 import { useEmployeeAuth } from "../hooks/useEmployeeAuth";
 import { LootBuyPhotos } from "../components/LootBuyPhotos";
 import { LootBuyLogCard } from "../components/LootBuyLogCard";
 import { BuyOfferFields } from "../components/BuyOfferFields";
+import { BuyActivityHistory } from "../components/BuyActivityHistory";
 import { BuyTypeSelect } from "../components/BuyTypeSelect";
 import { buyTypeOptions, type BuyGameSelection } from "../utils/buyTypes";
 import { buyLogSections as sections, getBuyStage as getSectionId, type BuyLogSectionId } from "../utils/buyStages";
 import {
   fetchLootBuyLog,
+  fetchLootBuyLogRecord,
+  assignLootBuyForPricing,
   fetchLootBuyCategories,
   type LootBuyCategoryRecord,
   type LootBuyLogRecord,
@@ -332,6 +338,7 @@ export default function LootBuyLogPage({ completedOnly = false, sectionId }: { c
   const visibleSections = sectionId ? sections.filter((section) => section.id === sectionId) : completedOnly ? sections.filter((section) => section.id === "completed") : sections;
   const { profile } = useEmployeeAuth();
   const [rows, setRows] = useState<LootBuyLogRecord[]>([]);
+  const [startingId, setStartingId] = useState<string | null>(null);
   const [sectionSorts, setSectionSorts] = useState<Record<BuyLogSectionId, BuyLogSort>>({
     in_progress: "oldest",
     needs_pricing: "oldest",
@@ -423,7 +430,22 @@ export default function LootBuyLogPage({ completedOnly = false, sectionId }: { c
   }, []);
 
   const openEditDialog = (row: LootBuyLogRecord) => {
+    if (!["in_progress", "completed"].includes(getSectionId(row))) return;
     setEditRow(row);
+  };
+
+  const startBuy = async (row: LootBuyLogRecord) => {
+    if (startingId || getSectionId(row) !== "needs_pricing") return;
+    setStartingId(row.id); setError(null);
+    try {
+      await assignLootBuyForPricing(row, { staff_profile_id: profile?.staff_profile_id ?? null, actor_label: profile?.display_name || profile?.contact || null });
+      const started = await fetchLootBuyLogRecord(row.id);
+      setRows((previous) => previous.map((existing) => existing.id === started.id ? started : existing));
+      if (getSectionId(started) === "in_progress") setEditRow(started);
+    } catch (cause) {
+      await loadRows();
+      setError(cause instanceof Error ? cause.message : "Unable to start this buy.");
+    } finally { setStartingId(null); }
   };
 
   const closeEditDialog = () => {
@@ -591,6 +613,9 @@ export default function LootBuyLogPage({ completedOnly = false, sectionId }: { c
                               showOffer={!isCardSupervisorView}
                               updatingContact={updatingContact}
                               onEdit={() => openEditDialog(row)}
+                              onStart={() => void startBuy(row)}
+                              starting={startingId === row.id}
+                              startDisabled={Boolean(startingId)}
                               onContact={!["completed", "declined"].includes(section.id) ? async (status) => {
                                     setUpdatingContact(true); setError(null);
                                     try {
@@ -620,6 +645,7 @@ export default function LootBuyLogPage({ completedOnly = false, sectionId }: { c
                                     <TableCell>Notes</TableCell>
                                   </>
                                 ) : null}
+                                <TableCell>Action</TableCell>
                               </TableRow>
                             </TableHead>
                             <TableBody>
@@ -629,14 +655,14 @@ export default function LootBuyLogPage({ completedOnly = false, sectionId }: { c
                                   hover
                                   onClick={() => openEditDialog(row)}
                                   sx={{
-                                    cursor: "pointer",
+                                    cursor: ["in_progress", "completed"].includes(getSectionId(row)) ? "pointer" : "default",
                                     "&:focus-visible": {
                                       outline: "2px solid",
                                       outlineColor: "primary.main",
                                       outlineOffset: -2,
                                     },
                                   }}
-                                  tabIndex={0}
+                                  tabIndex={["in_progress", "completed"].includes(getSectionId(row)) ? 0 : undefined}
                                   onKeyDown={(event) => {
                                     if (
                                       event.key === "Enter" ||
@@ -742,6 +768,10 @@ export default function LootBuyLogPage({ completedOnly = false, sectionId }: { c
                                       </TableCell>
                                     </>
                                   ) : null}
+                                  <TableCell onClick={(event) => event.stopPropagation()} onKeyDown={(event) => event.stopPropagation()}>
+                                    {getSectionId(row) === "needs_pricing" ? <Button startIcon={<PlayArrowIcon />} disabled={Boolean(startingId)} onClick={() => void startBuy(row)}>{startingId === row.id ? "Starting..." : "Start Buy"}</Button> :
+                                      ["in_progress", "completed"].includes(getSectionId(row)) ? <Button startIcon={<EditOutlinedIcon />} onClick={() => openEditDialog(row)}>{getSectionId(row) === "in_progress" ? "Work on buy" : "Edit"}</Button> : null}
+                                  </TableCell>
                                 </TableRow>
                               ))}
                             </TableBody>
@@ -789,6 +819,7 @@ export function BuyEditDialog({
   const [saveError, setSaveError] = useState<string | null>(null);
   const [discardConfirmOpen, setDiscardConfirmOpen] = useState(false);
   const [saveConfirmOpen, setSaveConfirmOpen] = useState(false);
+  const [completionRequested, setCompletionRequested] = useState(false);
   const [categories, setCategories] = useState<LootBuyCategoryRecord[]>([]);
   const [categoryError, setCategoryError] = useState('');
   useEffect(() => {
@@ -810,6 +841,7 @@ export function BuyEditDialog({
   }, [editForm, row]);
 
   useEffect(() => {
+    setCompletionRequested(false);
     if (!row) {
       setEditForm(null);
       setSaveError(null);
@@ -854,19 +886,24 @@ export function BuyEditDialog({
     );
   };
 
-  const requestSaveEdit = () => {
-    if (!row || !editForm) return;
+  const requestSaveEdit = (completePricing = false) => {
+    if (!row || !editForm || saving) return;
     if (!editForm.buy_type.trim()) {
       setSaveError('Select at least one buy type.');
       return;
     }
 
-    if (editChangeSummary.length === 0) {
+    if (completePricing && (!working || toNumber(editForm.appraised_value) + toNumber(editForm.bulk_appraised_value) <= 0 || toNumber(editForm.cash_offer) + toNumber(editForm.bulk_cash_offer) <= 0)) {
+      setSaveError("Enter market value and offer totals before completing pricing.");
+      return;
+    }
+    if (!completePricing && editChangeSummary.length === 0) {
       setSaveError("Make at least one change before saving this buy.");
       return;
     }
 
     setSaveError(null);
+    setCompletionRequested(completePricing);
     setSaveConfirmOpen(true);
   };
 
@@ -888,11 +925,12 @@ export function BuyEditDialog({
         bulk_appraised_value: toNumber(editForm.bulk_appraised_value),
         bulk_cash_offer: toNumber(editForm.bulk_cash_offer),
         notes: editForm.notes || null,
-        is_in_progress: editForm.is_in_progress,
-        cash_ready: editForm.cash_ready,
+        is_in_progress: completionRequested ? false : editForm.is_in_progress,
+        cash_ready: completionRequested ? false : editForm.cash_ready,
         contact_status: editForm.contact_status,
-        customer_decision: editForm.customer_decision || null,
-        edit_reason: working ? "Buy progress updated" : editForm.edit_reason,
+        customer_decision: completionRequested ? null : editForm.customer_decision || null,
+        edit_reason: completionRequested ? "Pricing completed; ready for cash/check" : working ? "Buy progress updated" : editForm.edit_reason,
+        ...(completionRequested ? { complete_pricing: true } : {}),
         actor_label: actorLabel,
       });
       setSaveConfirmOpen(false);
@@ -913,7 +951,7 @@ export function BuyEditDialog({
     <>
       <Dialog fullScreen open={Boolean(row && editForm)} onClose={requestClose}>
         <AppBar sx={{ position: "sticky", top: 0, zIndex: 1 }}>
-          <Toolbar>
+          <Toolbar sx={{ flexWrap: { xs: "wrap", sm: "nowrap" }, gap: 0.5, py: { xs: 1, sm: 0 } }}>
             <Button
               color="inherit"
               startIcon={<CloseIcon />}
@@ -922,18 +960,19 @@ export function BuyEditDialog({
             >
               Close
             </Button>
-            <Box sx={{ flex: 1, minWidth: 0, px: 2 }}>
+            <Box sx={{ flex: 1, minWidth: 0, px: { xs: 0, sm: 2 }, flexBasis: { xs: "100%", sm: "auto" }, order: { xs: 3, sm: 0 } }}>
               <Typography variant="h6" component="div" noWrap>
                 {working ? "Buy in Progress" : "Edit Buy"}
               </Typography>
-              <Typography variant="body2" sx={{ color: "rgba(255,255,255,0.7)" }}>
+              <Typography variant="body2" noWrap sx={{ color: "rgba(255,255,255,0.7)" }}>
                 {row?.customer_name || "Customer buy"}
               </Typography>
             </Box>
             <Button
               color="inherit"
               startIcon={<SaveIcon />}
-              onClick={requestSaveEdit}
+              onClick={() => requestSaveEdit()}
+              sx={{ ml: { xs: "auto", sm: 0 } }}
               disabled={saving || !editForm}
             >
               {saving ? "Saving..." : working ? "Save Progress" : "Save Edit"}
@@ -1039,7 +1078,7 @@ export function BuyEditDialog({
                 </Stack>
               </Paper>
 
-              <Paper sx={{ p: { xs: 2, md: 3 } }}>
+              {!working && <Paper sx={{ p: { xs: 2, md: 3 } }}>
                 <Stack spacing={2}>
                   <Typography variant="h2">Status</Typography>
                   <Stack direction={{ xs: "column", md: "row" }} spacing={2}>
@@ -1107,7 +1146,9 @@ export function BuyEditDialog({
                     />
                   </Stack>
                 </Stack>
-              </Paper>
+              </Paper>}
+              {working && <Button fullWidth variant="contained" startIcon={<CheckCircleIcon />} disabled={saving} onClick={() => requestSaveEdit(true)}>Pricing Complete - Ready for Cash</Button>}
+              {row && <BuyActivityHistory buyId={row.id} customerId={row.customer_id} revision={row} />}
             </Stack>
           </Container>
         ) : null}
@@ -1141,11 +1182,11 @@ export function BuyEditDialog({
         maxWidth="md"
         fullWidth
       >
-        <DialogTitle>{working ? "Confirm buy progress" : "Confirm buy edit"}</DialogTitle>
+        <DialogTitle>{completionRequested ? "Complete pricing and send to cash?" : working ? "Confirm buy progress" : "Confirm buy edit"}</DialogTitle>
         <DialogContent>
           <Stack spacing={2}>
             <Alert severity={working ? "info" : "warning"}>
-              {working ? "This will save your progress and record the changes in the activity log." : "This will edit the buy transaction and record the changes in the activity log."}
+              {completionRequested ? "Save the current pricing and move this buy to Needs Cash / Check. Cash will still need to be prepared." : working ? "This will save your progress and record the changes in the activity log." : "This will edit the buy transaction and record the changes in the activity log."}
             </Alert>
 
             {!working && <Box>
@@ -1169,6 +1210,7 @@ export function BuyEditDialog({
                     </TableRow>
                   </TableHead>
                   <TableBody>
+                    {completionRequested && <TableRow><TableCell>Stage</TableCell><TableCell>In Progress</TableCell><TableCell>Needs Cash / Check</TableCell></TableRow>}
                     {editChangeSummary.map((change) => (
                       <TableRow key={change.field}>
                         <TableCell sx={{ fontWeight: 800 }}>
@@ -1194,7 +1236,7 @@ export function BuyEditDialog({
             disabled={saving}
             startIcon={<SaveIcon />}
           >
-            {saving ? "Saving..." : "Confirm and Save"}
+            {saving ? "Saving..." : completionRequested ? "Complete Pricing" : "Confirm and Save"}
           </Button>
         </DialogActions>
       </Dialog>

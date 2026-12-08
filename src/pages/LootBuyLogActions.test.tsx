@@ -1,0 +1,49 @@
+import { act, render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import LootBuyLogPage from "./LootBuyLogPage";
+import type { LootBuyLogRecord } from "./reservationSupabase";
+
+const mocks = vi.hoisted(() => ({ fetch: vi.fn(), fetchOne: vi.fn(), start: vi.fn() }));
+vi.mock("../hooks/useEmployeeAuth", () => ({ useEmployeeAuth: () => ({ profile: { staff_profile_id: "staff", display_name: "John" } }) }));
+vi.mock("../components/LootBuyPhotos", () => ({ LootBuyPhotos: () => null }));
+vi.mock("../components/BuyActivityHistory", () => ({ BuyActivityHistory: () => null }));
+vi.mock("./reservationSupabase", () => ({
+  fetchLootBuyLog: mocks.fetch, fetchLootBuyLogRecord: mocks.fetchOne, assignLootBuyForPricing: mocks.start,
+  fetchLootStaffProfiles: vi.fn().mockResolvedValue([]), fetchLootBuyCategories: vi.fn().mockResolvedValue([]),
+}));
+const row = {
+  id: "buy", customer_name: "Waiting Seller", customer_phone: "4075551234", buy_type: "Pokemon",
+  submitted_at: "2026-12-08T12:00:00Z", transaction_date: "2026-12-08", is_in_progress: false, total_appraised_value: 0,
+  total_cash_offer: 0, cash_ready: false, contact_status: "not_contacted", customer_decision: null,
+  accepted_by_staff_ids: [], priced_by_staff_ids: [], purchaser_staff_ids: [], photo_urls: [],
+} as unknown as LootBuyLogRecord;
+
+describe("buy stage entry points", () => {
+  beforeEach(() => { vi.clearAllMocks(); sessionStorage.clear(); mocks.fetch.mockResolvedValue([row]); });
+  it.each(["cards", "table"])("starts an unstarted buy before opening it (%s)", async (view) => {
+    const user = userEvent.setup();
+    let finish!: () => void;
+    mocks.start.mockReturnValue(new Promise<void>((resolve) => { finish = resolve; }));
+    mocks.fetchOne.mockResolvedValue({ ...row, is_in_progress: true, priced_by_staff_ids: ["staff"] });
+    sessionStorage.setItem("geekd.buyLog.needs_pricing.filters", JSON.stringify({ view }));
+    render(<LootBuyLogPage sectionId="needs_pricing" />);
+    const button = await screen.findByRole("button", { name: /Start Buy/ });
+    await user.click(button);
+    expect(button).toBeDisabled();
+    expect(mocks.start).toHaveBeenCalledWith(row, { staff_profile_id: "staff", actor_label: "John" });
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    await act(async () => finish());
+    expect(await screen.findByRole("heading", { name: "Buy in Progress", level: 1 })).toBeInTheDocument();
+    expect(mocks.fetchOne).toHaveBeenCalledWith("buy");
+  }, 10000);
+  it.each(["needs_payment", "ready_for_pickup"] as const)("does not open an editor by clicking a %s table row", async (stage) => {
+    const user = userEvent.setup();
+    mocks.fetch.mockResolvedValue([{ ...row, total_appraised_value: 100, cash_ready: stage === "ready_for_pickup" }]);
+    sessionStorage.setItem(`geekd.buyLog.${stage}.filters`, JSON.stringify({ view: "table" }));
+    render(<LootBuyLogPage sectionId={stage} />);
+    await user.click(await screen.findByText("Waiting Seller"));
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    expect(screen.queryByRole("button", { name: "Edit" })).not.toBeInTheDocument();
+  });
+});

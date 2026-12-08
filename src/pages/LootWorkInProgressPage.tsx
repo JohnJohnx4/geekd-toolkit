@@ -19,6 +19,7 @@ import NotificationsActiveIcon from "@mui/icons-material/NotificationsActive";
 
 import { useEmployeeAuth } from "../hooks/useEmployeeAuth";
 import { BuyOfferFields } from "../components/BuyOfferFields";
+import { BuyActivityHistory } from "../components/BuyActivityHistory";
 import {
   completeLootBuyPricing,
   fetchLootBuyLog,
@@ -190,6 +191,7 @@ function ProgressCard({
             </Typography>
           ) : null}
         </Stack>
+        <BuyActivityHistory buyId={row.id} customerId={row.customer_id} revision={row} compact />
       </Stack>
     </Paper>
   );
