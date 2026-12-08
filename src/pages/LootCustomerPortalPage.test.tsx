@@ -39,4 +39,18 @@ describe("Unified customer portal", () => {
     await user.click(screen.getByRole("button", { name: "Sign in" }));
     await waitFor(() => expect(mocks.navigate).toHaveBeenCalledWith({ to: "/loot-tracker" }));
   });
+  it("hides previous portal data while refreshing", async () => {
+    mocks.signedIn = true;
+    const user = userEvent.setup();
+    const { rerender } = render(<LootCustomerPortalPage />);
+    expect(await screen.findByText("2 buys awaiting or undergoing pricing.")).toBeInTheDocument();
+    mocks.portal.mockReturnValue(new Promise(() => {}));
+    await user.click(screen.getByRole("button", { name: "Refresh" }));
+    expect(screen.getByText("Loading your buys...")).toBeInTheDocument();
+    expect(screen.queryByText("2 buys awaiting or undergoing pricing.")).not.toBeInTheDocument();
+    mocks.signedIn = false;
+    rerender(<LootCustomerPortalPage />);
+    expect(screen.getByLabelText(/^Email/)).toBeInTheDocument();
+    expect(screen.queryByText("Your buys")).not.toBeInTheDocument();
+  });
 });

@@ -5,10 +5,6 @@ import {
   Box,
   Button,
   Chip,
-  Checkbox,
-  ListSubheader,
-  ListItemText,
-  MenuItem,
   CircularProgress,
   Container,
   Dialog,
@@ -26,6 +22,8 @@ import CheckCircleIcon from "@mui/icons-material/CheckCircle";
 
 import { useEmployeeAuth } from "../hooks/useEmployeeAuth";
 import { BuyPhotoInput } from "../components/LootBuyPhotos";
+import { BuyTypeSelect } from "../components/BuyTypeSelect";
+import { buyTypeOptions as getBuyTypeOptions } from "../utils/buyTypes";
 import type { PendingBuyPhoto } from "../utils/buyPhotos";
 import {
   assignLootBuyForPricing,
@@ -127,10 +125,7 @@ export default function LootNewBuyEntryPage() {
   }, []);
 
   const buyTypeOptions = useMemo(() => {
-    return categories.flatMap((category) => (["singles", "sealed"] as const).map((format) => ({
-      value: `${category.id}:${format}`, category_id: category.id, format,
-      label: `${category.name} - ${format === "singles" ? "Singles" : "Sealed Product"}`,
-    })));
+    return getBuyTypeOptions(categories);
   }, [categories]);
 
   const phoneDigits = normalizePhone(form.customerPhone);
@@ -462,49 +457,7 @@ export default function LootNewBuyEntryPage() {
                     helperText="A Geek'd employee may verify this before finalizing the buy."
                     fullWidth
                   />
-                  <TextField
-                    select
-                    label="Items being sold"
-                    value={form.buyType}
-                    onChange={(event) => updateForm("buyType", typeof event.target.value === "string" ? event.target.value.split(",") : event.target.value)}
-                    SelectProps={{
-                      multiple: true,
-                      renderValue: (selected) => buyTypeOptions
-                        .filter((option) => (selected as string[]).includes(option.value))
-                        .map((option) => option.label).join(", "),
-                      MenuProps: {
-                        PaperProps: { sx: { maxHeight: "min(360px, 60dvh)" } },
-                        MenuListProps: {
-                          sx: {
-                            display: "grid",
-                            gridTemplateColumns: "repeat(2, minmax(0, 1fr))",
-                            "& .MuiMenuItem-root": {
-                              minWidth: 0,
-                              minHeight: 52,
-                              px: 1,
-                              whiteSpace: "normal",
-                            },
-                            "& .MuiCheckbox-root": { p: 0.75 },
-                            "& .MuiListItemText-primary": { fontSize: "0.875rem" },
-                          },
-                        },
-                      },
-                    }}
-                    helperText={categories.length ? "Select all games and product types included in this buy." : "No games are currently enabled for buying in Admin Controls."}
-                    disabled={!categories.length}
-                    required
-                    fullWidth
-                  >
-                    {categories.flatMap((category) => [
-                      <ListSubheader key={category.id} sx={{ gridColumn: "1 / -1", position: "static", lineHeight: "36px" }}>{category.name}</ListSubheader>,
-                      ...buyTypeOptions.filter((option) => option.category_id === category.id).map((option) => (
-                        <MenuItem key={option.value} value={option.value} aria-label={option.label}>
-                          <Checkbox checked={form.buyType.includes(option.value)} />
-                          <ListItemText primary={option.format === "singles" ? "Singles" : "Sealed Product"} />
-                        </MenuItem>
-                      )),
-                    ])}
-                  </TextField>
+                  <BuyTypeSelect categories={categories} value={form.buyType} onChange={(value) => updateForm("buyType", value)} />
                   <TextField
                     label="About how many cards or items?"
                     type="number"

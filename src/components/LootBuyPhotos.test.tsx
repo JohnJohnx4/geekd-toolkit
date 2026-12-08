@@ -30,6 +30,16 @@ describe('buy photo viewer', () => {
     expect(await screen.findByText('Unable to load buy photos.')).toBeInTheDocument();
     expect(mocks.sign).not.toHaveBeenCalled();
   });
+  it('closes the inspector and drops old photos when a different buy is shown', async () => {
+    const user = userEvent.setup();
+    const { rerender } = render(<LootBuyPhotos transactionId="buy" />);
+    await user.click(await screen.findByRole('button', { name: 'Inspect buy photo 1' }));
+    await screen.findByAltText('Buy photo inspection');
+    mocks.fetch.mockReturnValue(new Promise(() => {}));
+    rerender(<LootBuyPhotos transactionId="another-buy" />);
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(screen.queryByAltText('Buy photo 1')).not.toBeInTheDocument();
+  });
   it('shows an edge-to-edge banner and keeps additional photos inspectable', async () => {
     const user = userEvent.setup();
     render(<LootBuyPhotos transactionId="buy" compact banner legacyPhotos={['https://example.invalid/legacy.jpg']} />);

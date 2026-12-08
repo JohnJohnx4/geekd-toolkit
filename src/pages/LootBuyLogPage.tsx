@@ -40,9 +40,13 @@ import { useEmployeeAuth } from "../hooks/useEmployeeAuth";
 import { LootBuyPhotos } from "../components/LootBuyPhotos";
 import { LootBuyLogCard } from "../components/LootBuyLogCard";
 import { BuyOfferFields } from "../components/BuyOfferFields";
+import { BuyTypeSelect } from "../components/BuyTypeSelect";
+import { buyTypeOptions, type BuyGameSelection } from "../utils/buyTypes";
 import { buyLogSections as sections, getBuyStage as getSectionId, type BuyLogSectionId } from "../utils/buyStages";
 import {
   fetchLootBuyLog,
+  fetchLootBuyCategories,
+  type LootBuyCategoryRecord,
   type LootBuyLogRecord,
   updateLootBuyTransactionWithEvent,
   fetchLootStaffProfiles,
@@ -132,6 +136,7 @@ const sortRows = (rows: LootBuyLogRecord[], sort: BuyLogSort) =>
   });
 
 type BuyEditForm = {
+  buy_items: BuyGameSelection[];
   customer_name: string;
   customer_phone: string;
   transaction_date: string;
@@ -155,6 +160,7 @@ type ChangeSummaryItem = {
 };
 
 const createEditForm = (row: LootBuyLogRecord): BuyEditForm => ({
+  buy_items: row.buy_items || [],
   customer_name: row.customer_name || "",
   customer_phone: cleanPhone(row.customer_phone || ""),
   transaction_date: row.transaction_date || new Date().toISOString().slice(0, 10),
@@ -217,7 +223,10 @@ const getChangeSummary = (
   addTextChange("customer_name", "Customer name");
   addTextChange("customer_phone", "Phone");
   addTextChange("transaction_date", "Transaction date");
-  addTextChange("buy_type", "What the buy is");
+  addTextChange("buy_type", "Buy Type");
+  if (normalizedOriginal.buy_type === normalizedForm.buy_type && JSON.stringify(originalForm.buy_items) !== JSON.stringify(form.buy_items)) {
+    changes.push({ field: 'Buy Type', before: `${originalForm.buy_type || 'Unspecified'} (previous selections)`, after: form.buy_type });
+  }
 
   if (normalizedOriginal.appraised_value !== normalizedForm.appraised_value) {
     changes.push({
@@ -750,6 +759,7 @@ export default function LootBuyLogPage({ completedOnly = false, sectionId }: { c
 
       <BuyEditDialog
         row={editRow}
+        intakeStaffNames={editRow?.accepted_by_staff_ids.map((id) => staff.find((person) => person.id === id)?.display_name || 'Unknown account').join(', ')}
         actorLabel={profile?.display_name || profile?.contact || null}
         onClose={closeEditDialog}
         onSaved={async () => {
@@ -761,13 +771,15 @@ export default function LootBuyLogPage({ completedOnly = false, sectionId }: { c
   );
 }
 
-function BuyEditDialog({
+export function BuyEditDialog({
   row,
+  intakeStaffNames,
   actorLabel,
   onClose,
   onSaved,
 }: {
   row: LootBuyLogRecord | null;
+  intakeStaffNames?: string;
   actorLabel: string | null;
   onClose: () => void;
   onSaved: () => Promise<void>;
@@ -777,6 +789,16 @@ function BuyEditDialog({
   const [saveError, setSaveError] = useState<string | null>(null);
   const [discardConfirmOpen, setDiscardConfirmOpen] = useState(false);
   const [saveConfirmOpen, setSaveConfirmOpen] = useState(false);
+  const [categories, setCategories] = useState<LootBuyCategoryRecord[]>([]);
+  const [categoryError, setCategoryError] = useState('');
+  useEffect(() => {
+    if (!row) return;
+    let active = true;
+    fetchLootBuyCategories().then((result) => { if (active) { setCategories(result); setCategoryError(''); } })
+      .catch(() => { if (active) setCategoryError('Unable to load buy types. Reopen this buy to try again.'); });
+    return () => { active = false; };
+  }, [row]);
+  const working = Boolean(row && getSectionId(row) === "in_progress");
   const editChangeSummary = useMemo(
     () => (row && editForm ? getChangeSummary(row, editForm) : []),
     [editForm, row]
@@ -834,6 +856,10 @@ function BuyEditDialog({
 
   const requestSaveEdit = () => {
     if (!row || !editForm) return;
+    if (!editForm.buy_type.trim()) {
+      setSaveError('Select at least one buy type.');
+      return;
+    }
 
     if (editChangeSummary.length === 0) {
       setSaveError("Make at least one change before saving this buy.");
@@ -856,6 +882,7 @@ function BuyEditDialog({
         customer_phone: editForm.customer_phone || null,
         transaction_date: editForm.transaction_date,
         buy_type: editForm.buy_type,
+        ...(JSON.stringify(editForm.buy_items) !== JSON.stringify(row.buy_items || []) ? { buy_items: editForm.buy_items } : {}),
         appraised_value: toNumber(editForm.appraised_value),
         cash_offer: toNumber(editForm.cash_offer),
         bulk_appraised_value: toNumber(editForm.bulk_appraised_value),
@@ -865,7 +892,7 @@ function BuyEditDialog({
         cash_ready: editForm.cash_ready,
         contact_status: editForm.contact_status,
         customer_decision: editForm.customer_decision || null,
-        edit_reason: editForm.edit_reason,
+        edit_reason: working ? "Buy progress updated" : editForm.edit_reason,
         actor_label: actorLabel,
       });
       setSaveConfirmOpen(false);
@@ -874,7 +901,7 @@ function BuyEditDialog({
       setSaveError(
         saveFailure instanceof Error
           ? saveFailure.message
-          : "Unable to save the buy edit."
+          : working ? "Unable to save buy progress." : "Unable to save the buy edit."
       );
       setSaveConfirmOpen(false);
     } finally {
@@ -897,7 +924,7 @@ function BuyEditDialog({
             </Button>
             <Box sx={{ flex: 1, minWidth: 0, px: 2 }}>
               <Typography variant="h6" component="div" noWrap>
-                Work Buy
+                {working ? "Buy in Progress" : "Edit Buy"}
               </Typography>
               <Typography variant="body2" sx={{ color: "rgba(255,255,255,0.7)" }}>
                 {row?.customer_name || "Customer buy"}
@@ -909,7 +936,7 @@ function BuyEditDialog({
               onClick={requestSaveEdit}
               disabled={saving || !editForm}
             >
-              {saving ? "Saving..." : "Save Edit"}
+              {saving ? "Saving..." : working ? "Save Progress" : "Save Edit"}
             </Button>
           </Toolbar>
         </AppBar>
@@ -920,16 +947,17 @@ function BuyEditDialog({
               <Paper sx={{ p: { xs: 2, md: 3 } }}>
                 <Stack spacing={2}>
                   <Box>
-                    <Typography variant="h1">Edit Buy Transaction</Typography>
+                    <Typography variant="h1">{working ? "Buy in Progress" : "Edit Buy Transaction"}</Typography>
+                    <Typography color="text.secondary" sx={{ mt: 1 }}>Entered by: {intakeStaffNames || 'Not recorded'}</Typography>
                     <Typography color="text.secondary">
-                      Changes are saved to the activity log. An edit reason is optional.
+                      {working ? "Update pricing, notes, and progress for this buy. Changes are saved to the activity log." : "Changes are saved to the activity log. An edit reason is optional."}
                     </Typography>
                   </Box>
 
                   {saveError ? <Alert severity="error">{saveError}</Alert> : null}
                   {row ? <LootBuyPhotos transactionId={row.id} legacyPhotos={row.photo_urls} /> : null}
 
-                  <TextField
+                  {!working && <TextField
                     label="Reason for editing (optional)"
                     value={editForm.edit_reason}
                     onChange={(event) =>
@@ -939,7 +967,7 @@ function BuyEditDialog({
                     minRows={2}
                     helperText="Example: Corrected customer phone number entered during intake."
                     fullWidth
-                  />
+                  />}
                 </Stack>
               </Paper>
 
@@ -982,15 +1010,19 @@ function BuyEditDialog({
                       InputLabelProps={{ shrink: true }}
                       fullWidth
                     />
-                    <TextField
-                      label="What the buy is"
-                      value={editForm.buy_type}
-                      onChange={(event) =>
-                        updateEditForm("buy_type", event.target.value)
-                      }
-                      fullWidth
-                    />
+                    <BuyTypeSelect categories={categories}
+                      value={editForm.buy_items.map((item) => `${item.category_id}:${item.format}`)}
+                      legacyLabel={editForm.buy_items.length ? '' : editForm.buy_type}
+                      disabled={saving || Boolean(categoryError)}
+                      onChange={(values) => {
+                        const selected = buyTypeOptions(categories).filter((option) => values.includes(option.value));
+                        setEditForm((previous) => previous ? { ...previous,
+                          buy_type: selected.map((option) => option.label).join(', '),
+                          buy_items: selected.map(({ category_id, format }) => ({ category_id, format })),
+                        } : previous);
+                      }} />
                   </Stack>
+                  {categoryError && <Alert severity="error">{categoryError}</Alert>}
 
                   <BuyOfferFields key={row?.id} disabled={saving}
                     values={{ singlesMarket: editForm.appraised_value, singlesOffer: editForm.cash_offer, bulkMarket: editForm.bulk_appraised_value, bulkOffer: editForm.bulk_cash_offer }}
@@ -1090,11 +1122,11 @@ function BuyEditDialog({
         <DialogTitle>Discard changes?</DialogTitle>
         <DialogContent>
           <Typography color="text.secondary">
-            This buy has unsaved edits. Closing now will discard those changes.
+            {working ? "This buy has unsaved progress. Closing now will discard those changes." : "This buy has unsaved edits. Closing now will discard those changes."}
           </Typography>
         </DialogContent>
         <DialogActions>
-          <Button onClick={() => setDiscardConfirmOpen(false)}>Keep Editing</Button>
+          <Button onClick={() => setDiscardConfirmOpen(false)}>{working ? "Keep Working" : "Keep Editing"}</Button>
           <Button color="error" variant="contained" onClick={closeImmediately}>
             Discard Changes
           </Button>
@@ -1109,19 +1141,19 @@ function BuyEditDialog({
         maxWidth="md"
         fullWidth
       >
-        <DialogTitle>Confirm buy edit</DialogTitle>
+        <DialogTitle>{working ? "Confirm buy progress" : "Confirm buy edit"}</DialogTitle>
         <DialogContent>
           <Stack spacing={2}>
-            <Alert severity="warning">
-              This will edit the buy transaction and record the changes in the activity log.
+            <Alert severity={working ? "info" : "warning"}>
+              {working ? "This will save your progress and record the changes in the activity log." : "This will edit the buy transaction and record the changes in the activity log."}
             </Alert>
 
-            <Box>
+            {!working && <Box>
               <Typography fontWeight={800}>Reason</Typography>
               <Typography color="text.secondary">
                 {editForm?.edit_reason.trim() || "No reason provided"}
               </Typography>
-            </Box>
+            </Box>}
 
             <Box>
               <Typography fontWeight={800} sx={{ mb: 1 }}>
@@ -1154,7 +1186,7 @@ function BuyEditDialog({
         </DialogContent>
         <DialogActions>
           <Button onClick={() => setSaveConfirmOpen(false)} disabled={saving}>
-            Keep Editing
+            {working ? "Keep Working" : "Keep Editing"}
           </Button>
           <Button
             variant="contained"

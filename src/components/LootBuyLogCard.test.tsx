@@ -9,7 +9,7 @@ vi.mock("./LootBuyPhotos", () => ({ LootBuyPhotos: () => <div>Buy photos</div> }
 const row = {
   id: "buy", customer_name: "Jeffrey Brewton", customer_phone: "4078489160",
   submitted_at: "2026-12-03T22:55:00", buy_type: "Pokemon - Singles, Pokemon - Sealed Product, One Piece - Singles",
-  total_appraised_value: 100, total_cash_offer: 60, contact_status: "not_contacted", photo_urls: [],
+  total_appraised_value: 100, total_cash_offer: 60, contact_status: "not_contacted", photo_urls: [], is_in_progress: true,
 } as unknown as LootBuyLogRecord;
 
 describe("buy log reference cards", () => {
@@ -23,7 +23,7 @@ describe("buy log reference cards", () => {
     expect(screen.getByText("By Ginger")).toBeInTheDocument();
     expect(screen.getByText("$100.00")).toBeInTheDocument();
     expect(screen.getByText("$60.00")).toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: "Edit buy from Jeffrey Brewton" }));
+    await user.click(screen.getByRole("button", { name: "Work on buy from Jeffrey Brewton" }));
     expect(onEdit).toHaveBeenCalledOnce();
     await user.click(screen.getByRole("button", { name: "Actions for Jeffrey Brewton" }));
     await user.click(screen.getByRole("menuitem", { name: "Mark contacted" }));

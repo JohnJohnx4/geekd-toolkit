@@ -115,6 +115,7 @@ export type LootBuyTransactionRecord = {
   transaction_date: string;
   submitted_at: string;
   buy_type: string;
+  buy_items: Array<{ category_id: string; format: "singles" | "sealed" }>;
   appraised_value: number;
   cash_offer: number;
   bulk_appraised_value: number;
@@ -149,6 +150,7 @@ export type LootBuyLogRecord = Pick<
   | "transaction_date"
   | "submitted_at"
   | "buy_type"
+  | "buy_items"
   | "appraised_value"
   | "cash_offer"
   | "bulk_appraised_value"
@@ -1589,6 +1591,7 @@ export const updateLootBuyTransactionWithEvent = async (
     customer_phone: string | null;
     transaction_date: string;
     buy_type: string;
+    buy_items?: Array<{ category_id: string; format: "singles" | "sealed" }>;
     appraised_value: number;
     cash_offer: number;
     bulk_appraised_value: number;
@@ -1613,6 +1616,7 @@ export const updateLootBuyTransactionWithEvent = async (
       p_customer_phone: normalizePhoneNumber(input.customer_phone),
       p_transaction_date: input.transaction_date,
       p_buy_type: input.buy_type,
+      ...(input.buy_items ? { p_buy_items: input.buy_items } : {}),
       p_appraised_value: input.appraised_value,
       p_cash_offer: input.cash_offer,
       p_bulk_appraised_value: input.bulk_appraised_value,

@@ -8,19 +8,21 @@ import { fetchCustomerPortal, type CustomerPortalData } from "./reservationSupab
 export default function LootCustomerPortalPage() {
   const { authSession, profile, loading, logout } = useEmployeeAuth();
   const navigate = useNavigate();
-  const [data, setData] = useState<CustomerPortalData | null>(null);
-  const [error, setError] = useState("");
   const [refresh, setRefresh] = useState(0);
-  const [busy, setBusy] = useState(false);
+  const accessToken = authSession?.access_token;
+  const requestKey = JSON.stringify([accessToken, loading, refresh]);
+  const [result, setResult] = useState<{ key: string; data: CustomerPortalData | null; error: string } | null>(null);
+  const currentResult = result?.key === requestKey ? result : null;
+  const data = currentResult?.data;
+  const error = currentResult?.error;
+  const busy = Boolean(accessToken && !loading && !currentResult);
   useEffect(() => {
-    if (!authSession || loading) { setData(null); return; }
+    if (!accessToken || loading) return;
     let active = true;
-    setBusy(true); setError(""); setData(null);
-    fetchCustomerPortal().then((result) => { if (active) setData(result); })
-      .catch((error) => { if (active) setError(error instanceof Error ? error.message : "Unable to load buys."); })
-      .finally(() => { if (active) setBusy(false); });
+    fetchCustomerPortal().then((data) => { if (active) setResult({ key: requestKey, data, error: "" }); })
+      .catch((error) => { if (active) setResult({ key: requestKey, data: null, error: error instanceof Error ? error.message : "Unable to load buys." }); });
     return () => { active = false; };
-  }, [authSession?.access_token, loading, refresh]);
+  }, [accessToken, loading, requestKey]);
   return <Box sx={{ minHeight: "100vh", bgcolor: "background.default" }}><Container maxWidth="md" sx={{ py: 4 }}><Stack spacing={3}>
     <Box><Typography variant="h1">Geek'd Customer Portal</Typography><Typography color="text.secondary">View your buys and their progress.</Typography></Box>
     {loading ? <Typography>Checking sign-in...</Typography> : !authSession ? <UnifiedLoginPanel /> : <>

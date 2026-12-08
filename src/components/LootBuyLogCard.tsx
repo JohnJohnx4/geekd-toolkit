@@ -5,6 +5,7 @@ import EditOutlinedIcon from "@mui/icons-material/EditOutlined";
 import AccessTimeIcon from "@mui/icons-material/AccessTime";
 import { LootBuyPhotos } from "./LootBuyPhotos";
 import type { LootBuyLogRecord } from "../pages/reservationSupabase";
+import { getBuyStage } from "../utils/buyStages";
 
 const money = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" });
 
@@ -19,6 +20,7 @@ export function LootBuyLogCard({ row, status, staffNames, showOffer, updatingCon
 }) {
   const [menuAnchor, setMenuAnchor] = useState<HTMLElement | null>(null);
   const name = row.customer_name || "Unknown customer";
+  const working = getBuyStage(row) === "in_progress";
   const initials = name.trim().split(/\s+/).slice(0, 2).map((part) => part[0]).join("").toUpperCase();
   const submitted = new Date(row.submitted_at);
   const validDate = !Number.isNaN(submitted.getTime());
@@ -55,10 +57,10 @@ export function LootBuyLogCard({ row, status, staffNames, showOffer, updatingCon
       </Box>
       <Stack direction="row" alignItems="center" justifyContent="space-between" sx={{ borderTop: "1px solid", borderColor: "divider", pl: 1, pr: 0.5, minHeight: 44 }}>
         <Box component="span" sx={{ border: "1px solid", borderColor: `${statusColor}40`, color: statusColor, bgcolor: `${statusColor}09`, borderRadius: 1, px: 1, py: 0.5, fontSize: 11 }}>{status}</Box>
-        <Button size="small" startIcon={<EditOutlinedIcon sx={{ fontSize: "15px !important" }} />} onClick={onEdit} aria-label={`Edit buy from ${name}`} sx={{ minHeight: 44, fontSize: 12, color: "text.secondary", minWidth: 64 }}>Edit</Button>
+        <Button size="small" startIcon={<EditOutlinedIcon sx={{ fontSize: "15px !important" }} />} onClick={onEdit} aria-label={`${working ? "Work on" : "Edit"} buy from ${name}`} sx={{ minHeight: 44, fontSize: 12, color: "text.secondary", minWidth: 64 }}>{working ? "Work on buy" : "Edit"}</Button>
       </Stack>
       <Menu anchorEl={menuAnchor} open={Boolean(menuAnchor)} onClose={() => setMenuAnchor(null)}>
-        <MenuItem onClick={() => { setMenuAnchor(null); onEdit(); }}>Edit buy</MenuItem>
+        <MenuItem onClick={() => { setMenuAnchor(null); onEdit(); }}>{working ? "Work on buy" : "Edit buy"}</MenuItem>
         {onContact && (["contacted_awaiting_pickup", "no_answer"] as const).map((contact) => <MenuItem key={contact} disabled={updatingContact || row.contact_status === contact} onClick={() => { setMenuAnchor(null); void onContact(contact); }}>{contact === "no_answer" ? "Mark no answer" : "Mark contacted"}</MenuItem>)}
       </Menu>
     </Paper>

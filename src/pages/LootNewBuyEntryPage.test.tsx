@@ -8,8 +8,8 @@ vi.mock("../hooks/useEmployeeAuth", () => ({ useEmployeeAuth: () => ({ profile: 
 vi.mock("../components/LootBuyPhotos", () => ({ BuyPhotoInput: () => null }));
 vi.mock("./reservationSupabase", () => ({
   fetchActiveLootBuyCategories: vi.fn().mockResolvedValue([
-    { id: "pokemon", name: "Pokemon" },
-    { id: "magic", name: "Magic: The Gathering" },
+    { id: "pokemon", name: "Pokemon", is_active: true, is_buying: true },
+    { id: "magic", name: "Magic: The Gathering", is_active: true, is_buying: true },
   ]),
 }));
 
@@ -18,7 +18,7 @@ describe("buy intake product selection", () => {
     const user = userEvent.setup();
     render(<LootNewBuyEntryPage />);
     await user.click(await screen.findByRole("button", { name: "New seller" }));
-    const select = await screen.findByRole("combobox", { name: /Items being sold/ });
+    const select = await screen.findByRole("combobox", { name: /Buy Type/ });
     await user.click(select);
     const menu = screen.getByRole("listbox");
     expect(getComputedStyle(menu).display).toBe("grid");
@@ -37,7 +37,7 @@ describe("buy intake product selection", () => {
     const user = userEvent.setup();
     render(<LootNewBuyEntryPage />);
     await user.click(await screen.findByRole("button", { name: "New seller" }));
-    await user.click(await screen.findByRole("combobox", { name: /Items being sold/ }));
+    await user.click(await screen.findByRole("combobox", { name: /Buy Type/ }));
     const first = screen.getByRole("option", { name: "Pokemon - Singles" });
     first.focus();
     await user.keyboard("{Enter}{ArrowDown}{Enter}");

@@ -58,7 +58,13 @@ export function BuyPhotoInput({ photos, onChange, disabled, onBusyChange }: {
   </Stack>;
 }
 
-export function LootBuyPhotos({ transactionId, legacyPhotos = [], compact = false, banner = false }: { transactionId: string; legacyPhotos?: string[]; compact?: boolean; banner?: boolean }) {
+type LootBuyPhotosProps = { transactionId: string; legacyPhotos?: string[]; compact?: boolean; banner?: boolean };
+
+export function LootBuyPhotos(props: LootBuyPhotosProps) {
+  return <BuyPhotoGallery key={JSON.stringify([props.transactionId, props.legacyPhotos || []])} {...props} />;
+}
+
+function BuyPhotoGallery({ transactionId, legacyPhotos = [], compact = false, banner = false }: LootBuyPhotosProps) {
   const [photos, setPhotos] = useState<Array<{ id: string; thumbnail: string; path?: string; full?: string }>>([]);
   const [error, setError] = useState('');
   const [selected, setSelected] = useState<number | null>(null);
@@ -68,8 +74,6 @@ export function LootBuyPhotos({ transactionId, legacyPhotos = [], compact = fals
   const legacyKey = JSON.stringify(legacyPhotos);
   useEffect(() => {
     let active = true;
-    setPhotos([]);
-    setError('');
     const load = async () => {
       try {
         const rows = await fetchLootBuyPhotos(transactionId);
@@ -82,7 +86,6 @@ export function LootBuyPhotos({ transactionId, legacyPhotos = [], compact = fals
   }, [transactionId, legacyKey]);
   useEffect(() => {
     let active = true;
-    setFull(''); setZoom(1); setRotation(0);
     if (selected !== null && photos[selected]) {
       const photo = photos[selected];
       void (photo.path ? signLootBuyPhoto(photo.path) : Promise.resolve(photo.full || photo.thumbnail))
@@ -91,27 +94,34 @@ export function LootBuyPhotos({ transactionId, legacyPhotos = [], compact = fals
     }
     return () => { active = false; };
   }, [selected, photos]);
+  const selectPhoto = (index: number | null) => {
+    setFull('');
+    setZoom(1);
+    setRotation(0);
+    setError('');
+    setSelected(index);
+  };
   return <Box onClick={(event) => event.stopPropagation()}>
     {error && <Alert severity="error">{error}</Alert>}
     <Stack direction="row" gap={banner ? 0 : 1} flexWrap="wrap" sx={banner ? { position: 'relative', height: 88, bgcolor: 'action.hover' } : undefined}>
       {banner && photos.length === 0 && !error && <Stack direction="row" spacing={0.75} alignItems="center" justifyContent="center" sx={{ width: '100%', color: 'text.secondary' }}><CameraAltIcon fontSize="small" /><Typography variant="caption">No photos</Typography></Stack>}
-      {(compact || banner ? photos.slice(0, 1) : photos).map((photo, index) => <Button key={photo.id} aria-label={`Inspect buy photo ${index + 1}`} onClick={() => setSelected(index)} sx={{ p: 0, minWidth: 0, ...(banner ? { width: '100%', height: '100%', borderRadius: 0 } : {}) }}>
+      {(compact || banner ? photos.slice(0, 1) : photos).map((photo, index) => <Button key={photo.id} aria-label={`Inspect buy photo ${index + 1}`} onClick={() => selectPhoto(index)} sx={{ p: 0, minWidth: 0, ...(banner ? { width: '100%', height: '100%', borderRadius: 0 } : {}) }}>
         <Box component="img" loading="lazy" src={photo.thumbnail} alt={`Buy photo ${index + 1}`} sx={{ width: banner ? '100%' : compact ? 120 : 80, height: banner ? '100%' : 80, objectFit: 'cover', borderRadius: banner ? 0 : 1 }} />
       </Button>)}
       {(compact || banner) && photos.length > 1 && <Typography variant="caption" sx={banner ? { position: 'absolute', bottom: 6, right: 8, bgcolor: '#111b', color: '#fff', px: 0.75, borderRadius: 1, pointerEvents: 'none' } : undefined}>+{photos.length - 1}{banner ? '' : ' photos'}</Typography>}
     </Stack>
-    <Dialog open={selected !== null} fullScreen onClose={() => setSelected(null)}>
+    <Dialog open={selected !== null} fullScreen onClose={() => selectPhoto(null)}>
       <DialogTitle sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
         Buy photo {selected === null ? '' : `${selected + 1} of ${photos.length}`}
-        <IconButton aria-label="Close photo" onClick={() => setSelected(null)}><CloseIcon /></IconButton>
+        <IconButton aria-label="Close photo" onClick={() => selectPhoto(null)}><CloseIcon /></IconButton>
       </DialogTitle>
       <Stack direction="row" gap={1} flexWrap="wrap" justifyContent="center" alignItems="center" sx={{ py: 1 }}>
-        <Button disabled={selected === 0} onClick={() => setSelected((index) => Math.max(0, (index || 0) - 1))}>Previous</Button>
+        <Button disabled={selected === 0} onClick={() => selectPhoto(Math.max(0, (selected || 0) - 1))}>Previous</Button>
         <Tooltip title="Zoom out"><span><IconButton aria-label="Zoom out" disabled={zoom <= 0.5} onClick={() => setZoom((value) => value - 0.5)}><ZoomOutIcon /></IconButton></span></Tooltip>
         <Typography variant="body2">{Math.round(zoom * 100)}%</Typography>
         <Tooltip title="Zoom in"><span><IconButton aria-label="Zoom in" disabled={zoom >= 4} onClick={() => setZoom((value) => value + 0.5)}><ZoomInIcon /></IconButton></span></Tooltip>
         <Tooltip title="Rotate photo"><IconButton aria-label="Rotate photo" onClick={() => setRotation((value) => value + 90)}><RotateRightIcon /></IconButton></Tooltip>
-        <Button disabled={selected === photos.length - 1} onClick={() => setSelected((index) => Math.min(photos.length - 1, (index || 0) + 1))}>Next</Button>
+        <Button disabled={selected === photos.length - 1} onClick={() => selectPhoto(Math.min(photos.length - 1, (selected || 0) + 1))}>Next</Button>
       </Stack>
       {error && <Alert severity="error">{error}</Alert>}
       <Box sx={{ overflow: 'auto', flex: 1, bgcolor: '#171717', p: 2 }}>
