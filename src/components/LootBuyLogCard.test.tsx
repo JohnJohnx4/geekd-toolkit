@@ -5,6 +5,7 @@ import { LootBuyLogCard } from "./LootBuyLogCard";
 import type { LootBuyLogRecord } from "../pages/reservationSupabase";
 
 vi.mock("./LootBuyPhotos", () => ({ LootBuyPhotos: () => <div>Buy photos</div> }));
+vi.mock('./BuyParticipants', () => ({ BuyParticipants: () => null }));
 
 const row = {
   id: "buy", customer_name: "Jeffrey Brewton", customer_phone: "4078489160",
@@ -33,7 +34,7 @@ describe("buy log reference cards", () => {
   it("preserves the supervisor offer restriction and hides contact actions for final buys", async () => {
     const user = userEvent.setup();
     render(<LootBuyLogCard row={{ ...row, contact_status: "picked_up" }} status="Completed" staffNames="" showOffer={false} updatingContact={false} onEdit={vi.fn()} />);
-    expect(screen.getByRole("button", { name: "Edit buy from Jeffrey Brewton" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Open buy from Jeffrey Brewton" })).toBeInTheDocument();
     expect(screen.queryByText("OFFER")).not.toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Actions for Jeffrey Brewton" }));
     expect(screen.queryByRole("menuitem", { name: "Mark contacted" })).not.toBeInTheDocument();
@@ -52,9 +53,9 @@ describe("buy log reference cards", () => {
     expect(onStart).toHaveBeenCalledTimes(2);
     expect(onEdit).not.toHaveBeenCalled();
   });
-  it.each([false, true])("does not offer editing during the payment/pickup stages (ready: %s)", (cash_ready) => {
-    render(<LootBuyLogCard row={{ ...row, is_in_progress: false, cash_ready }} status={cash_ready ? "Ready for Pickup" : "Needs Cash / Check"} staffNames="" showOffer updatingContact={false} onEdit={vi.fn()} />);
+  it.each([false, true])("opens contextual actions during payment/pickup (ready: %s)", (cash_ready) => {
+    render(<LootBuyLogCard row={{ ...row, is_in_progress: false, pricing_completed_at: '2026-12-08', cash_ready }} status={cash_ready ? "Ready for Pickup" : "Needs Cash / Check"} staffNames="" showOffer updatingContact={false} onEdit={vi.fn()} />);
     expect(screen.queryByRole("button", { name: /Edit|Work on|Start Buy/ })).not.toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Actions for Jeffrey Brewton" })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Open buy from Jeffrey Brewton" })).toBeInTheDocument();
   });
 });

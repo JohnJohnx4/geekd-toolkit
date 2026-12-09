@@ -1,16 +1,22 @@
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { BuyEditDialog } from './LootBuyLogPage';
 import type { LootBuyLogRecord } from './reservationSupabase';
 
-const mocks = vi.hoisted(() => ({ update: vi.fn() }));
+const mocks = vi.hoisted(() => ({ update: vi.fn(), one: vi.fn() }));
 vi.mock('./reservationSupabase', () => ({ updateLootBuyTransactionWithEvent: mocks.update,
+  fetchLootBuyLogRecord: mocks.one,
   BUY_HISTORY_PAGE_SIZE: 30,
   fetchLootBuyActivityEvents: vi.fn().mockResolvedValue([]),
   fetchLootBuyCategories: vi.fn().mockResolvedValue([{ id: 'pokemon', name: 'Pokemon', is_active: true, is_buying: true }]),
 }));
 vi.mock('../components/LootBuyPhotos', () => ({ LootBuyPhotos: () => null }));
+vi.mock('../components/BuyWorkflowActions', () => ({ BuyWorkflowActions: () => null }));
+vi.mock('../components/LootPaymentDialog', async () => {
+  const { Dialog, Button } = await import('@mui/material');
+  return { default: ({ onComplete }: { onComplete: () => void }) => <Dialog open><Button onClick={onComplete}>Save prepared payment</Button></Dialog> };
+});
 
 const buy = {
   id: 'test-buy', customer_name: 'Test Seller', customer_phone: '4075551234',
@@ -22,6 +28,21 @@ const buy = {
 
 describe('working on an in-progress buy', () => {
   beforeEach(() => { vi.clearAllMocks(); mocks.update.mockResolvedValue(undefined); });
+  it('loads, edits, and includes intake fields in the change summary and save', async () => {
+    const user = userEvent.setup(); const onSaved = vi.fn().mockResolvedValue(undefined);
+    const existing = { ...buy, number_of_items: 5, container: 'Card box' };
+    render(<BuyEditDialog row={existing} actorLabel="Sup" onClose={vi.fn()} onSaved={onSaved} />);
+    expect(await screen.findByLabelText('Number of items')).toHaveValue(5);
+    expect(screen.getByLabelText('Container')).toHaveValue('Card box');
+    await user.clear(screen.getByLabelText('Number of items')); await user.paste('12');
+    await user.clear(screen.getByLabelText('Container')); await user.paste('Blue binder');
+    await user.click(screen.getByRole('button', { name: 'Save Progress' }));
+    const confirmation = await screen.findByRole('dialog', { name: 'Confirm buy progress' });
+    expect(within(confirmation).getByRole('cell', { name: 'Number of items' })).toBeInTheDocument();
+    expect(within(confirmation).getByRole('cell', { name: 'Container' })).toBeInTheDocument();
+    await user.click(within(confirmation).getByRole('button', { name: 'Confirm and Save' }));
+    await waitFor(() => expect(mocks.update).toHaveBeenCalledWith(existing,expect.objectContaining({ number_of_items: 12, container: 'Blue binder' })));
+  });
   it('saves progress without asking for an edit reason and keeps the audit call', async () => {
     const user = userEvent.setup();
     const onSaved = vi.fn().mockResolvedValue(undefined);
@@ -29,7 +50,12 @@ describe('working on an in-progress buy', () => {
     expect(await screen.findByRole('heading', { name: 'Buy in Progress', level: 1 })).toBeInTheDocument();
     expect(screen.getByText('Entered by: Intake Employee')).toBeInTheDocument();
     expect(screen.queryByLabelText(/Reason for editing/)).not.toBeInTheDocument();
-    await user.type(screen.getByLabelText('Notes'), 'Counted the cards');
+    const pricingActions = within(screen.getByRole('group', { name: 'Pricing actions' }));
+    expect(pricingActions.getByRole('button', { name: 'Save Progress' })).toBeInTheDocument();
+    expect(pricingActions.getByRole('button', { name: 'Pricing Complete - Ready for Cash' })).toBeInTheDocument();
+    expect(screen.getAllByRole('button', { name: 'Save Progress' })).toHaveLength(1);
+    await user.click(screen.getByLabelText('Notes'));
+    await user.paste('Counted the cards');
     await user.click(screen.getByRole('button', { name: 'Save Progress' }));
     expect(await screen.findByText('Confirm buy progress')).toBeInTheDocument();
     expect(screen.queryByText('Reason')).not.toBeInTheDocument();
@@ -37,20 +63,22 @@ describe('working on an in-progress buy', () => {
     await waitFor(() => expect(mocks.update).toHaveBeenCalledWith(buy, expect.objectContaining({ notes: 'Counted the cards', edit_reason: 'Buy progress updated', actor_label: 'Supervisor' })));
     expect(onSaved).toHaveBeenCalledOnce();
   });
-  it('preserves the correction screen for completed buys', async () => {
+  it('keeps completed buys read-only until reopened', async () => {
     render(<BuyEditDialog row={{ ...buy, contact_status: 'picked_up' }} actorLabel="Supervisor" onClose={vi.fn()} onSaved={vi.fn()} />);
-    expect(await screen.findByText('Edit Buy Transaction')).toBeInTheDocument();
-    expect(screen.getByLabelText('Reason for editing (optional)')).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Completed Buy', level: 1 })).toBeInTheDocument();
+    expect(screen.queryByLabelText('Reason for editing (optional)')).not.toBeInTheDocument();
+    expect(screen.getByLabelText('Notes')).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Save Edit' })).toBeDisabled();
     expect(screen.queryByRole('button', { name: 'Pricing Complete - Ready for Cash' })).not.toBeInTheDocument();
   });
   it('saves current pricing and explicitly completes it without marking cash ready', async () => {
     const user = userEvent.setup();
     const onSaved = vi.fn().mockResolvedValue(undefined);
     render(<BuyEditDialog row={buy} actorLabel="Supervisor" onClose={vi.fn()} onSaved={onSaved} />);
-    await user.type(await screen.findByLabelText('Singles market value'), '100');
-    await user.type(screen.getByLabelText('Singles cash offer'), '60');
-    await user.type(screen.getByLabelText('Bulk market value'), '50');
-    await user.type(screen.getByLabelText('Bulk cash offer'), '10');
+    await user.click(await screen.findByLabelText('Singles market value')); await user.paste('100');
+    expect(screen.getByLabelText('Singles cash offer')).toHaveValue(60);
+    await user.click(screen.getByLabelText('Bulk market value')); await user.paste('50');
+    await user.clear(screen.getByLabelText('Bulk cash offer')); await user.paste('10');
     await user.click(screen.getByRole('button', { name: 'Pricing Complete - Ready for Cash' }));
     expect(await screen.findByText('Complete pricing and send to cash?')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Complete Pricing' }));
@@ -84,5 +112,17 @@ describe('working on an in-progress buy', () => {
       buy_type: 'Pokemon - Singles, Pokemon - Sealed Product',
       buy_items: [{ category_id: 'pokemon', format: 'singles' }, { category_id: 'pokemon', format: 'sealed' }],
     })));
+  });
+  it('saves pricing and opens payment preparation without returning to the queue', async () => {
+    const user = userEvent.setup();
+    const onSaved = vi.fn().mockResolvedValue(undefined);
+    const priced = { ...buy, appraised_value: 100, cash_offer: 60, total_appraised_value: 100, total_cash_offer: 60 };
+    mocks.one.mockResolvedValue({ ...priced, is_in_progress: false, pricing_completed_at: '2026-12-08' });
+    render(<BuyEditDialog row={priced} actorLabel="Sup" onClose={vi.fn()} onSaved={onSaved} />);
+    await user.click(await screen.findByRole('button', { name: 'Finish Pricing & Prepare Payment' }));
+    await user.click(await screen.findByRole('button', { name: 'Complete Pricing' }));
+    await user.click(await screen.findByRole('button', { name: 'Save prepared payment' }));
+    await waitFor(() => expect(onSaved).toHaveBeenCalledOnce());
+    expect(mocks.update).toHaveBeenCalledWith(priced, expect.objectContaining({ complete_pricing: true }));
   });
 });

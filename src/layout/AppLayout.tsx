@@ -40,10 +40,7 @@ import LogoutIcon from "@mui/icons-material/Logout";
 import { EMPLOYEE_ROLE_OPTIONS } from "../pages/reservationSupabase";
 import UnifiedLoginPanel from "../components/UnifiedLoginPanel";
 
-import {
-  EMPLOYEE_LOGOUT_REDIRECT_PATH,
-  useEmployeeAuth,
-} from "../hooks/useEmployeeAuth";
+import { useEmployeeAuth } from "../hooks/useEmployeeAuth";
 
 const RESERVATION_PROFILE_REQUIRED_KEY =
   "geekd.reservations.profileRequired";
@@ -80,7 +77,8 @@ const lootItems: NavItem[] = [
     { label: "Needs Cash / Check", path: "/loot-tracker/BuyLog/NeedsPayment", icon: AccountBalanceIcon },
     { label: "Ready for Pickup", path: "/loot-tracker/BuyLog/ReadyForPickup", icon: LocalShippingIcon, relatedPaths: ["/loot-tracker/AwaitingPickup"] },
     { label: "Completed", path: "/loot-tracker/CompletedBuys", icon: HistoryIcon },
-    { label: "All Buys", path: "/loot-tracker/BuyLog", icon: ListAltIcon, end: true },
+    { label: "Cancelled", path: "/loot-tracker/BuyLog/Cancelled", icon: HistoryIcon },
+    { label: "All Buys", path: "/loot-tracker/BuyLog", icon: ListAltIcon, end: true, relatedPaths: ["/loot-tracker/BuyLog/Entry"] },
   { label: "Customers", path: "/loot-tracker/Customers", icon: GroupsIcon },
   {
     label: "Safe Cash Log",
@@ -112,8 +110,8 @@ export default function AppLayout() {
   const location = useLocation();
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [accountMenuOpen, setAccountMenuOpen] = useState(false);
-  const hadEmployeeSession = useRef(false);
   const shellRef = useRef<HTMLDivElement>(null);
+  const alignedNavigationGroups = useRef(new WeakMap<HTMLElement, string>());
   const isCustomerPortal = location.pathname.startsWith("/loot-tracker/customer");
   const {
     authSession,
@@ -129,66 +127,31 @@ export default function AppLayout() {
 
   useEffect(() => {
     let frame = 0;
-    const revealActivePage = () => {
+    const revealActiveSection = (force = false) => {
       cancelAnimationFrame(frame);
       frame = requestAnimationFrame(() => {
         shellRef.current?.querySelectorAll<HTMLElement>('nav[aria-label="Main navigation"]').forEach((navigation) => {
           if (!navigation.clientHeight) return;
           const active = navigation.querySelector<HTMLElement>('[aria-current="page"]');
           if (!active) return;
+          const section = active.closest<HTMLElement>('[data-nav-group]');
+          if (!section) return;
+          const group = section.dataset.navGroup!;
+          if (!force && alignedNavigationGroups.current.get(navigation) === group) return;
+          const heading = section.querySelector<HTMLElement>('[data-nav-heading]') || active;
           const bounds = navigation.getBoundingClientRect();
-          const target = active.getBoundingClientRect();
-          // Scroll only the sidebar, leaving the page's own scroll position alone.
-          navigation.scrollTo({ top: Math.max(0, navigation.scrollTop + target.top - bounds.top - (navigation.clientHeight - target.height) / 2), behavior: "instant" });
+          const target = heading.getBoundingClientRect();
+          // Anchor the section once, preserving manual scroll and sibling-page navigation.
+          navigation.scrollTo({ top: Math.max(0, navigation.scrollTop + target.top - bounds.top), behavior: "instant" });
+          alignedNavigationGroups.current.set(navigation, group);
         });
       });
     };
-    revealActivePage();
-    window.addEventListener("resize", revealActivePage);
-    return () => { cancelAnimationFrame(frame); window.removeEventListener("resize", revealActivePage); };
+    revealActiveSection();
+    const handleResize = () => revealActiveSection(true);
+    window.addEventListener("resize", handleResize);
+    return () => { cancelAnimationFrame(frame); window.removeEventListener("resize", handleResize); };
   }, [location.pathname, sidebarOpen, accountMenuOpen, loading, authSession?.user.id, profile?.role]);
-
-  useEffect(() => {
-    if (loading) return;
-
-    if (!authSession && location.pathname === "/") {
-      navigate({
-        to: "/loot-tracker/customer",
-        replace: true,
-      });
-    }
-
-    if (
-      !authSession &&
-      hadEmployeeSession.current &&
-      !location.pathname.startsWith(EMPLOYEE_LOGOUT_REDIRECT_PATH)
-    ) {
-      navigate({
-        to: "/loot-tracker/customer",
-        replace: true,
-      });
-    }
-
-    hadEmployeeSession.current = Boolean(authSession);
-  }, [authSession, loading, location.pathname, navigate]);
-
-  useEffect(() => {
-    if (loading || !authSession || !isBuyIntakeOnly || isCustomerPortal) return;
-
-    if (!buyIntakeAllowedLootPaths.has(location.pathname)) {
-      navigate({
-        to: "/loot-tracker/customer",
-        replace: true,
-      });
-    }
-  }, [
-    authSession,
-    isBuyIntakeOnly,
-    isCustomerPortal,
-    loading,
-    location.pathname,
-    navigate,
-  ]);
 
   const handleNavigation = (link: string) => {
     setAccountMenuOpen(false);
@@ -200,9 +163,6 @@ export default function AppLayout() {
       !buyIntakeAllowedLootPaths.has(link)
     ) {
       setSidebarOpen(false);
-      navigate({
-        to: "/loot-tracker/customer",
-      });
       return;
     }
 
@@ -336,12 +296,13 @@ export default function AppLayout() {
 
       <Box component="nav" aria-label="Main navigation" sx={{ flex: 1, minHeight: 0, overflowY: "auto", px: 1.5, py: 2 }}>
         {navigationGroups.map((group, index) => (
-          <Box key={group.label || "dashboard"}>
+          <Box key={group.label || "dashboard"} data-nav-group={group.label || 'dashboard'}>
             {index > 0 ? <Divider sx={{ borderColor: "rgba(255,255,255,0.1)", my: 2 }} /> : null}
             {group.label ? (
             <Typography
               component="h2"
               id={`nav-heading-${index}`}
+              data-nav-heading
               sx={{
                 display: "flex",
                 alignItems: "center",
@@ -525,12 +486,20 @@ export default function AppLayout() {
     );
   }
 
-  if (!authSession && location.pathname === "/") {
-    return null;
-  }
-
   if (!authSession) {
     return loginScreen;
+  }
+  if (isBuyIntakeOnly) {
+    return <Box sx={{ minHeight: '100vh', bgcolor: 'background.default' }}>
+      <Container maxWidth="sm" sx={{ py: { xs: 4, md: 8 } }}>
+        <Paper sx={{ p: 3 }}><Stack spacing={2}>
+          <Typography variant="h1">Employee access required</Typography>
+          <Typography color="text.secondary">This account does not have active employee access.</Typography>
+          <Button variant="outlined" onClick={() => navigate({ to: '/loot-tracker/customer' })}>Open customer portal</Button>
+          <Button disabled={authLoading} onClick={handleLogout}>Sign out</Button>
+        </Stack></Paper>
+      </Container>
+    </Box>;
   }
 
   return (

@@ -8,8 +8,8 @@ import { getActivityChanges } from "../utils/activityHistory";
 
 const dateTime = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit", second: "2-digit" });
 
-export function BuyActivityHistory({ buyId, customerId, revision, compact = false }: {
-  buyId: string; customerId?: string; revision?: unknown; compact?: boolean;
+export function BuyActivityHistory({ buyId, customerId, revision, compact = false, embedded = false }: {
+  buyId: string; customerId?: string; revision?: unknown; compact?: boolean; embedded?: boolean;
 }) {
   const [expanded, setExpanded] = useState(!compact);
   const [events, setEvents] = useState<LootActivityEventRecord[]>([]);
@@ -33,16 +33,17 @@ export function BuyActivityHistory({ buyId, customerId, revision, compact = fals
       if (version === generation.current) setLoading(false);
     }
   }, [buyId, customerId]);
+  const invalidateRequests = useCallback(() => { generation.current++; }, []);
   useEffect(() => {
     if (expanded) void load();
-    return () => { generation.current++; };
-  }, [load, revision, expanded]);
+    return invalidateRequests;
+  }, [load, revision, expanded, invalidateRequests]);
 
-  const title = <Stack direction="row" alignItems="center" spacing={1}><HistoryIcon color="secondary" /><Typography component={compact ? "h3" : "h2"} variant="h6">Buy history</Typography></Stack>;
+  const title = <Stack direction="row" alignItems="center" spacing={1}><HistoryIcon color="secondary" fontSize="small" /><Typography component={compact ? "h3" : "h2"} sx={{ fontSize: 16, fontWeight: 700 }}>Buy History - Logs</Typography></Stack>;
   const content = <Stack spacing={1.5}>
     <Stack direction="row" justifyContent="space-between" alignItems="center">
       <Typography variant="body2" color="text.secondary">Newest actions first</Typography>
-      <Tooltip title="Refresh buy history"><IconButton aria-label="Refresh buy history" disabled={loading} onClick={() => void load()}><RefreshIcon /></IconButton></Tooltip>
+      <Tooltip title="Refresh buy history"><span><IconButton aria-label="Refresh buy history" disabled={loading} onClick={() => void load()}><RefreshIcon fontSize="small" /></IconButton></span></Tooltip>
     </Stack>
     {error && <Alert severity="error" action={<Button color="inherit" onClick={() => void load()}>Retry</Button>}>{error}</Alert>}
     {!loading && !error && !events.length && <Typography color="text.secondary">No history recorded for this buy yet.</Typography>}
@@ -50,29 +51,34 @@ export function BuyActivityHistory({ buyId, customerId, revision, compact = fals
       {events.map((event) => {
         const changes = getActivityChanges(event);
         const timestamp = new Date(event.created_at);
-        return <Box component="li" key={event.id} sx={{ borderLeft: "2px solid", borderColor: "secondary.dark", pl: 1.5, py: 1.25, overflowWrap: "anywhere" }}>
-          <Typography fontWeight={700}>{event.description}</Typography>
-          <Stack direction="row" flexWrap="wrap" useFlexGap columnGap={1} sx={{ color: "text.secondary", fontSize: 12, mt: 0.5 }}>
-            <Box component="time" dateTime={event.created_at}>{Number.isNaN(timestamp.getTime()) ? "Time unavailable" : dateTime.format(timestamp)}</Box>
-            <Box component="span">By {event.actor_label || (event.actor_user_id ? "Employee" : "System")}</Box>
-          </Stack>
-          {changes.length > 0 && <Box component="details" sx={{ mt: 0.75 }}>
-            <Box component="summary" sx={{ cursor: "pointer", color: "secondary.main", fontSize: 13, py: 0.75 }}>View changes ({changes.length})</Box>
-            <Stack component="dl" spacing={1} sx={{ m: 0, mt: 0.5 }}>
+        const actor = event.actor_label || (event.actor_user_id ? 'Employee' : 'System');
+        const formattedTime = Number.isNaN(timestamp.getTime()) ? 'Time unavailable' : dateTime.format(timestamp);
+        return <Box component="li" key={event.id} sx={{ borderBottom: '1px solid', borderColor: 'divider', minWidth: 0 }}>
+          <Box component="details" sx={{ '&[open] > summary': { color: 'primary.main' } }}>
+            <Box component="summary" title={`${actor} - Action: ${event.description} <${formattedTime}>`} sx={{ cursor: 'pointer', display: 'flex', alignItems: 'baseline', gap: 1, py: 0.75, fontSize: 12, whiteSpace: 'nowrap', minWidth: 0, '&::marker': { content: '""' }, '&::-webkit-details-marker': { display: 'none' } }}>
+              <Box component="span" sx={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis' }}><Box component="span" sx={{ fontWeight: 700 }}>{actor}</Box>{' - Action: '}<Box component="span">{event.description}</Box></Box>
+              <Box component="span" sx={{ flexShrink: 0, color: 'text.secondary', fontSize: 11 }}>{'<'}<Box component="time" dateTime={event.created_at}>{formattedTime}</Box>{'>'}</Box>
+            </Box>
+            <Box sx={{ px: 1, pb: 1.5, overflowWrap: 'anywhere' }}>
+              <Typography variant="body2" sx={{ fontSize: 12 }}>Action: {event.description}</Typography>
+              {typeof event.metadata.reason === 'string' && event.metadata.reason && <Typography variant="body2" sx={{ fontSize: 12 }} color="text.secondary">Reason: {event.metadata.reason}</Typography>}
+            {changes.length > 0 && <Stack component="dl" spacing={0.75} sx={{ m: 0, mt: 1 }}>
               {changes.map((change) => <Box key={change.field}>
                 <Typography component="dt" variant="caption" sx={{ textTransform: "capitalize" }}>{change.label}</Typography>
-                <Typography component="dd" variant="body2" sx={{ m: 0, color: "text.secondary" }}>{change.before} to {change.after}</Typography>
+                <Typography component="dd" variant="body2" sx={{ m: 0, color: "text.secondary", fontSize: 12 }}>{change.before} to {change.after}</Typography>
               </Box>)}
-            </Stack>
-          </Box>}
+            </Stack>}
+            </Box>
+          </Box>
         </Box>;
       })}
     </Box>
     {loading && <Stack direction="row" spacing={1} alignItems="center"><CircularProgress size={20} aria-label="Loading buy history" /><Typography variant="body2">Loading history...</Typography></Stack>}
     {hasMore && <Button variant="outlined" disabled={loading} onClick={() => void load(events.length)}>Load older actions</Button>}
   </Stack>;
+  if (embedded) return content;
   return compact ? <Accordion expanded={expanded} onChange={(_, open) => setExpanded(open)}>
     <AccordionSummary expandIcon={<ExpandMoreIcon />}>{title}</AccordionSummary>
     <AccordionDetails>{content}</AccordionDetails>
-  </Accordion> : <Paper component="section" aria-label="Buy history" sx={{ p: { xs: 2, md: 2.5 } }}><Stack spacing={1}>{title}{content}</Stack></Paper>;
+  </Accordion> : <Paper component="section" aria-label="Buy History - Logs" sx={{ p: { xs: 2, md: 2.5 } }}><Stack spacing={1}>{title}{content}</Stack></Paper>;
 }

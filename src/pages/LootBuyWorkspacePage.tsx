@@ -21,8 +21,9 @@ import SaveIcon from "@mui/icons-material/Save";
 import SearchIcon from "@mui/icons-material/Search";
 
 import { useEmployeeAuth } from "../hooks/useEmployeeAuth";
+import { BuyWorkflowActions } from "../components/BuyWorkflowActions";
+import { BuyIntakeSummary } from '../components/BuyIntakeSummary';
 import { BuyOfferFields } from "../components/BuyOfferFields";
-import { BuyActivityHistory } from "../components/BuyActivityHistory";
 import { LootBuyPhotos } from "../components/LootBuyPhotos";
 import {
   completeLootBuyPricing,
@@ -89,6 +90,7 @@ export default function LootBuyWorkspacePage() {
   const { profile } = useEmployeeAuth();
   const buyId = decodeURIComponent(location.pathname.split("/").at(-1) ?? "");
   const [row, setRow] = useState<LootBuyLogRecord | null>(null);
+  const [paymentContainer, setPaymentContainer] = useState<HTMLDivElement | null>(null);
   const [form, setForm] = useState<ProgressForm | null>(null);
   const [cardSearch, setCardSearch] = useState("");
   const [showTcgPlayer, setShowTcgPlayer] = useState(false);
@@ -294,6 +296,8 @@ export default function LootBuyWorkspacePage() {
                     </Stack>
                     <Box>
                       <Typography variant="h2">{row.customer_name}</Typography>
+                      <BuyIntakeSummary buy={row} />
+                      <BuyWorkflowActions buy={row} disabled={saving || JSON.stringify(form) !== JSON.stringify(createProgressForm(row))} onChanged={loadBuy} paymentContainer={paymentContainer} />
                       <LootBuyPhotos transactionId={row.id} legacyPhotos={row.photo_urls} />
                       <Typography color="text.secondary">
                         {formatPhone(row.customer_phone)}
@@ -332,6 +336,7 @@ export default function LootBuyWorkspacePage() {
                         <Typography>{formatMoney(row.total_cash_offer)}</Typography>
                       </Box>
                     </Box>
+                    <div ref={setPaymentContainer} />
                     {row.notes ? (
                       <>
                         <Divider />
@@ -408,7 +413,6 @@ export default function LootBuyWorkspacePage() {
               </Stack>
 
               <Stack spacing={2}>
-              <BuyActivityHistory buyId={row.id} customerId={row.customer_id} revision={row} />
               <Paper sx={{ p: { xs: 2, md: 2.5 } }}>
                 <Stack spacing={2}>
                   <Box>

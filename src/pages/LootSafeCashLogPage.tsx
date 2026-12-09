@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useNavigate, useParams } from '@tanstack/react-router';
 import {
   Alert,
   Box,
@@ -111,7 +112,13 @@ function StatCard({
   );
 }
 
-export default function LootSafeCashLogPage() {
+export function LinkedBuyCashLogPage() {
+  const { buyId } = useParams({ strict: false });
+  return <LootSafeCashLogPage buyId={buyId} />;
+}
+
+export default function LootSafeCashLogPage({ buyId }: { buyId?: string }) {
+  const navigate = useNavigate();
   const [entries, setEntries] = useState<LootSafeCashEntryRecord[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -119,26 +126,32 @@ export default function LootSafeCashLogPage() {
   const [form, setForm] = useState(blankForm);
   const [saving, setSaving] = useState(false);
   const [deletingId, setDeletingId] = useState<string | null>(null);
+  const loadVersion = useRef(0);
 
-  const loadEntries = async () => {
+  const loadEntries = useCallback(async () => {
+    const version = ++loadVersion.current;
     setLoading(true);
     setError(null);
     try {
-      setEntries(await fetchLootSafeCashEntries());
+      const result = await fetchLootSafeCashEntries(buyId);
+      if (version === loadVersion.current) setEntries(result);
     } catch (loadError) {
+      if (version !== loadVersion.current) return;
+      setEntries([]);
       setError(
         loadError instanceof Error
           ? loadError.message
           : "Unable to load safe cash entries."
       );
     } finally {
-      setLoading(false);
+      if (version === loadVersion.current) setLoading(false);
     }
-  };
+  }, [buyId]);
 
   useEffect(() => {
     loadEntries();
-  }, []);
+  }, [loadEntries]);
+  const openBuy = (id: string) => navigate({ to: '/loot-tracker/BuyLog/Entry/$buyId', params: { buyId: id }, search: { from: 'cash-log' } });
 
   const totals = useMemo(() => {
     const totalIn = entries
@@ -223,17 +236,20 @@ export default function LootSafeCashLogPage() {
                 <Box>
                   <Typography variant="h1">Safe Cash Log</Typography>
                   <Typography color="text.secondary">
-                    Track cash movements in and out of the safe.
+                    {buyId ? 'Cash movements linked to this buy, including withdrawals and returns.' : 'Track cash movements in and out of the safe.'}
                   </Typography>
                 </Box>
               </Stack>
-              <Button variant="contained" startIcon={<AddIcon />} onClick={openForm}>
+              {buyId ? <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1}>
+                <Button variant="outlined" onClick={() => navigate({ to: '/loot-tracker/SafeCashLog' })}>All Cash Entries</Button>
+                <Button variant="contained" onClick={() => openBuy(buyId)}>Open Buy</Button>
+              </Stack> : <Button variant="contained" startIcon={<AddIcon />} onClick={openForm}>
                 New Entry
-              </Button>
+              </Button>}
             </Stack>
           </Paper>
 
-          {error ? <Alert severity="error">{error}</Alert> : null}
+          {error ? <Alert severity="error" action={<Button color="inherit" size="small" onClick={() => void loadEntries()}>Retry</Button>}>{error}</Alert> : null}
 
           <Box
             sx={{
@@ -276,7 +292,7 @@ export default function LootSafeCashLogPage() {
               </Stack>
             ) : entries.length === 0 ? (
               <Box sx={{ p: 3 }}>
-                <Typography color="text.secondary">No cash entries yet.</Typography>
+                <Typography color="text.secondary">{buyId ? 'No cash entries linked to this buy yet.' : 'No cash entries yet.'}</Typography>
               </Box>
             ) : (
               <TableContainer>
@@ -301,6 +317,7 @@ export default function LootSafeCashLogPage() {
                     <TableRow>
                       <TableCell>Date</TableCell>
                       <TableCell>Reason</TableCell>
+                      <TableCell>Buy</TableCell>
                       <TableCell>Notes</TableCell>
                       <TableCell align="right">Cash In</TableCell>
                       <TableCell align="right">Cash Out</TableCell>
@@ -314,6 +331,7 @@ export default function LootSafeCashLogPage() {
                           {dateTimeFormatter.format(new Date(entry.entry_at))}
                         </TableCell>
                         <TableCell sx={{ fontWeight: 700 }}>{entry.reason}</TableCell>
+                        <TableCell>{entry.buy_transaction_id ? <Button size="small" onClick={() => openBuy(entry.buy_transaction_id!)} aria-label={`Open buy ${entry.buy_transaction_id}`} sx={{ fontSize: 12 }}>Open Buy</Button> : <Typography variant="caption" color="text.secondary">Not linked</Typography>}</TableCell>
                         <TableCell sx={{ color: entry.notes ? "text.primary" : "text.secondary" }}>
                           {entry.notes || "No notes"}
                         </TableCell>
@@ -324,7 +342,7 @@ export default function LootSafeCashLogPage() {
                           {entry.direction === "out" ? formatMoney(entry.amount) : "-"}
                         </TableCell>
                         <TableCell align="right">
-                          <Button
+                          {!entry.buy_transaction_id ? <Button
                             color="error"
                             size="small"
                             startIcon={<DeleteIcon />}
@@ -333,7 +351,7 @@ export default function LootSafeCashLogPage() {
                             sx={{ fontSize: 12 }}
                           >
                             Delete
-                          </Button>
+                          </Button> : <Typography variant="caption" color="text.secondary">Linked payment</Typography>}
                         </TableCell>
                       </TableRow>
                     ))}

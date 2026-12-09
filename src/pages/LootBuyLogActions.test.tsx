@@ -8,6 +8,8 @@ const mocks = vi.hoisted(() => ({ fetch: vi.fn(), fetchOne: vi.fn(), start: vi.f
 vi.mock("../hooks/useEmployeeAuth", () => ({ useEmployeeAuth: () => ({ profile: { staff_profile_id: "staff", display_name: "John" } }) }));
 vi.mock("../components/LootBuyPhotos", () => ({ LootBuyPhotos: () => null }));
 vi.mock("../components/BuyActivityHistory", () => ({ BuyActivityHistory: () => null }));
+vi.mock("../components/BuyWorkflowActions", () => ({ BuyWorkflowActions: () => null }));
+vi.mock('../components/BuyParticipants', () => ({ BuyParticipants: () => null }));
 vi.mock("./reservationSupabase", () => ({
   fetchLootBuyLog: mocks.fetch, fetchLootBuyLogRecord: mocks.fetchOne, assignLootBuyForPricing: mocks.start,
   fetchLootStaffProfiles: vi.fn().mockResolvedValue([]), fetchLootBuyCategories: vi.fn().mockResolvedValue([]),
@@ -37,13 +39,13 @@ describe("buy stage entry points", () => {
     expect(await screen.findByRole("heading", { name: "Buy in Progress", level: 1 })).toBeInTheDocument();
     expect(mocks.fetchOne).toHaveBeenCalledWith("buy");
   }, 10000);
-  it.each(["needs_payment", "ready_for_pickup"] as const)("does not open an editor by clicking a %s table row", async (stage) => {
+  it.each(["needs_payment", "ready_for_pickup"] as const)("opens contextual buy actions from a %s table row", async (stage) => {
     const user = userEvent.setup();
-    mocks.fetch.mockResolvedValue([{ ...row, total_appraised_value: 100, cash_ready: stage === "ready_for_pickup" }]);
+    mocks.fetch.mockResolvedValue([{ ...row, total_appraised_value: 100, pricing_completed_at: '2026-12-08', cash_ready: stage === "ready_for_pickup" }]);
     sessionStorage.setItem(`geekd.buyLog.${stage}.filters`, JSON.stringify({ view: "table" }));
     render(<LootBuyLogPage sectionId={stage} />);
     await user.click(await screen.findByText("Waiting Seller"));
-    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    await waitFor(() => expect(screen.getByRole("dialog")).toBeInTheDocument());
     expect(screen.queryByRole("button", { name: "Edit" })).not.toBeInTheDocument();
   });
 });

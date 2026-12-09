@@ -19,10 +19,14 @@ describe("buy activity history", () => {
     mocks.fetch.mockResolvedValueOnce([event("1"), event("2"), event("3")]).mockResolvedValueOnce([event("3")]);
     render(<BuyActivityHistory buyId="buy" customerId="customer" />);
     expect(await screen.findByText("Action 1")).toBeInTheDocument();
-    expect(screen.getAllByText("By John")).toHaveLength(2);
+    expect(screen.getAllByText("John")).toHaveLength(2);
+    expect(screen.getByRole('heading', { name: 'Buy History - Logs' })).toBeInTheDocument();
+    const line = screen.getByText('Action 1').closest('summary')!;
+    expect(line).toHaveTextContent('John - Action: Action 1');
+    expect(getComputedStyle(line).whiteSpace).toBe('nowrap');
     expect(screen.queryByText("Action 3")).not.toBeInTheDocument();
     expect(screen.queryByText(/PRIVATE_ID/)).not.toBeInTheDocument();
-    await user.click(screen.getAllByText("View changes (2)")[0]);
+    await user.click(line);
     expect(screen.getAllByText("0 to 60")).toHaveLength(2);
     await user.click(screen.getByRole("button", { name: "Load older actions" }));
     expect(await screen.findByText("Action 3")).toBeInTheDocument();
@@ -34,7 +38,7 @@ describe("buy activity history", () => {
     mocks.fetch.mockRejectedValueOnce(new Error("History unavailable")).mockResolvedValueOnce([event("1")]);
     render(<BuyActivityHistory buyId="buy" compact />);
     expect(mocks.fetch).not.toHaveBeenCalled();
-    await user.click(screen.getByRole("button", { name: "Buy history" }));
+    await user.click(screen.getByRole("button", { name: "Buy History - Logs" }));
     expect(await screen.findByText("History unavailable")).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Retry" }));
     expect(await screen.findByText("Action 1")).toBeInTheDocument();

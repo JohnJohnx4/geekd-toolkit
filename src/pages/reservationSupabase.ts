@@ -116,6 +116,8 @@ export type LootBuyTransactionRecord = {
   submitted_at: string;
   buy_type: string;
   buy_items: Array<{ category_id: string; format: "singles" | "sealed" }>;
+  number_of_items: number | null;
+  container: string | null;
   appraised_value: number;
   cash_offer: number;
   bulk_appraised_value: number;
@@ -151,6 +153,8 @@ export type LootBuyLogRecord = Pick<
   | "submitted_at"
   | "buy_type"
   | "buy_items"
+  | "number_of_items"
+  | "container"
   | "appraised_value"
   | "cash_offer"
   | "bulk_appraised_value"
@@ -281,7 +285,7 @@ export type LootCheckEntryRecord = {
   check_number: string;
   payee: string;
   amount: number;
-  status: "prepared" | "collected";
+  status: "prepared" | "collected" | "returned";
   prepared_by: string | null;
   prepared_at: string;
   collected_by: string | null;
@@ -963,6 +967,8 @@ export const updateEmployeeRolePermissions = (role: EmployeeRolePermission) => r
 export const hasEmployeePermission = (permission: string) => requestJson<boolean>("rpc/has_employee_permission", { method: "POST", headers: getHeaders(), body: JSON.stringify({ p_permission: permission }) });
 export const updateEmployeeApprovalThreshold = (action: string, threshold: number) => requestJson<void>(`employee_approval_rules?action=eq.${encodeFilter(action)}`, { method: "PATCH", headers: getHeaders(), body: JSON.stringify({ threshold }) });
 export const authorizeLootBuy = (buyId: string) => requestJson<void>("rpc/authorize_loot_buy", { method: "POST", headers: getHeaders(), body: JSON.stringify({ p_transaction_id: buyId }) });
+export type BuyApprovalStatus = { threshold: number; required: boolean; approved: boolean; can_approve: boolean };
+export const fetchBuyApprovalStatus = (buyId: string) => requestJson<BuyApprovalStatus>("rpc/loot_buy_approval_status", { method: "POST", headers: getHeaders(), body: JSON.stringify({ p_transaction_id: buyId }) });
 
 export const fetchActiveLootBuyCategories = () =>
   requestJson<LootBuyCategoryRecord[]>(
@@ -1005,9 +1011,9 @@ export const fetchLootCustomerByPhone = async (phone: string) => {
   return rows[0] ?? null;
 };
 
-export const fetchLootSafeCashEntries = () =>
+export const fetchLootSafeCashEntries = (buyId?: string) =>
   requestJson<LootSafeCashEntryRecord[]>(
-    "loot_safe_cash_entries?select=*&order=entry_at.desc,created_at.desc&limit=500"
+    `loot_safe_cash_entries?select=*&order=entry_at.desc,created_at.desc&limit=500${buyId ? `&buy_transaction_id=eq.${encodeFilter(buyId)}` : ''}`
   );
 
 export const fetchLootCashEntryForBuy = async (buyId: string) => {
@@ -1067,6 +1073,10 @@ export const fetchLootActivityEvents = (offset = 0) =>
   );
 
 export const BUY_HISTORY_PAGE_SIZE = 30;
+export type BuyParticipant = { participant_id: string; display_name: string };
+export const fetchBuyParticipants = (buyId: string) => requestJson<BuyParticipant[]>('rpc/loot_buy_participants', {
+  method: 'POST', headers: getHeaders(), body: JSON.stringify({ p_transaction_id: buyId }),
+});
 export const fetchLootBuyActivityEvents = (buyId: string, customerId?: string, offset = 0) => {
   const query = new URLSearchParams({ select: "*", order: "created_at.desc,id.desc", limit: String(BUY_HISTORY_PAGE_SIZE + 1), offset: String(offset) });
   if (customerId) {
@@ -1165,6 +1175,31 @@ export const completeLootBuyPickup = async (
   });
 };
 
+export type BuyWorkflowAction = 'start' | 'resume' | 'reopen' | 'finish_pricing' | 'cancel' | 'cards_returned';
+export const fetchLootBuyAcceptedBy = async (staffIds: string[]) => {
+  if (!staffIds.length) return '';
+  const people = await requestJson<Array<Pick<LootStaffProfileRecord, 'id' | 'display_name'>>>(
+    `loot_staff_profiles?id=in.(${staffIds.map(encodeFilter).join(',')})&select=id,display_name`
+  );
+  return staffIds.map((id) => people.find((person) => person.id === id)?.display_name || 'Unknown account').join(', ');
+};
+export const transitionLootBuy = (id: string, action: BuyWorkflowAction, reason = '', expectedStage?: string) => requestJson<void>('rpc/transition_loot_buy', {
+  method: 'POST', headers: getHeaders(), body: JSON.stringify({ p_transaction_id: id, p_action: action, p_reason: reason, p_expected_stage: expectedStage ?? null }),
+});
+export type BuyPaymentSummary = { cash_amount: number; checks: LootCheckEntryRecord[]; cards_returned_at: string | null; reconciliation_required: boolean };
+export const fetchBuyPaymentSummary = (id: string) => requestJson<BuyPaymentSummary>('rpc/loot_buy_payment_summary', {
+  method: 'POST', headers: getHeaders(), body: JSON.stringify({ p_transaction_id: id }),
+});
+export const prepareBuyPayment = (id: string, cash: number, checks: Array<{ check_number: string; amount: number }>, actor: string) => requestJson<void>('rpc/prepare_loot_buy_payment_plan', {
+  method: 'POST', headers: getHeaders(), body: JSON.stringify({ p_transaction_id: id, p_cash_amount: cash, p_checks: checks, p_actor_label: actor }),
+});
+export const returnBuyPayment = (id: string, reason: string) => requestJson<void>('rpc/return_loot_buy_payment', {
+  method: 'POST', headers: getHeaders(), body: JSON.stringify({ p_transaction_id: id, p_reason: reason }),
+});
+export const retainCollectedBuyPayment = (id: string, reason: string) => requestJson<void>('rpc/finalize_loot_buy_correction', {
+  method: 'POST', headers: getHeaders(), body: JSON.stringify({ p_transaction_id: id, p_reason: reason }),
+});
+
 export const assignLootBuyForPricing = async (
   row: LootBuyLogRecord,
   input: {
@@ -1172,54 +1207,8 @@ export const assignLootBuyForPricing = async (
     actor_label: string | null;
   }
 ) => {
-  await requestJson<LootBuyTransactionRecord[]>(
-    `loot_buy_transactions?id=eq.${encodeFilter(row.id)}`,
-    {
-      method: "PATCH",
-      headers: getHeaders("return=representation"),
-      body: JSON.stringify({
-        is_in_progress: true,
-        updated_at: new Date().toISOString(),
-      }),
-    }
-  );
-
-  await requestJson<void>(
-    `loot_buy_transaction_staff?transaction_id=eq.${encodeFilter(
-      row.id
-    )}&role=eq.priced_by`,
-    {
-      method: "DELETE",
-      headers: getHeaders(),
-    }
-  );
-
-  if (input.staff_profile_id) {
-    await requestJson("loot_buy_transaction_staff", {
-      method: "POST",
-      headers: getHeaders(),
-      body: JSON.stringify({
-        transaction_id: row.id,
-        staff_id: input.staff_profile_id,
-        role: "priced_by",
-        sort_order: 0,
-      }),
-    });
-  }
-
-  await createLootActivityEvent({
-    action: "buy_pricing_started",
-    description: `${input.actor_label || "Employee"} started pricing ${
-      row.customer_name
-    }'s buy`,
-    actor_label: input.actor_label,
-    customer_id: row.customer_id,
-    buy_transaction_id: row.id,
-    metadata: {
-      assigned_staff_profile_id: input.staff_profile_id,
-      previous_priced_by_staff_ids: row.priced_by_staff_ids,
-    },
-  });
+  void input;
+  await transitionLootBuy(row.id, 'start', '', 'needs_pricing');
 };
 
 export const updateLootBuyPricingProgress = async (
@@ -1299,44 +1288,8 @@ export const completeLootBuyPricing = async (
     actor_label: string | null;
   }
 ) => {
-  const completedAt = new Date().toISOString();
-
-  await requestJson<LootBuyTransactionRecord[]>(
-    `loot_buy_transactions?id=eq.${encodeFilter(row.id)}`,
-    {
-      method: "PATCH",
-      headers: getHeaders("return=representation"),
-      body: JSON.stringify({
-        is_in_progress: false,
-        priced_card_count: Math.max(0, input.priced_card_count),
-        pricing_notes: input.pricing_notes?.trim() || null,
-        appraised_value: Math.max(0, input.appraised_value),
-        cash_offer: Math.max(0, input.cash_offer),
-        bulk_appraised_value: Math.max(0, input.bulk_appraised_value),
-        bulk_cash_offer: Math.max(0, input.bulk_cash_offer),
-        pricing_completed_at: completedAt,
-        updated_at: completedAt,
-      }),
-    }
-  );
-
-  await createLootActivityEvent({
-    action: "buy_pricing_completed",
-    description: `${input.actor_label || "Employee"} completed pricing for ${
-      row.customer_name
-    }'s buy`,
-    actor_label: input.actor_label,
-    customer_id: row.customer_id,
-    buy_transaction_id: row.id,
-    metadata: {
-      priced_card_count: Math.max(0, input.priced_card_count),
-      pricing_notes: input.pricing_notes?.trim() || null,
-      appraised_value: Math.max(0, input.appraised_value),
-      cash_offer: Math.max(0, input.cash_offer),
-      bulk_appraised_value: Math.max(0, input.bulk_appraised_value),
-      bulk_cash_offer: Math.max(0, input.bulk_cash_offer),
-      completed_at: completedAt,
-    },
+  await requestJson<void>('rpc/finish_loot_buy_workspace', {
+    method: 'POST', headers: getHeaders(), body: JSON.stringify({ p_transaction_id: row.id, p_values: input }),
   });
 };
 
@@ -1540,6 +1493,8 @@ const createOrUpdateLootCustomer = async (customer: {
 };
 
 export const createLootBuyEntry = async (entry: {
+  number_of_items?: number | null;
+  container?: string | null;
   customer_name: string;
   customer_phone?: string | null;
   customer_id_number?: string | null;
@@ -1565,6 +1520,8 @@ export const createLootBuyEntry = async (entry: {
         customer_id: customer.id,
         transaction_date: entry.date,
         buy_type: entry.buy_type.trim(),
+        number_of_items: entry.number_of_items ?? null,
+        container: entry.container?.trim() || null,
         ...(entry.buy_items ? { buy_items: entry.buy_items } : {}),
         notes: entry.notes?.trim() || null,
         is_in_progress: Boolean(entry.is_in_progress),
@@ -1599,6 +1556,8 @@ export const createLootBuyEntry = async (entry: {
 export const updateLootBuyTransactionWithEvent = async (
   current: LootBuyLogRecord,
   input: {
+    number_of_items?: number | null;
+    container?: string | null;
     customer_name: string;
     customer_phone: string | null;
     transaction_date: string;
@@ -1629,6 +1588,10 @@ export const updateLootBuyTransactionWithEvent = async (
       p_customer_phone: normalizePhoneNumber(input.customer_phone),
       p_transaction_date: input.transaction_date,
       p_buy_type: input.buy_type,
+      ...('number_of_items' in input || 'container' in input ? { p_intake_details: {
+        ...('number_of_items' in input ? { number_of_items: input.number_of_items } : {}),
+        ...('container' in input ? { container: input.container?.trim() || null } : {}),
+      } } : {}),
       ...(input.buy_items ? { p_buy_items: input.buy_items } : {}),
       p_appraised_value: input.appraised_value,
       p_cash_offer: input.cash_offer,

@@ -5,9 +5,9 @@ const pixel = '"Geist Pixel", monospace';
 export const appTheme = createTheme({
   palette: {
     mode: "dark",
-    primary: { main: "#37e51d", contrastText: "#07150e" },
+    primary: { main: "#46E83D", contrastText: "#00072A" },
     secondary: { main: "#67dbe2", contrastText: "#07150e" },
-    background: { default: "#10151b", paper: "#13232d" },
+    background: { default: "#00072A", paper: "#13232d" },
     text: { primary: "#edf8f7", secondary: "#afc5ce" },
     divider: "#445d67",
     success: { main: "#63e99e" },
@@ -31,10 +31,10 @@ export const appTheme = createTheme({
     MuiCssBaseline: { styleOverrides: {
       ":root": { colorScheme: "dark" },
       body: { minWidth: 320 },
-      "*": { boxSizing: "border-box", scrollbarColor: "#526f7a #10151b" },
+      "*": { boxSizing: "border-box", scrollbarColor: "#526f7a #00072A" },
       "button, a, input, select, textarea": { WebkitTapHighlightColor: "transparent" },
       ":focus-visible": { outline: "2px solid #67dbe2", outlineOffset: 3 },
-      "::selection": { background: "#37e51d", color: "#07150e" },
+      "::selection": { background: "#46E83D", color: "#00072A" },
     } },
     MuiPaper: { styleOverrides: { root: {
       backgroundImage: "none", borderRadius: 0, border: "1px solid #445d67", boxShadow: "none",
@@ -52,7 +52,7 @@ export const appTheme = createTheme({
     MuiChip: { styleOverrides: { root: { borderRadius: 2 } } },
     MuiTab: { styleOverrides: { root: { fontFamily: pixel, fontSize: 16, minHeight: 48, textTransform: "none", "&.Mui-selected": { backgroundColor: "#1c3034" } } } },
     MuiTabs: { styleOverrides: { indicator: { height: 3 } } },
-    MuiToggleButton: { styleOverrides: { root: { minHeight: 44, borderRadius: 0, fontFamily: pixel, "&.Mui-selected": { color: "#37e51d", backgroundColor: "#1c3034" } } } },
+    MuiToggleButton: { styleOverrides: { root: { minHeight: 44, borderRadius: 0, fontFamily: pixel, "&.Mui-selected": { color: "#46E83D", backgroundColor: "#1c3034" } } } },
     MuiAccordion: { defaultProps: { disableGutters: true }, styleOverrides: { root: { borderRadius: "0 !important", "&:before": { display: "none" } } } },
     MuiTableCell: { styleOverrides: { head: { backgroundColor: "#070c18", color: "#afc5ce", fontFamily: pixel }, root: { borderColor: "#445d67" } } },
     MuiDialog: { styleOverrides: { paper: { border: "3px double #a9bfc5" } } },

@@ -10,6 +10,13 @@ describe("buy history API filters", () => {
     fetchMock.mockReset().mockResolvedValue({ ok: true, status: 200, text: async () => "[]" });
   });
   afterEach(() => { vi.unstubAllEnvs(); vi.unstubAllGlobals(); });
+  it("filters linked cash entries on the server and leaves the global log unfiltered", async () => {
+    const { fetchLootSafeCashEntries } = await import("./reservationSupabase");
+    await fetchLootSafeCashEntries("buy-id");
+    expect(new URL(fetchMock.mock.calls[0][0]).searchParams.get("buy_transaction_id")).toBe("eq.buy-id");
+    await fetchLootSafeCashEntries();
+    expect(new URL(fetchMock.mock.calls[1][0]).searchParams.has("buy_transaction_id")).toBe(false);
+  });
   it("includes the buy and general customer actions, but not other buys from the same customer", async () => {
     const { fetchLootBuyActivityEvents } = await import("./reservationSupabase");
     await fetchLootBuyActivityEvents("buy-id", "customer-id", 30);

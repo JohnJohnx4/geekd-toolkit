@@ -3,6 +3,10 @@ import { getContrastRatio } from "@mui/material/styles";
 import { appTheme, printTheme } from "./appTheme";
 
 describe("shared console theme", () => {
+  it("uses Geek'd brand green and background blue", () => {
+    expect(appTheme.palette.primary.main).toBe('#46E83D');
+    expect(appTheme.palette.background.default).toBe('#00072A');
+  });
   it("keeps text and the primary action readable on dark surfaces", () => {
     const { palette } = appTheme;
     expect(palette.mode).toBe("dark");

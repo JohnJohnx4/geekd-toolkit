@@ -19,7 +19,6 @@ import {
 
 export const EMPLOYEE_AUTH_SESSION_KEY = "geekd.reservations.authSession";
 export const EMPLOYEE_AUTH_SESSION_EVENT = "geekd.employeeAuthSessionChanged";
-export const EMPLOYEE_LOGOUT_REDIRECT_PATH = "/loot-tracker/customer";
 
 const readStoredSession = () => {
   const stored = window.localStorage.getItem(EMPLOYEE_AUTH_SESSION_KEY);

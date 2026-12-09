@@ -5,18 +5,21 @@ import EditOutlinedIcon from "@mui/icons-material/EditOutlined";
 import AccessTimeIcon from "@mui/icons-material/AccessTime";
 import PlayArrowIcon from "@mui/icons-material/PlayArrow";
 import { LootBuyPhotos } from "./LootBuyPhotos";
+import { BuyParticipants } from './BuyParticipants';
+import { BuyIntakeSummary } from './BuyIntakeSummary';
 import type { LootBuyLogRecord } from "../pages/reservationSupabase";
 import { getBuyStage } from "../utils/buyStages";
 
 const money = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" });
 
-export function LootBuyLogCard({ row, status, staffNames, showOffer, updatingContact, onEdit, onContact, onStart, starting = false, startDisabled = false }: {
+export function LootBuyLogCard({ row, status, staffNames, showOffer, updatingContact, onEdit, onContact, onStart, onAddCash, starting = false, startDisabled = false }: {
   row: LootBuyLogRecord;
   status: string;
   staffNames: string;
   showOffer: boolean;
   updatingContact: boolean;
   onEdit: () => void;
+  onAddCash?: () => void;
   onStart?: () => void;
   starting?: boolean;
   startDisabled?: boolean;
@@ -27,7 +30,7 @@ export function LootBuyLogCard({ row, status, staffNames, showOffer, updatingCon
   const stage = getBuyStage(row);
   const working = stage === "in_progress";
   const canStart = stage === "needs_pricing";
-  const canEdit = working || stage === "completed";
+  const canEdit = true;
   const hasActions = canStart || canEdit || Boolean(onContact);
   const initials = name.trim().split(/\s+/).slice(0, 2).map((part) => part[0]).join("").toUpperCase();
   const submitted = new Date(row.submitted_at);
@@ -61,16 +64,18 @@ export function LootBuyLogCard({ row, status, staffNames, showOffer, updatingCon
           {showOffer && <Box><Typography sx={{ fontSize: 10, color: "text.secondary" }}>OFFER</Typography><Typography sx={{ fontSize: 14, fontWeight: 700, color: "success.main" }}>{money.format(Number(row.total_cash_offer) || 0)}</Typography></Box>}
         </Box>
         <Typography sx={{ fontSize: 12, color: "text.secondary" }}>{row.customer_phone || "No phone recorded"}</Typography>
+        <BuyIntakeSummary buy={row} />
         <Typography sx={{ fontSize: 12, color: "text.secondary", mt: 0.25, overflowWrap: "anywhere" }}>By {staffNames || "Not recorded"}</Typography>
+        {working && <BuyParticipants buyId={row.id} revision={row} />}
       </Box>
       <Stack direction="row" alignItems="center" justifyContent="space-between" sx={{ borderTop: "1px solid", borderColor: "divider", pl: 1, pr: 0.5, minHeight: 44 }}>
         <Box component="span" sx={{ border: "1px solid", borderColor: `${statusColor}40`, color: statusColor, bgcolor: `${statusColor}09`, borderRadius: 1, px: 1, py: 0.5, fontSize: 11 }}>{status}</Box>
         {canStart && <Button size="small" startIcon={<PlayArrowIcon fontSize="small" />} onClick={onStart} disabled={starting || startDisabled || !onStart} aria-label={`Start Buy for ${name}`} sx={{ minHeight: 44, fontSize: 12 }}>{starting ? "Starting..." : "Start Buy"}</Button>}
-        {canEdit && <Button size="small" startIcon={<EditOutlinedIcon sx={{ fontSize: "15px !important" }} />} onClick={onEdit} aria-label={`${working ? "Work on" : "Edit"} buy from ${name}`} sx={{ minHeight: 44, fontSize: 12, color: "text.secondary", minWidth: 64 }}>{working ? "Work on buy" : "Edit"}</Button>}
+        {stage === 'needs_payment' && onAddCash ? <Button size="small" onClick={onAddCash} sx={{ minHeight: 44, fontSize: 12 }}>Add Cash</Button> : canEdit && <Button size="small" startIcon={<EditOutlinedIcon sx={{ fontSize: "15px !important" }} />} onClick={onEdit} aria-label={`${working ? "Work on" : "Open"} buy from ${name}`} sx={{ minHeight: 44, fontSize: 12, color: "text.secondary", minWidth: 64 }}>{working ? "Work on buy" : "Open Buy"}</Button>}
       </Stack>
       <Menu anchorEl={menuAnchor} open={Boolean(menuAnchor)} onClose={() => setMenuAnchor(null)}>
         {canStart && <MenuItem disabled={starting || startDisabled || !onStart} onClick={() => { setMenuAnchor(null); onStart?.(); }}>Start Buy</MenuItem>}
-        {canEdit && <MenuItem onClick={() => { setMenuAnchor(null); onEdit(); }}>{working ? "Work on buy" : "Edit buy"}</MenuItem>}
+        {canEdit && <MenuItem onClick={() => { setMenuAnchor(null); onEdit(); }}>{working ? "Work on buy" : "Open buy"}</MenuItem>}
         {onContact && (["contacted_awaiting_pickup", "no_answer"] as const).map((contact) => <MenuItem key={contact} disabled={updatingContact || row.contact_status === contact} onClick={() => { setMenuAnchor(null); void onContact(contact); }}>{contact === "no_answer" ? "Mark no answer" : "Mark contacted"}</MenuItem>)}
       </Menu>
     </Paper>

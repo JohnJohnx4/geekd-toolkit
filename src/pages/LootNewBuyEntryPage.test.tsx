@@ -2,11 +2,13 @@ import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import LootNewBuyEntryPage from "./LootNewBuyEntryPage";
+const mocks = vi.hoisted(() => ({ create: vi.fn(), photos: vi.fn(), summary: vi.fn() }));
 
 vi.mock("@tanstack/react-router", () => ({ useNavigate: () => vi.fn() }));
 vi.mock("../hooks/useEmployeeAuth", () => ({ useEmployeeAuth: () => ({ profile: null }) }));
 vi.mock("../components/LootBuyPhotos", () => ({ BuyPhotoInput: () => null }));
 vi.mock("./reservationSupabase", () => ({
+  createLootBuyEntry: mocks.create, saveLootBuyPhotos: mocks.photos, fetchLootBuyLogRecord: mocks.summary,
   fetchActiveLootBuyCategories: vi.fn().mockResolvedValue([
     { id: "pokemon", name: "Pokemon", is_active: true, is_buying: true },
     { id: "magic", name: "Magic: The Gathering", is_active: true, is_buying: true },
@@ -14,6 +16,21 @@ vi.mock("./reservationSupabase", () => ({
 }));
 
 describe("buy intake product selection", () => {
+  it('submits item count and container as fields rather than putting the quantity in notes', async () => {
+    mocks.create.mockResolvedValue({ id: 'new-buy' }); mocks.photos.mockResolvedValue(undefined); mocks.summary.mockResolvedValue({ id: 'new-buy' });
+    const user = userEvent.setup(); render(<LootNewBuyEntryPage />);
+    await user.click(await screen.findByRole('button', { name: 'New seller' }));
+    await user.click(screen.getByLabelText(/Customer name/)); await user.paste('Test Seller');
+    await user.click(screen.getByLabelText(/Customer phone number/)); await user.paste('4075551234');
+    await user.click(screen.getByRole('combobox', { name: /Buy Type/ }));
+    await user.click(screen.getByRole('option', { name: 'Pokemon - Singles' })); await user.keyboard('{Escape}');
+    await user.click(screen.getByLabelText('Number of items')); await user.paste('12');
+    await user.click(screen.getByLabelText('Container')); await user.paste('Blue binder');
+    await user.click(screen.getByRole('button', { name: 'Save buy entry' }));
+    expect(await screen.findByText('Buy entry saved')).toBeInTheDocument();
+    expect(mocks.create).toHaveBeenCalledWith(expect.objectContaining({ number_of_items: 12, container: 'Blue binder' }));
+    expect(mocks.create.mock.calls[0][0].notes).not.toContain('Estimated card count');
+  });
   it("uses two product columns with full-width game headings", async () => {
     const user = userEvent.setup();
     render(<LootNewBuyEntryPage />);

@@ -25,6 +25,7 @@ import { BuyPhotoInput } from "../components/LootBuyPhotos";
 import { BuyTypeSelect } from "../components/BuyTypeSelect";
 import { buyTypeOptions as getBuyTypeOptions } from "../utils/buyTypes";
 import type { PendingBuyPhoto } from "../utils/buyPhotos";
+import { isValidBuyItemCount } from '../utils/buyItemCount';
 import {
   assignLootBuyForPricing,
   createLootBuyEntry,
@@ -45,7 +46,8 @@ type BuyEntryForm = {
   customerPhone: string;
   customerIdNumber: string;
   buyType: string[];
-  cardCount: string;
+  numberOfItems: string;
+  container: string;
   notes: string;
 };
 
@@ -55,7 +57,8 @@ const initialForm: BuyEntryForm = {
   customerPhone: "",
   customerIdNumber: "",
   buyType: [],
-  cardCount: "",
+  numberOfItems: "",
+  container: "",
   notes: "",
 };
 
@@ -129,7 +132,9 @@ export default function LootNewBuyEntryPage() {
   }, [categories]);
 
   const phoneDigits = normalizePhone(form.customerPhone);
+  const itemCountValid = isValidBuyItemCount(form.numberOfItems);
   const canSave =
+    itemCountValid && form.container.trim().length <= 200 &&
     form.customerName.trim().length > 0 &&
     phoneDigits.length === 10 &&
     form.buyType.length > 0 && form.buyType.every((value) => buyTypeOptions.some((option) => option.value === value));
@@ -201,7 +206,6 @@ export default function LootNewBuyEntryPage() {
 
     const notes = [
       form.notes.trim(),
-      form.cardCount.trim() ? `Estimated card count: ${form.cardCount.trim()}` : "",
       `Customer type: ${form.customerType}`,
     ]
       .filter(Boolean)
@@ -216,6 +220,8 @@ export default function LootNewBuyEntryPage() {
         buy_type: buyTypeOptions.filter((option) => form.buyType.includes(option.value)).map((option) => option.label).join(", "),
         buy_items: buyTypeOptions.filter((option) => form.buyType.includes(option.value)).map(({ category_id, format }) => ({ category_id, format })),
         staff_profile_id: profile?.staff_profile_id || null,
+        number_of_items: form.numberOfItems.trim() ? Number(form.numberOfItems) : null,
+        container: form.container.trim() || null,
         notes,
       });
       setCreatedBuyId(created.id);
@@ -459,12 +465,18 @@ export default function LootNewBuyEntryPage() {
                   />
                   <BuyTypeSelect categories={categories} value={form.buyType} onChange={(value) => updateForm("buyType", value)} />
                   <TextField
-                    label="About how many cards or items?"
+                    label="Number of items"
                     type="number"
-                    value={form.cardCount}
-                    onChange={(event) => updateForm("cardCount", event.target.value)}
+                    value={form.numberOfItems}
+                    onChange={(event) => updateForm("numberOfItems", event.target.value)}
+                    error={!itemCountValid}
+                    helperText={!itemCountValid ? 'Enter a whole number greater than zero.' : 'Singles, sealed products, or other items included in the buy.'}
+                    slotProps={{ htmlInput: { min: 1, step: 1, max: 2147483647 } }}
                     fullWidth
                   />
+                  <TextField label="Container" value={form.container} onChange={(event) => updateForm('container', event.target.value)}
+                    helperText="The customer's binder, deck box, storage box, etc."
+                    slotProps={{ htmlInput: { maxLength: 200 } }} fullWidth />
                   </Box>
 
                   <TextField

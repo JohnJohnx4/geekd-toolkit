@@ -23,6 +23,7 @@ import TrendingUpIcon from "@mui/icons-material/TrendingUp";
 import CalendarMonthIcon from "@mui/icons-material/CalendarMonth";
 import PercentIcon from "@mui/icons-material/Percent";
 import PlayArrowIcon from "@mui/icons-material/PlayArrow";
+import AddCircleOutlineIcon from '@mui/icons-material/AddCircleOutline';
 import AssignmentIndIcon from "@mui/icons-material/AssignmentInd";
 import LocalShippingIcon from "@mui/icons-material/LocalShipping";
 
@@ -380,6 +381,10 @@ export default function LootDashboardPage() {
                         Oldest buys that still need pricing work.
                       </Typography>
                     </Box>
+                    <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1}>
+                    <Button variant="outlined" startIcon={<AddCircleOutlineIcon />} onClick={() => navigate({ to: '/loot-tracker/NewBuyEntry' })}>
+                      New Buy Log Entry
+                    </Button>
                     <Button
                       variant="contained"
                       startIcon={<PlayArrowIcon />}
@@ -388,6 +393,7 @@ export default function LootDashboardPage() {
                     >
                       {startingId ? "Starting..." : "Start Next Buy"}
                     </Button>
+                    </Stack>
                   </Stack>
 
                   <Stack direction="row" spacing={1} flexWrap="wrap">

@@ -10,6 +10,65 @@ function Form({ initial = { singlesMarket: "100", singlesOffer: "60", bulkMarket
 }
 
 describe("separate singles and bulk offers", () => {
+  it('defaults unpriced categories to 60% and applies that rate when a market value is entered', async () => {
+    const user = userEvent.setup(); render(<Form initial={{ singlesMarket: '', singlesOffer: '', bulkMarket: '', bulkOffer: '' }} />);
+    expect(screen.getByLabelText('Singles offer percentage')).toHaveValue(60);
+    expect(screen.getByLabelText('Bulk offer percentage')).toHaveValue(60);
+    await user.click(screen.getByLabelText('Singles market value')); await user.paste('100');
+    expect(screen.getByLabelText('Singles cash offer')).toHaveValue(60);
+    await user.click(screen.getByLabelText('Bulk market value')); await user.paste('50');
+    expect(screen.getByLabelText('Bulk cash offer')).toHaveValue(30);
+  });
+  it('applies all quick presets independently and highlights the selected percentage', async () => {
+    const user = userEvent.setup(); render(<Form />);
+    const singles = within(screen.getByRole('group', { name: 'Singles percentage presets' }));
+    for (const rate of [60,65,70,75,80,85]) {
+      await user.click(singles.getByRole('button', { name: `${rate}%` }));
+      expect(screen.getByLabelText('Singles offer percentage')).toHaveValue(rate);
+      expect(screen.getByLabelText('Singles cash offer')).toHaveValue(rate);
+      expect(singles.getByRole('button', { name: `${rate}%` })).toHaveAttribute('aria-pressed','true');
+      expect(screen.getByLabelText('Bulk cash offer')).toHaveValue(10);
+    }
+    const bulk = within(screen.getByRole('group', { name: 'Bulk percentage presets' }));
+    await user.click(bulk.getByRole('button', { name: '85%' }));
+    expect(screen.getByLabelText('Bulk cash offer')).toHaveValue(42.5);
+    expect(screen.getByLabelText('Singles cash offer')).toHaveValue(85);
+  });
+  it('adjusts each percentage by one point without changing the other category', async () => {
+    const user = userEvent.setup(); render(<Form />);
+    await user.click(screen.getByRole('button', { name: 'Increase Singles offer percentage' }));
+    expect(screen.getByLabelText('Singles offer percentage')).toHaveValue(61);
+    expect(screen.getByLabelText('Singles cash offer')).toHaveValue(61);
+    expect(screen.getByLabelText('Bulk cash offer')).toHaveValue(10);
+    await user.click(screen.getByRole('button', { name: 'Decrease Singles offer percentage' }));
+    expect(screen.getByLabelText('Singles offer percentage')).toHaveValue(60);
+    await user.click(screen.getByRole('button', { name: 'Increase Bulk offer percentage' }));
+    expect(screen.getByLabelText('Bulk offer percentage')).toHaveValue(21);
+    expect(screen.getByLabelText('Bulk cash offer')).toHaveValue(10.5);
+  });
+  it('keeps percentage controls disabled for read-only buys and prevents negative rates', async () => {
+    const { unmount } = render(<BuyOfferFields disabled values={{ singlesMarket: '100', singlesOffer: '60', bulkMarket: '50', bulkOffer: '10' }} onChange={() => {}} />);
+    expect(screen.getByLabelText('Singles offer percentage')).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Increase Singles offer percentage' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Decrease Bulk offer percentage' })).toBeDisabled();
+    for (const preset of within(screen.getByRole('group', { name: 'Singles percentage presets' })).getAllByRole('button')) expect(preset).toBeDisabled();
+    unmount();
+    const user = userEvent.setup(); render(<Form initial={{ singlesMarket: '100', singlesOffer: '0', bulkMarket: '0', bulkOffer: '0' }} />);
+    expect(screen.getByRole('button', { name: 'Decrease Singles offer percentage' })).toBeDisabled();
+    await user.click(screen.getByRole('button', { name: 'Increase Singles offer percentage' }));
+    expect(screen.getByLabelText('Singles cash offer')).toHaveValue(1);
+  });
+  it('groups Singles and Bulk into separate columns with vertically stacked fields', () => {
+    render(<Form />);
+    const categories = screen.getByLabelText('Pricing categories');
+    expect(categories.children).toHaveLength(2);
+    expect(categories.children[0]).toBe(screen.getByRole('region', { name: 'Singles pricing fields' }));
+    const singles = screen.getByLabelText('Singles market value').closest('.MuiFormControl-root')!.parentElement!;
+    const bulk = screen.getByLabelText('Bulk market value').closest('.MuiFormControl-root')!.parentElement!;
+    expect(getComputedStyle(singles).gridTemplateColumns).toBe('minmax(0, 1fr)');
+    expect(getComputedStyle(bulk).gridTemplateColumns).toBe('minmax(0, 1fr)');
+    expect(categories).not.toContainElement(screen.getByLabelText('Combined offer totals'));
+  });
   it("totals both categories using the weighted overall percentage", () => {
     render(<Form />);
     const totals = within(screen.getByLabelText("Combined offer totals"));

@@ -120,6 +120,22 @@ Roles currently include:
 
 The Admin Controls screen can create/manage employee users when the server-only Supabase variables are configured.
 
+## Buy Workflow
+
+Buy sections are Not Started, In Progress, Needs Cash / Check, Ready for Pickup,
+Completed, and Cancelled. Use the contextual buy actions instead of editing status flags.
+Card Supervisors, Managers, and Super Admins can start/resume pricing, prepare safe cash
+or checks, cancel, reconcile payment, and reopen finalized buys. Other active employees
+can complete an already-funded pickup. Payment defaults to cash below $500 and a check
+at $500 or more; split payments remain available.
+
+Safe withdrawals are recorded when cash is prepared, not again at pickup. Increasing
+the cash target withdraws only the difference. High-value approval is required before
+preparing payouts above the configured threshold. Cancellation keeps outstanding funds
+and card returns visible until reconciled. Reopening a completed buy preserves payment
+history and blocks repayment until funds are returned, or an unchanged-payout correction
+is explicitly finalized without a new payment. Reasons and employee identities are audited.
+
 ## Customer Accounts
 
 Customers and employees share the sign-in screen. Existing employees may use a password;

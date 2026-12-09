@@ -7,6 +7,8 @@ import type { LootBuyLogRecord } from "./reservationSupabase";
 const mocks = vi.hoisted(() => ({ fetch: vi.fn(), update: vi.fn() }));
 vi.mock("../hooks/useEmployeeAuth", () => ({ useEmployeeAuth: () => ({ profile: { display_name: "John" } }) }));
 vi.mock("../components/LootPaymentDialog", () => ({ default: () => null }));
+vi.mock("../components/BuyWorkflowActions", () => ({ BuyWorkflowActions: ({ onChanged }: { onChanged: () => void }) => <button onClick={onChanged}>Prepare payment</button> }));
+vi.mock("../components/BuyActivityHistory", () => ({ BuyActivityHistory: () => null }));
 vi.mock("./reservationSupabase", () => ({ fetchLootBuyLog: mocks.fetch, updateLootPickupWorkflow: mocks.update }));
 
 const buy = (id: string, extra: Partial<LootBuyLogRecord> = {}) => ({
@@ -35,8 +37,8 @@ describe("separate payment and pickup queues", () => {
     expect(screen.queryByText("Still pricing")).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Picked Up" })).not.toBeInTheDocument();
     mocks.fetch.mockResolvedValue([]);
-    await user.click(screen.getByRole("button", { name: "Cash / Check Ready" }));
-    await waitFor(() => expect(mocks.update).toHaveBeenCalledWith(expect.objectContaining({ id: "Needs funds" }), { cash_ready: true }, expect.any(Object)));
+    await user.click(screen.getByRole("button", { name: "Prepare payment" }));
+    await waitFor(() => expect(mocks.fetch).toHaveBeenCalledTimes(2));
     expect(await screen.findByText("All clear.")).toBeInTheDocument();
   });
 
@@ -45,6 +47,6 @@ describe("separate payment and pickup queues", () => {
     expect(await screen.findByText("Ready customer")).toBeInTheDocument();
     expect(screen.queryByText("Needs funds")).not.toBeInTheDocument();
     expect(screen.queryByText("Finalized customer")).not.toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Contacted" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Prepare payment" })).toBeInTheDocument();
   });
 });

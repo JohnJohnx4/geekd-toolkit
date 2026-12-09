@@ -7,7 +7,7 @@ declare
 begin
   begin
     insert into auth.users(id, email) values(employee, employee::text || '@pricing-test.invalid');
-    insert into public.loot_staff_profiles(user_id, display_name, role) values(employee, 'Pricing Test Employee', 'staff');
+    insert into public.loot_staff_profiles(user_id, display_name, role) values(employee, 'Pricing Test Employee', 'card_supervisor');
     perform set_config('request.jwt.claims', jsonb_build_object('sub', employee, 'role', 'authenticated')::text, true);
     insert into public.loot_customers(id, name) values(customer, 'Pricing fixture');
     insert into public.loot_buy_transactions(id, customer_id, buy_type, is_in_progress) values(buy, customer, 'Pricing fixture', true);

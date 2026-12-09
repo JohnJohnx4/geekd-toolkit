@@ -14,11 +14,9 @@ import {
   DialogActions,
   DialogContent,
   DialogTitle,
-  FormControlLabel,
   MenuItem,
   Paper,
   Stack,
-  Switch,
   Table,
   TableBody,
   TableCell,
@@ -43,9 +41,13 @@ import { useEmployeeAuth } from "../hooks/useEmployeeAuth";
 import { LootBuyPhotos } from "../components/LootBuyPhotos";
 import { LootBuyLogCard } from "../components/LootBuyLogCard";
 import { BuyOfferFields } from "../components/BuyOfferFields";
-import { BuyActivityHistory } from "../components/BuyActivityHistory";
 import { BuyTypeSelect } from "../components/BuyTypeSelect";
+import { BuyWorkflowActions } from "../components/BuyWorkflowActions";
+import { BuyParticipants } from '../components/BuyParticipants';
+import { BuyIntakeSummary } from '../components/BuyIntakeSummary';
+import LootPaymentDialog from "../components/LootPaymentDialog";
 import { buyTypeOptions, type BuyGameSelection } from "../utils/buyTypes";
+import { isValidBuyItemCount } from '../utils/buyItemCount';
 import { buyLogSections as sections, getBuyStage as getSectionId, type BuyLogSectionId } from "../utils/buyStages";
 import {
   fetchLootBuyLog,
@@ -142,6 +144,8 @@ const sortRows = (rows: LootBuyLogRecord[], sort: BuyLogSort) =>
   });
 
 type BuyEditForm = {
+  number_of_items: string;
+  container: string;
   buy_items: BuyGameSelection[];
   customer_name: string;
   customer_phone: string;
@@ -166,6 +170,8 @@ type ChangeSummaryItem = {
 };
 
 const createEditForm = (row: LootBuyLogRecord): BuyEditForm => ({
+  number_of_items: row.number_of_items == null ? '' : String(row.number_of_items),
+  container: row.container || '',
   buy_items: row.buy_items || [],
   customer_name: row.customer_name || "",
   customer_phone: cleanPhone(row.customer_phone || ""),
@@ -188,6 +194,8 @@ const normalizeFormForCompare = (form: BuyEditForm) => ({
   customer_name: form.customer_name.trim(),
   customer_phone: form.customer_phone.replace(/\D/g, ""),
   buy_type: form.buy_type.trim(),
+  number_of_items: form.number_of_items.trim() ? String(Number(form.number_of_items)) : '',
+  container: form.container.trim(),
   appraised_value: String(toNumber(form.appraised_value)),
   cash_offer: String(toNumber(form.cash_offer)),
   bulk_appraised_value: String(toNumber(form.bulk_appraised_value)),
@@ -230,6 +238,8 @@ const getChangeSummary = (
   addTextChange("customer_phone", "Phone");
   addTextChange("transaction_date", "Transaction date");
   addTextChange("buy_type", "Buy Type");
+  addTextChange('number_of_items', 'Number of items');
+  addTextChange('container', 'Container');
   if (normalizedOriginal.buy_type === normalizedForm.buy_type && JSON.stringify(originalForm.buy_items) !== JSON.stringify(form.buy_items)) {
     changes.push({ field: 'Buy Type', before: `${originalForm.buy_type || 'Unspecified'} (previous selections)`, after: form.buy_type });
   }
@@ -345,6 +355,7 @@ export default function LootBuyLogPage({ completedOnly = false, sectionId }: { c
     ready_for_pickup: "oldest",
     needs_payment: "oldest",
     completed: "newest",
+    cancelled: "newest",
   });
   const [expandedSections, setExpandedSections] = useState<
     Record<BuyLogSectionId, boolean>
@@ -354,10 +365,12 @@ export default function LootBuyLogPage({ completedOnly = false, sectionId }: { c
     ready_for_pickup: sectionId === "ready_for_pickup",
     needs_payment: sectionId === "needs_payment",
     completed: completedOnly || sectionId === "completed",
+    cancelled: sectionId === 'cancelled',
   });
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [editRow, setEditRow] = useState<LootBuyLogRecord | null>(null);
+  const [paymentRow, setPaymentRow] = useState<LootBuyLogRecord | null>(null);
   const isCardSupervisorView = profile?.role === "card_supervisor";
   const rowsBySection = useMemo(() => {
     const grouped = new Map<BuyLogSectionId, LootBuyLogRecord[]>(
@@ -430,7 +443,6 @@ export default function LootBuyLogPage({ completedOnly = false, sectionId }: { c
   }, []);
 
   const openEditDialog = (row: LootBuyLogRecord) => {
-    if (!["in_progress", "completed"].includes(getSectionId(row))) return;
     setEditRow(row);
   };
 
@@ -608,15 +620,16 @@ export default function LootBuyLogPage({ completedOnly = false, sectionId }: { c
                             <LootBuyLogCard
                               key={row.id}
                               row={row}
-                              status={row.customer_decision === "declined" ? "Declined" : section.title}
+                              status={section.title}
                               staffNames={row.accepted_by_staff_ids.map((id) => staff.find((person) => person.id === id)?.display_name || "Unknown staff").join(", ")}
                               showOffer={!isCardSupervisorView}
                               updatingContact={updatingContact}
                               onEdit={() => openEditDialog(row)}
+                              onAddCash={() => setPaymentRow(row)}
                               onStart={() => void startBuy(row)}
                               starting={startingId === row.id}
                               startDisabled={Boolean(startingId)}
-                              onContact={!["completed", "declined"].includes(section.id) ? async (status) => {
+                              onContact={!["completed", "cancelled"].includes(section.id) ? async (status) => {
                                     setUpdatingContact(true); setError(null);
                                     try {
                                       await updateLootPickupWorkflow(row, { contact_status: status }, { action: "customer_contact_updated", description: `Contact status changed to ${getContactLabel(status)}`, actor_label: profile?.display_name });
@@ -655,14 +668,14 @@ export default function LootBuyLogPage({ completedOnly = false, sectionId }: { c
                                   hover
                                   onClick={() => openEditDialog(row)}
                                   sx={{
-                                    cursor: ["in_progress", "completed"].includes(getSectionId(row)) ? "pointer" : "default",
+                                    cursor: "pointer",
                                     "&:focus-visible": {
                                       outline: "2px solid",
                                       outlineColor: "primary.main",
                                       outlineOffset: -2,
                                     },
                                   }}
-                                  tabIndex={["in_progress", "completed"].includes(getSectionId(row)) ? 0 : undefined}
+                                  tabIndex={0}
                                   onKeyDown={(event) => {
                                     if (
                                       event.key === "Enter" ||
@@ -677,6 +690,7 @@ export default function LootBuyLogPage({ completedOnly = false, sectionId }: { c
                                     <Typography fontWeight={800}>
                                       {row.customer_name || "Unknown customer"}
                                     </Typography>
+                                    {getSectionId(row) === 'in_progress' && <BuyParticipants buyId={row.id} revision={row} />}
                                   </TableCell>
                                   <TableCell>{formatPhone(row.customer_phone)}</TableCell>
                                   <TableCell>
@@ -684,6 +698,7 @@ export default function LootBuyLogPage({ completedOnly = false, sectionId }: { c
                                       <Typography>
                                         {row.buy_type || "Unspecified"}
                                       </Typography>
+                                      <BuyIntakeSummary buy={row} />
                                       {row.bulk_appraised_value ||
                                       row.bulk_cash_offer ? (
                                         <Typography
@@ -770,7 +785,7 @@ export default function LootBuyLogPage({ completedOnly = false, sectionId }: { c
                                   ) : null}
                                   <TableCell onClick={(event) => event.stopPropagation()} onKeyDown={(event) => event.stopPropagation()}>
                                     {getSectionId(row) === "needs_pricing" ? <Button startIcon={<PlayArrowIcon />} disabled={Boolean(startingId)} onClick={() => void startBuy(row)}>{startingId === row.id ? "Starting..." : "Start Buy"}</Button> :
-                                      ["in_progress", "completed"].includes(getSectionId(row)) ? <Button startIcon={<EditOutlinedIcon />} onClick={() => openEditDialog(row)}>{getSectionId(row) === "in_progress" ? "Work on buy" : "Edit"}</Button> : null}
+                                      <Button startIcon={<EditOutlinedIcon />} onClick={() => openEditDialog(row)}>Open Buy</Button>}
                                   </TableCell>
                                 </TableRow>
                               ))}
@@ -787,6 +802,7 @@ export default function LootBuyLogPage({ completedOnly = false, sectionId }: { c
         </Stack>
       </Container>
 
+      {paymentRow && <LootPaymentDialog buy={paymentRow} mode="prepare" actorLabel={profile?.display_name || 'Employee'} onClose={() => { setPaymentRow(null); void loadRows(); }} onComplete={() => { setPaymentRow(null); void loadRows(); }} />}
       <BuyEditDialog
         row={editRow}
         intakeStaffNames={editRow?.accepted_by_staff_ids.map((id) => staff.find((person) => person.id === id)?.display_name || 'Unknown account').join(', ')}
@@ -820,6 +836,9 @@ export function BuyEditDialog({
   const [discardConfirmOpen, setDiscardConfirmOpen] = useState(false);
   const [saveConfirmOpen, setSaveConfirmOpen] = useState(false);
   const [completionRequested, setCompletionRequested] = useState(false);
+  const [prepareAfterPricing, setPrepareAfterPricing] = useState(false);
+  const [fundingBuy, setFundingBuy] = useState<LootBuyLogRecord | null>(null);
+  const [paymentContainer, setPaymentContainer] = useState<HTMLDivElement | null>(null);
   const [categories, setCategories] = useState<LootBuyCategoryRecord[]>([]);
   const [categoryError, setCategoryError] = useState('');
   useEffect(() => {
@@ -830,6 +849,7 @@ export function BuyEditDialog({
     return () => { active = false; };
   }, [row]);
   const working = Boolean(row && getSectionId(row) === "in_progress");
+  const closed = Boolean(row && ['completed','cancelled'].includes(getSectionId(row)));
   const editChangeSummary = useMemo(
     () => (row && editForm ? getChangeSummary(row, editForm) : []),
     [editForm, row]
@@ -886,8 +906,12 @@ export function BuyEditDialog({
     );
   };
 
-  const requestSaveEdit = (completePricing = false) => {
+  const requestSaveEdit = (completePricing = false, preparePayment = false) => {
     if (!row || !editForm || saving) return;
+    if (!isValidBuyItemCount(editForm.number_of_items) || editForm.container.trim().length > 200) {
+      setSaveError('Enter a positive whole number of items and a container description of 200 characters or fewer.');
+      return;
+    }
     if (!editForm.buy_type.trim()) {
       setSaveError('Select at least one buy type.');
       return;
@@ -904,6 +928,7 @@ export function BuyEditDialog({
 
     setSaveError(null);
     setCompletionRequested(completePricing);
+    setPrepareAfterPricing(preparePayment);
     setSaveConfirmOpen(true);
   };
 
@@ -919,6 +944,8 @@ export function BuyEditDialog({
         customer_phone: editForm.customer_phone || null,
         transaction_date: editForm.transaction_date,
         buy_type: editForm.buy_type,
+        number_of_items: editForm.number_of_items.trim() ? Number(editForm.number_of_items) : null,
+        container: editForm.container.trim() || null,
         ...(JSON.stringify(editForm.buy_items) !== JSON.stringify(row.buy_items || []) ? { buy_items: editForm.buy_items } : {}),
         appraised_value: toNumber(editForm.appraised_value),
         cash_offer: toNumber(editForm.cash_offer),
@@ -934,7 +961,8 @@ export function BuyEditDialog({
         actor_label: actorLabel,
       });
       setSaveConfirmOpen(false);
-      await onSaved();
+      if (completionRequested && prepareAfterPricing) setFundingBuy(await fetchLootBuyLogRecord(row.id));
+      else await onSaved();
     } catch (saveFailure) {
       setSaveError(
         saveFailure instanceof Error
@@ -962,21 +990,21 @@ export function BuyEditDialog({
             </Button>
             <Box sx={{ flex: 1, minWidth: 0, px: { xs: 0, sm: 2 }, flexBasis: { xs: "100%", sm: "auto" }, order: { xs: 3, sm: 0 } }}>
               <Typography variant="h6" component="div" noWrap>
-                {working ? "Buy in Progress" : "Edit Buy"}
+                {working ? "Buy in Progress" : closed ? `${row && getSectionId(row) === 'cancelled' ? 'Cancelled' : 'Completed'} Buy` : "Edit Buy"}
               </Typography>
               <Typography variant="body2" noWrap sx={{ color: "rgba(255,255,255,0.7)" }}>
                 {row?.customer_name || "Customer buy"}
               </Typography>
             </Box>
-            <Button
+            {!working && <Button
               color="inherit"
               startIcon={<SaveIcon />}
               onClick={() => requestSaveEdit()}
               sx={{ ml: { xs: "auto", sm: 0 } }}
-              disabled={saving || !editForm}
+              disabled={saving || !editForm || closed}
             >
-              {saving ? "Saving..." : working ? "Save Progress" : "Save Edit"}
-            </Button>
+              {saving ? "Saving..." : "Save Edit"}
+            </Button>}
           </Toolbar>
         </AppBar>
 
@@ -986,17 +1014,18 @@ export function BuyEditDialog({
               <Paper sx={{ p: { xs: 2, md: 3 } }}>
                 <Stack spacing={2}>
                   <Box>
-                    <Typography variant="h1">{working ? "Buy in Progress" : "Edit Buy Transaction"}</Typography>
+                    <Typography variant="h1">{working ? "Buy in Progress" : closed ? `${row && getSectionId(row) === 'cancelled' ? 'Cancelled' : 'Completed'} Buy` : "Edit Buy Transaction"}</Typography>
                     <Typography color="text.secondary" sx={{ mt: 1 }}>Entered by: {intakeStaffNames || 'Not recorded'}</Typography>
                     <Typography color="text.secondary">
-                      {working ? "Update pricing, notes, and progress for this buy. Changes are saved to the activity log." : "Changes are saved to the activity log. An edit reason is optional."}
+                      {closed ? 'Reopen this buy to make changes. Its payment history will remain intact.' : working ? "Update pricing, notes, and progress for this buy. Changes are saved to the activity log." : "Changes are saved to the activity log. An edit reason is optional."}
                     </Typography>
                   </Box>
 
                   {saveError ? <Alert severity="error">{saveError}</Alert> : null}
                   {row ? <LootBuyPhotos transactionId={row.id} legacyPhotos={row.photo_urls} /> : null}
+                  {row && <BuyWorkflowActions buy={row} intakeStaffNames={intakeStaffNames} disabled={saving || isEditDirty} onChanged={onSaved} showPricingShortcut={false} paymentContainer={paymentContainer} />}
 
-                  {!working && <TextField
+                  {!working && !closed && <TextField
                     label="Reason for editing (optional)"
                     value={editForm.edit_reason}
                     onChange={(event) =>
@@ -1016,6 +1045,7 @@ export function BuyEditDialog({
                   <Stack direction={{ xs: "column", md: "row" }} spacing={2}>
                     <TextField
                       label="Customer name"
+                      disabled={closed || saving}
                       value={editForm.customer_name}
                       onChange={(event) =>
                         updateEditForm("customer_name", event.target.value)
@@ -1024,6 +1054,7 @@ export function BuyEditDialog({
                     />
                     <TextField
                       label="Phone"
+                      disabled={closed || saving}
                       type="tel"
                       value={formatPhone(editForm.customer_phone)}
                       onChange={(event) =>
@@ -1041,6 +1072,7 @@ export function BuyEditDialog({
                   <Stack direction={{ xs: "column", md: "row" }} spacing={2}>
                     <TextField
                       label="Transaction date"
+                      disabled={closed || saving}
                       type="date"
                       value={editForm.transaction_date}
                       onChange={(event) =>
@@ -1052,7 +1084,7 @@ export function BuyEditDialog({
                     <BuyTypeSelect categories={categories}
                       value={editForm.buy_items.map((item) => `${item.category_id}:${item.format}`)}
                       legacyLabel={editForm.buy_items.length ? '' : editForm.buy_type}
-                      disabled={saving || Boolean(categoryError)}
+                      disabled={closed || saving || Boolean(categoryError)}
                       onChange={(values) => {
                         const selected = buyTypeOptions(categories).filter((option) => values.includes(option.value));
                         setEditForm((previous) => previous ? { ...previous,
@@ -1062,13 +1094,25 @@ export function BuyEditDialog({
                       }} />
                   </Stack>
                   {categoryError && <Alert severity="error">{categoryError}</Alert>}
+                  <Stack direction={{ xs: 'column', md: 'row' }} spacing={2}>
+                    <TextField label="Number of items" type="number" value={editForm.number_of_items} disabled={closed || saving}
+                      onChange={(event) => updateEditForm('number_of_items',event.target.value)}
+                      error={!isValidBuyItemCount(editForm.number_of_items)}
+                      helperText={!isValidBuyItemCount(editForm.number_of_items) ? 'Enter a whole number greater than zero.' : 'Total items accepted at intake, including singles and sealed products.'}
+                      slotProps={{ htmlInput: { min: 1, max: 2147483647, step: 1 } }} fullWidth />
+                    <TextField label="Container" value={editForm.container} disabled={closed || saving}
+                      onChange={(event) => updateEditForm('container',event.target.value)}
+                      slotProps={{ htmlInput: { maxLength: 200 } }} helperText="The container the customer dropped off." fullWidth />
+                  </Stack>
 
-                  <BuyOfferFields key={row?.id} disabled={saving}
+                  <BuyOfferFields key={row?.id} disabled={closed || saving}
                     values={{ singlesMarket: editForm.appraised_value, singlesOffer: editForm.cash_offer, bulkMarket: editForm.bulk_appraised_value, bulkOffer: editForm.bulk_cash_offer }}
                     onChange={(values) => setEditForm((previous) => previous ? { ...previous, appraised_value: values.singlesMarket, cash_offer: values.singlesOffer, bulk_appraised_value: values.bulkMarket, bulk_cash_offer: values.bulkOffer } : previous)} />
 
+                  <div ref={setPaymentContainer} />
                   <TextField
                     label="Notes"
+                    disabled={closed || saving}
                     value={editForm.notes}
                     onChange={(event) => updateEditForm("notes", event.target.value)}
                     multiline
@@ -1078,82 +1122,17 @@ export function BuyEditDialog({
                 </Stack>
               </Paper>
 
-              {!working && <Paper sx={{ p: { xs: 2, md: 3 } }}>
-                <Stack spacing={2}>
-                  <Typography variant="h2">Status</Typography>
-                  <Stack direction={{ xs: "column", md: "row" }} spacing={2}>
-                    <TextField
-                      select
-                      label="Contact status"
-                      value={editForm.contact_status}
-                      onChange={(event) =>
-                        updateEditForm(
-                          "contact_status",
-                          event.target
-                            .value as LootBuyLogRecord["contact_status"]
-                        )
-                      }
-                      fullWidth
-                    >
-                      <MenuItem value="not_contacted">Not contacted</MenuItem>
-                      <MenuItem value="contacted_awaiting_pickup">
-                        Contacted, awaiting pickup
-                      </MenuItem>
-                      <MenuItem value="no_answer">No answer</MenuItem>
-                      <MenuItem value="picked_up">Picked up</MenuItem>
-                    </TextField>
-
-                    <TextField
-                      select
-                      label="Customer decision"
-                      value={editForm.customer_decision}
-                      onChange={(event) =>
-                        updateEditForm(
-                          "customer_decision",
-                          event.target.value as BuyEditForm["customer_decision"]
-                        )
-                      }
-                      fullWidth
-                    >
-                      <MenuItem value="">Pending</MenuItem>
-                      <MenuItem value="accepted">Accepted</MenuItem>
-                      <MenuItem value="declined">Declined</MenuItem>
-                    </TextField>
-                  </Stack>
-
-                  <Stack direction={{ xs: "column", sm: "row" }} spacing={2}>
-                    <FormControlLabel
-                      control={
-                        <Switch
-                          checked={editForm.is_in_progress}
-                          onChange={(event) =>
-                            updateEditForm("is_in_progress", event.target.checked)
-                          }
-                        />
-                      }
-                      label="In progress"
-                    />
-                    <FormControlLabel
-                      control={
-                        <Switch
-                          checked={editForm.cash_ready}
-                          onChange={(event) =>
-                            updateEditForm("cash_ready", event.target.checked)
-                          }
-                        />
-                      }
-                      label="Cash ready"
-                    />
-                  </Stack>
-                </Stack>
-              </Paper>}
-              {working && <Button fullWidth variant="contained" startIcon={<CheckCircleIcon />} disabled={saving} onClick={() => requestSaveEdit(true)}>Pricing Complete - Ready for Cash</Button>}
-              {row && <BuyActivityHistory buyId={row.id} customerId={row.customer_id} revision={row} />}
+              {working && <Stack role="group" aria-label="Pricing actions" direction={{ xs: 'column', sm: 'row' }} spacing={1.5}>
+                <Button fullWidth variant="outlined" startIcon={<SaveIcon />} disabled={saving} onClick={() => requestSaveEdit()}>{saving ? 'Saving...' : 'Save Progress'}</Button>
+                <Button fullWidth variant="contained" startIcon={<CheckCircleIcon />} disabled={saving} onClick={() => requestSaveEdit(true)}>Pricing Complete - Ready for Cash</Button>
+              </Stack>}
+              {working && <Button fullWidth variant="outlined" disabled={saving} onClick={() => requestSaveEdit(true, true)}>Finish Pricing & Prepare Payment</Button>}
             </Stack>
           </Container>
         ) : null}
       </Dialog>
 
+      {fundingBuy && <LootPaymentDialog buy={fundingBuy} mode="prepare" actorLabel={actorLabel || 'Employee'} onClose={() => { setFundingBuy(null); void onSaved(); }} onComplete={() => { setFundingBuy(null); void onSaved(); }} />}
       <Dialog
         open={discardConfirmOpen}
         onClose={() => setDiscardConfirmOpen(false)}

@@ -20,11 +20,12 @@ import "./pages/passwordCallback";
 import AdminControlsPage from "./pages/AdminControlsPage";
 import LootNewBuyEntryPage from "./pages/LootNewBuyEntryPage";
 import LootBuyLogPage from "./pages/LootBuyLogPage";
+import LootBuyDetailPage from './pages/LootBuyDetailPage';
 import LootCompletedBuysPage from "./pages/LootCompletedBuysPage";
 import LootCustomersPage from "./pages/LootCustomersPage";
 import LootDashboardPage from "./pages/LootDashboardPage";
 import LootAwaitingPickupPage from "./pages/LootAwaitingPickupPage";
-import LootSafeCashLogPage from "./pages/LootSafeCashLogPage";
+import LootSafeCashLogPage, { LinkedBuyCashLogPage } from "./pages/LootSafeCashLogPage";
 import LootActivityLogPage from "./pages/LootActivityLogPage";
 import LootWorkInProgressPage from "./pages/LootWorkInProgressPage";
 import LootBuyWorkspacePage from "./pages/LootBuyWorkspacePage";
@@ -166,6 +167,11 @@ const lootInProgressLogRoute = createRoute({
   path: "/loot-tracker/BuyLog/InProgress",
   component: () => <LootBuyLogPage sectionId="in_progress" />,
 });
+const lootCancelledRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/loot-tracker/BuyLog/Cancelled",
+  component: () => <LootBuyLogPage sectionId="cancelled" />,
+});
 
 const lootBuyWorkspaceRoute = createRoute({
   getParentRoute: () => rootRoute,
@@ -176,13 +182,13 @@ const lootBuyWorkspaceRoute = createRoute({
 const lootNeedsPaymentRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/loot-tracker/BuyLog/NeedsPayment",
-  component: () => <LootAwaitingPickupPage stage="needs_payment" />,
+  component: () => <LootBuyLogPage sectionId="needs_payment" />,
 });
 
 const lootReadyForPickupRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/loot-tracker/BuyLog/ReadyForPickup",
-  component: () => <LootAwaitingPickupPage stage="ready_for_pickup" />,
+  component: () => <LootBuyLogPage sectionId="ready_for_pickup" />,
 });
 
 const lootCustomersRoute = createRoute({
@@ -207,6 +213,17 @@ const lootCompletedBuysRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/loot-tracker/CompletedBuys",
   component: LootCompletedBuysPage,
+});
+const lootBuyCashLogRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/loot-tracker/SafeCashLog/Buy/$buyId',
+  component: LinkedBuyCashLogPage,
+});
+const lootBuyDetailRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/loot-tracker/BuyLog/Entry/$buyId',
+  validateSearch: (search: Record<string, unknown>): { from?: 'cash-log' } => ({ from: search.from === 'cash-log' ? 'cash-log' : undefined }),
+  component: LootBuyDetailPage,
 });
 
 const lootActivityLogRoute = createRoute({
@@ -246,6 +263,7 @@ const routeTree = rootRoute.addChildren([
   lootNotStartedRoute,
   lootInProgressLogRoute,
   lootNeedsPaymentRoute,
+  lootCancelledRoute,
   lootReadyForPickupRoute,
   lootCompletedBuysRoute,
   lootWorkInProgressRoute,
@@ -253,6 +271,8 @@ const routeTree = rootRoute.addChildren([
   lootCustomersRoute,
   lootAwaitingPickupRoute,
   lootSafeCashLogRoute,
+  lootBuyCashLogRoute,
+  lootBuyDetailRoute,
   lootActivityLogRoute,
   lootLegacyRedirectRoute,
 ]);

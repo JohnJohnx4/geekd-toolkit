@@ -14,7 +14,7 @@ begin
   insert into auth.users(id, email) values(employee, employee::text || '@audit-test.invalid');
   insert into public.loot_staff_profiles(id, user_id, display_name, role) values(staff, employee, 'Audit Test Employee', 'staff');
   insert into auth.users(id, email) values(cash_employee, cash_employee::text || '@audit-test.invalid'), (pickup_employee, pickup_employee::text || '@audit-test.invalid');
-  insert into public.loot_staff_profiles(user_id, display_name, role) values(cash_employee, 'Audit Cash Employee', 'staff'), (pickup_employee, 'Audit Pickup Employee', 'staff');
+  insert into public.loot_staff_profiles(user_id, display_name, role) values(cash_employee, 'Audit Cash Employee', 'card_supervisor'), (pickup_employee, 'Audit Pickup Employee', 'staff');
   perform set_config('request.jwt.claims', jsonb_build_object('sub', employee, 'role', 'authenticated')::text, true);
   insert into public.loot_customers(id, name, phone, government_id_number)
     values(seller, 'Audit Fixture', 'PRIVATE_PHONE', 'PRIVATE_LICENSE');

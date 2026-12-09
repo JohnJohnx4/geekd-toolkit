@@ -20,6 +20,8 @@ import NotificationsActiveIcon from "@mui/icons-material/NotificationsActive";
 import { useEmployeeAuth } from "../hooks/useEmployeeAuth";
 import { BuyOfferFields } from "../components/BuyOfferFields";
 import { BuyActivityHistory } from "../components/BuyActivityHistory";
+import { BuyParticipants } from '../components/BuyParticipants';
+import { BuyIntakeSummary } from '../components/BuyIntakeSummary';
 import {
   completeLootBuyPricing,
   fetchLootBuyLog,
@@ -107,6 +109,8 @@ function ProgressCard({
               {formatPhone(row.customer_phone)} | {row.buy_type} | Submitted{" "}
               {formatDate(row.transaction_date)}
             </Typography>
+            <BuyParticipants buyId={row.id} revision={row} />
+            <BuyIntakeSummary buy={row} />
           </Box>
           <Stack direction="row" spacing={1} flexWrap="wrap" justifyContent="flex-end">
             <Button
