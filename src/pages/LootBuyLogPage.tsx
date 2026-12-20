@@ -316,7 +316,7 @@ const getChangeSummary = (
   return changes;
 };
 
-export default function LootBuyLogPage({ completedOnly = false, sectionId }: { completedOnly?: boolean; sectionId?: BuyLogSectionId }) {
+export default function LootBuyLogPage({ completedOnly = false, sectionId, requestedBuyId, onRequestedBuyClosed }: { completedOnly?: boolean; sectionId?: BuyLogSectionId; requestedBuyId?: string; onRequestedBuyClosed?: () => void }) {
   const [view, setView] = useState<"table" | "cards">("cards");
   const [search, setSearch] = useState("");
   const [typeFilter, setTypeFilter] = useState("");
@@ -370,6 +370,16 @@ export default function LootBuyLogPage({ completedOnly = false, sectionId }: { c
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [editRow, setEditRow] = useState<LootBuyLogRecord | null>(null);
+  useEffect(() => {
+    if (!requestedBuyId) return;
+    let active = true;
+    fetchLootBuyLogRecord(requestedBuyId).then((buy) => {
+      if (active) setEditRow(buy);
+    }).catch((cause) => {
+      if (active) setError(cause instanceof Error ? cause.message : 'Unable to open this buy.');
+    });
+    return () => { active = false; };
+  }, [requestedBuyId]);
   const [paymentRow, setPaymentRow] = useState<LootBuyLogRecord | null>(null);
   const isCardSupervisorView = profile?.role === "card_supervisor";
   const rowsBySection = useMemo(() => {
@@ -462,6 +472,7 @@ export default function LootBuyLogPage({ completedOnly = false, sectionId }: { c
 
   const closeEditDialog = () => {
     setEditRow(null);
+    if (requestedBuyId) onRequestedBuyClosed?.();
   };
 
   return (

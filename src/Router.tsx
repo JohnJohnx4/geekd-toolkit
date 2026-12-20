@@ -28,7 +28,7 @@ import LootAwaitingPickupPage from "./pages/LootAwaitingPickupPage";
 import LootSafeCashLogPage, { LinkedBuyCashLogPage } from "./pages/LootSafeCashLogPage";
 import LootActivityLogPage from "./pages/LootActivityLogPage";
 import LootWorkInProgressPage from "./pages/LootWorkInProgressPage";
-import LootBuyWorkspacePage from "./pages/LootBuyWorkspacePage";
+import { LootInProgressPage, LootPricingWorkspaceRedirect } from "./pages/LootInProgressPage";
 import LootCustomerPortalPage from "./pages/LootCustomerPortalPage";
 import LootLegacyRedirectPage from "./pages/LootLegacyRedirectPage";
 
@@ -165,7 +165,8 @@ const lootNotStartedRoute = createRoute({
 const lootInProgressLogRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/loot-tracker/BuyLog/InProgress",
-  component: () => <LootBuyLogPage sectionId="in_progress" />,
+  validateSearch: (search: Record<string, unknown>): { buyId?: string } => ({ buyId: typeof search.buyId === 'string' && search.buyId.length <= 100 ? search.buyId : undefined }),
+  component: LootInProgressPage,
 });
 const lootCancelledRoute = createRoute({
   getParentRoute: () => rootRoute,
@@ -176,7 +177,7 @@ const lootCancelledRoute = createRoute({
 const lootBuyWorkspaceRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/loot-tracker/WorkInProgress/$buyId",
-  component: LootBuyWorkspacePage,
+  component: LootPricingWorkspaceRedirect,
 });
 
 const lootNeedsPaymentRoute = createRoute({

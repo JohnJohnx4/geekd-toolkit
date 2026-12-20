@@ -22,6 +22,13 @@ const row = {
 } as unknown as LootBuyLogRecord;
 
 describe("buy stage entry points", () => {
+  it('opens the requested buy in the In Progress modal even outside the loaded list', async () => {
+    mocks.fetch.mockResolvedValue([]);
+    mocks.fetchOne.mockResolvedValue({ ...row, is_in_progress: true });
+    render(<LootBuyLogPage sectionId="in_progress" requestedBuyId="buy" />);
+    expect(await screen.findByRole('heading', { name: 'Buy in Progress', level: 1 })).toBeInTheDocument();
+    expect(mocks.fetchOne).toHaveBeenCalledWith('buy');
+  });
   beforeEach(() => { vi.clearAllMocks(); sessionStorage.clear(); mocks.fetch.mockResolvedValue([row]); });
   it.each(["cards", "table"])("starts an unstarted buy before opening it (%s)", async (view) => {
     const user = userEvent.setup();

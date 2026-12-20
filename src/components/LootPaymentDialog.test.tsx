@@ -62,7 +62,8 @@ describe('payment preparation and collection', () => {
   it('defaults a $500 buy to check rather than cash', async () => {
     render(<LootPaymentDialog buy={{ ...buy, total_cash_offer: 500 }} mode="prepare" actorLabel="Sup" onClose={vi.fn()} onComplete={vi.fn()} />);
     expect(await screen.findByLabelText('Check number')).toBeInTheDocument();
-    expect(screen.getByLabelText('Cash amount')).toHaveValue(null);
+    expect(screen.queryByLabelText('Cash amount')).not.toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: 'Check' })).toHaveAttribute('aria-selected', 'true');
     expect(screen.getByText('Suggested payment: check ($500 or more).')).toBeInTheDocument();
     expect(screen.getByLabelText('Check amount')).toHaveValue(500);
   });
@@ -72,6 +73,49 @@ describe('payment preparation and collection', () => {
     await user.click(await screen.findByRole('button', { name: 'Pull cash and save payment' }));
     await waitFor(() => expect(mocks.prepare).toHaveBeenCalledWith('buy',100,[],'Sup'));
     expect(mocks.complete).not.toHaveBeenCalled();
+  });
+  it('shows only cash fields for cash and check fields for check', async () => {
+    render(<LootPaymentDialog buy={buy} mode="prepare" actorLabel="Sup" onClose={vi.fn()} onComplete={vi.fn()} />);
+    const user = userEvent.setup();
+    expect(await screen.findByLabelText('Cash amount')).toHaveValue(100);
+    expect(screen.getByRole('tab', { name: 'Cash' })).toHaveAttribute('aria-selected', 'true');
+    expect(screen.queryByRole('button', { name: 'Add check' })).not.toBeInTheDocument();
+    await user.click(screen.getByRole('tab', { name: 'Check' }));
+    expect(screen.queryByLabelText('Cash amount')).not.toBeInTheDocument();
+    expect(screen.getByLabelText('Check amount')).toHaveValue(100);
+    await user.click(screen.getByLabelText('Check number')); await user.paste('1234');
+    await user.click(screen.getByRole('button', { name: 'Save prepared payment' }));
+    await waitFor(() => expect(mocks.prepare).toHaveBeenCalledWith('buy', 0, [{ check_number: '1234', amount: 100 }], 'Sup'));
+  });
+  it('prepares a mixed payout and balances the check against the cash amount', async () => {
+    render(<LootPaymentDialog buy={buy} mode="prepare" actorLabel="Sup" onClose={vi.fn()} onComplete={vi.fn()} />);
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('tab', { name: 'Mixed' }));
+    await user.click(screen.getByLabelText('Cash amount')); await user.paste('40');
+    expect(screen.getByLabelText('Check amount')).toHaveValue(60);
+    await user.click(screen.getByLabelText('Check number')); await user.paste('5678');
+    await user.click(screen.getByRole('button', { name: 'Pull cash and save payment' }));
+    await waitFor(() => expect(mocks.prepare).toHaveBeenCalledWith('buy', 40, [{ check_number: '5678', amount: 60 }], 'Sup'));
+  });
+  it('clears unsubmitted check details when switching back to cash', async () => {
+    render(<LootPaymentDialog buy={buy} mode="prepare" actorLabel="Sup" onClose={vi.fn()} onComplete={vi.fn()} />);
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('tab', { name: 'Check' }));
+    await user.click(screen.getByLabelText('Check number')); await user.paste('unused');
+    await user.click(screen.getByRole('tab', { name: 'Cash' }));
+    expect(screen.queryByLabelText('Check number')).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Pull cash and save payment' }));
+    await waitFor(() => expect(mocks.prepare).toHaveBeenCalledWith('buy', 100, [], 'Sup'));
+  });
+  it('preserves recorded cash and checks and disables incompatible payment methods', async () => {
+    mocks.summary.mockResolvedValue({ cash_amount: 40, checks: [{ id: 'check', check_number: 'existing', amount: 60, status: 'prepared' }] });
+    render(<LootPaymentDialog buy={buy} mode="prepare" actorLabel="Sup" onClose={vi.fn()} onComplete={vi.fn()} />);
+    expect(await screen.findByText('Linked check #existing: $60.00 (prepared)')).toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: 'Mixed' })).toHaveAttribute('aria-selected', 'true');
+    expect(screen.getByRole('tab', { name: 'Cash' })).toBeDisabled();
+    expect(screen.getByRole('tab', { name: 'Check' })).toBeDisabled();
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Save prepared payment' }));
+    await waitFor(() => expect(mocks.prepare).toHaveBeenCalledWith('buy', 40, [], 'Sup'));
   });
   it('requires handover confirmation and reuses the already prepared cash', async () => {
     mocks.summary.mockResolvedValue({ cash_amount: 100, checks: [] });

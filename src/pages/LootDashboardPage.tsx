@@ -255,7 +255,7 @@ export default function LootDashboardPage() {
       });
       setMessage(`${row.customer_name}'s buy has been started.`);
       await loadRows();
-      navigate({ to: `/loot-tracker/WorkInProgress/${row.id}` });
+      navigate({ to: '/loot-tracker/BuyLog/InProgress', search: { buyId: row.id } });
     } catch (startError) {
       setError(
         startError instanceof Error

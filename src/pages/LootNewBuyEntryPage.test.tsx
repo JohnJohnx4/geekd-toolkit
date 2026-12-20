@@ -2,13 +2,14 @@ import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import LootNewBuyEntryPage from "./LootNewBuyEntryPage";
-const mocks = vi.hoisted(() => ({ create: vi.fn(), photos: vi.fn(), summary: vi.fn() }));
+const mocks = vi.hoisted(() => ({ create: vi.fn(), photos: vi.fn(), summary: vi.fn(), navigate: vi.fn(), assign: vi.fn() }));
 
-vi.mock("@tanstack/react-router", () => ({ useNavigate: () => vi.fn() }));
+vi.mock("@tanstack/react-router", () => ({ useNavigate: () => mocks.navigate }));
 vi.mock("../hooks/useEmployeeAuth", () => ({ useEmployeeAuth: () => ({ profile: null }) }));
 vi.mock("../components/LootBuyPhotos", () => ({ BuyPhotoInput: () => null }));
 vi.mock("./reservationSupabase", () => ({
   createLootBuyEntry: mocks.create, saveLootBuyPhotos: mocks.photos, fetchLootBuyLogRecord: mocks.summary,
+  assignLootBuyForPricing: mocks.assign,
   fetchActiveLootBuyCategories: vi.fn().mockResolvedValue([
     { id: "pokemon", name: "Pokemon", is_active: true, is_buying: true },
     { id: "magic", name: "Magic: The Gathering", is_active: true, is_buying: true },
@@ -30,7 +31,10 @@ describe("buy intake product selection", () => {
     expect(await screen.findByText('Buy entry saved')).toBeInTheDocument();
     expect(mocks.create).toHaveBeenCalledWith(expect.objectContaining({ number_of_items: 12, container: 'Blue binder' }));
     expect(mocks.create.mock.calls[0][0].notes).not.toContain('Estimated card count');
-  });
+    await user.click(screen.getByRole('button', { name: 'Start pricing this buy' }));
+    await waitFor(() => expect(mocks.assign).toHaveBeenCalledWith(expect.objectContaining({ id: 'new-buy' }), expect.any(Object)));
+    expect(mocks.navigate).toHaveBeenCalledWith({ to: '/loot-tracker/BuyLog/InProgress', search: { buyId: 'new-buy' } });
+  }, 15000);
   it("uses two product columns with full-width game headings", async () => {
     const user = userEvent.setup();
     render(<LootNewBuyEntryPage />);

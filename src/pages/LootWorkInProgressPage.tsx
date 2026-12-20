@@ -119,7 +119,7 @@ function ProgressCard({
               onClick={() => onOpen(row)}
               disabled={saving}
             >
-              Open Workspace
+              Open Buy
             </Button>
             <Button
               variant="outlined"
@@ -343,7 +343,7 @@ export default function LootWorkInProgressPage() {
   };
 
   const openWorkspace = (row: LootBuyLogRecord) => {
-    navigate({ to: `/loot-tracker/WorkInProgress/${row.id}` });
+    navigate({ to: '/loot-tracker/BuyLog/InProgress', search: { buyId: row.id } });
   };
 
   return (

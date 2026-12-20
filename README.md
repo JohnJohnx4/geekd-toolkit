@@ -122,6 +122,27 @@ The Admin Controls screen can create/manage employee users when the server-only 
 
 ## Buy Workflow
 
+### Browser Regression Tests
+
+Run `npm run test:e2e` with Docker and local Supabase running. Use
+`npm run test:e2e:headed` to watch the browser. Google Chrome must be installed;
+`E2E_BROWSER_CHANNEL=msedge` selects installed Microsoft Edge instead.
+
+The suite starts its own dev server on port 5174 and refuses hosted Supabase URLs.
+It creates disposable Retail Staff and Card Supervisor accounts with generated
+passwords. Fixtures are removed after the run; existing accounts and buys are not reset.
+Docker access is required for local fixture setup and cleanup.
+
+Journeys cover new and existing sellers at $300 (cash) and $750 (check), exactly
+$500 (check), and a $750 mixed payout. Each exercises intake, supervisor pricing,
+payment preparation, and confirmed pickup through the browser, then verifies customer
+reuse, employee attribution, linked ledgers, collected checks, completion logs, and
+that pickup does not deduct cash or issue checks twice.
+
+Failure screenshots and traces are saved under `test-results/`, with an HTML report
+under `playwright-report/`. These artifacts are ignored by Git. Treat them as local
+test artifacts: traces can contain disposable test credentials and session data.
+
 Buy sections are Not Started, In Progress, Needs Cash / Check, Ready for Pickup,
 Completed, and Cancelled. Use the contextual buy actions instead of editing status flags.
 Card Supervisors, Managers, and Super Admins can start/resume pricing, prepare safe cash

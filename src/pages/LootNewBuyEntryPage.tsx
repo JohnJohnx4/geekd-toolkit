@@ -260,7 +260,7 @@ export default function LootNewBuyEntryPage() {
         staff_profile_id: profile?.staff_profile_id || null,
         actor_label: profile?.display_name || profile?.contact || null,
       });
-      navigate({ to: `/loot-tracker/WorkInProgress/${submittedBuy.id}` });
+      navigate({ to: '/loot-tracker/BuyLog/InProgress', search: { buyId: submittedBuy.id } });
     } catch (startError) {
       setError(
         startError instanceof Error

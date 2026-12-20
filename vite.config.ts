@@ -269,7 +269,7 @@ const createReservationUserDevPlugin = (env: Record<string, string>): Plugin => 
 
 export default defineConfig(({ mode, command }) => {
   const env = loadEnv(mode, process.cwd(), "");
-  const localBackend = command === "serve" && /^http:\/\/(127\.0\.0\.1|localhost):54321\/?$/.test(env.VITE_SUPABASE_URL || "");
+  const localBackend = command === "serve" && /^http:\/\/(127\.0\.0\.1|localhost):\d+\/?$/.test(env.VITE_SUPABASE_URL || "");
 
   return {
     ...(localBackend ? {
@@ -286,6 +286,7 @@ export default defineConfig(({ mode, command }) => {
     } : {}),
     plugins: [react(), createReservationUserDevPlugin(env)],
     test: {
+      include: ['src/**/*.test.{ts,tsx}'],
       css: true,
       environment: "jsdom",
       globals: true,
