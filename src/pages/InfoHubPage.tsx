@@ -387,7 +387,7 @@ export default function InfoHubPage() {
   return (
     <Container maxWidth="xl" sx={{ py: { xs: 3, md: 4 } }}>
       <Stack spacing={2.5}>
-        <Paper sx={{ p: { xs: 2, md: 3 } }}>
+        <Box sx={{ pb: 1 }}>
           <Stack
             direction={{ xs: "column", md: "row" }}
             spacing={2}
@@ -408,7 +408,7 @@ export default function InfoHubPage() {
               <Chip label={`${publishedCount} published`} variant="outlined" />
             </Stack>
           </Stack>
-        </Paper>
+        </Box>
 
         {message ? <Alert severity="success">{message}</Alert> : null}
         {error ? <Alert severity="error">{error}</Alert> : null}

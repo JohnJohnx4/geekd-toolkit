@@ -45,6 +45,8 @@ const scenarios = [
 
 for (const scenario of scenarios) {
   test(`${scenario.seller} seller: $${scenario.payout} ${scenario.method.toLowerCase()} through pickup`, async ({ page, browser }) => {
+    const viewport = { width: scenario.method === 'Mixed' ? 768 : scenario.seller === 'existing' ? 390 : 1440, height: 1100 };
+    await page.setViewportSize(viewport);
     let phone: string;
     do { phone = `202555${String(randomInt(0, 10000)).padStart(4, '0')}`; }
     while (fixtures.phones.includes(phone) || (await fixtures.rows('loot_customers', `phone=eq.${phone}&select=id`)).length);
@@ -71,21 +73,32 @@ for (const scenario of scenarios) {
       await page.getByRole('combobox', { name: /Buy Type/ }).click();
       await page.getByRole('option', { name: `${game} - Singles`, exact: true }).click();
       await page.keyboard.press('Escape');
-      await page.getByLabel('Number of items', { exact: true }).fill('20');
+      await expect(page.getByLabel('Number of items', { exact: true })).toHaveCount(0);
       await page.getByLabel('Container', { exact: true }).fill('E2E card box');
       await page.getByRole('textbox', { name: /notes/i }).fill('Automated lifecycle test');
-      await page.getByRole('button', { name: 'Save buy entry', exact: true }).click();
+      await page.getByRole('button', { name: 'Submit customer details', exact: true }).click();
+      await expect(page.getByRole('button', { name: 'Confirm intake and queue', exact: true })).toBeDisabled();
+      const png = await page.evaluate(() => {
+        const canvas=document.createElement('canvas');canvas.width=320;canvas.height=200;
+        const context=canvas.getContext('2d')!;context.fillStyle='#ffffff';context.fillRect(0,0,320,200);context.fillStyle='#00072a';context.font='20px Arial';context.fillText('E2E test cards',30,80);
+        return canvas.toDataURL('image/png').split(',')[1];
+      });
+      await page.locator('input[type=file][multiple]').setInputFiles({name:'test-cards.png',mimeType:'image/png',buffer:Buffer.from(png,'base64')});
+      await expect(page.getByAltText('Buy photo 1', {exact:true})).toBeVisible();
+      await page.getByLabel('I verified the customer details and received the cards.', {exact:true}).check();
+      await page.getByRole('button', { name: 'Confirm intake and queue', exact: true }).click();
       await expect(page.getByText('Buy entry saved', { exact: true })).toBeVisible();
     });
 
     const buy = await fixtures.buy(phone);
     if (existingId) expect(buy.customer_id).toBe(existingId);
-    expect(buy.number_of_items).toBe(20);
+    expect(buy.number_of_items).toBeNull();
     expect(buy.container).toBe('E2E card box');
     expect(buy.is_in_progress).toBe(false);
     expect(buy.pricing_completed_at).toBeNull();
 
-    const supervisorContext = await browser.newContext({ baseURL: 'http://127.0.0.1:5174', viewport: { width: 1440, height: 1100 } });
+    expect(await fixtures.rows('loot_buy_photos',`transaction_id=eq.${buy.id}&select=id`)).toHaveLength(1);
+    const supervisorContext = await browser.newContext({ baseURL: 'http://127.0.0.1:5174', viewport });
     try {
       await localOnly(supervisorContext);
       const work = await supervisorContext.newPage();
@@ -95,11 +108,32 @@ for (const scenario of scenarios) {
         await work.getByLabel('Search name or phone', { exact: true }).fill(phone);
         await work.getByRole('button', { name: `Start Buy for ${name}`, exact: true }).click();
         await expect(work.getByRole('heading', { name: 'Buy in Progress', exact: true })).toBeVisible();
-        await work.getByLabel('Singles market value', { exact: true }).fill('1500');
-        await work.getByLabel('Singles cash offer', { exact: true }).fill(String(scenario.payout));
+        await expect.poll(()=>work.getByAltText('Buy photo 1',{exact:true}).evaluate((image:HTMLImageElement)=>image.naturalWidth)).toBe(120);
+        await work.getByRole('button',{name:'Inspect buy photo 1',exact:true}).click();
+        await expect.poll(()=>work.getByAltText('Buy photo inspection').evaluate((image:HTMLImageElement)=>image.naturalWidth)).toBe(320);
+        await work.getByRole('button',{name:'Close photo',exact:true}).click();
+        await work.getByRole('button',{name:'Enable saved card calculator',exact:true}).click();
+        await work.getByRole('button',{name:'Add card',exact:true}).click();
+        await work.getByLabel('Card 1',{exact:true}).fill('E2E priced single');
+        await work.getByLabel('Unit market price',{exact:true}).fill('1500');
+        await work.getByRole('button',{name:'Add bulk group',exact:true}).click();
+        await work.getByLabel('Bulk group 1',{exact:true}).fill('E2E bulk');
+        await work.getByLabel('Unit market price',{exact:true}).last().fill('0.003');
+        await work.getByLabel('Quantity',{exact:true}).last().fill('1000');
+        await work.getByLabel('Singles cash offer', { exact: true }).fill(String(scenario.payout-1.5));
+        await work.getByLabel('Bulk cash offer',{exact:true}).fill('1.50');
+        await work.getByRole('button',{name:'Save Progress',exact:true}).click();
+        await work.getByRole('button',{name:'Confirm and Save',exact:true}).click();
+        await expect(work.getByRole('heading',{name:'Buy in Progress',exact:true})).not.toBeVisible();
+        await work.goto('/loot-tracker/BuyLog/InProgress');
+        await work.getByLabel('Search name or phone',{exact:true}).fill(phone);
+        await work.getByRole('button',{name:`Work on buy from ${name}`,exact:true}).click();
+        await expect(work.getByLabel('Card 1',{exact:true})).toHaveValue('E2E priced single');
+        await expect(work.getByLabel('Bulk market value',{exact:true})).toHaveValue(/^3(?:\.0+)?$/);
         await work.getByRole('button', { name: 'Pricing Complete - Ready for Cash', exact: true }).click();
         await expect(work.getByRole('dialog', { name: 'Complete pricing and send to cash?' })).toBeVisible();
         await work.getByRole('button', { name: 'Complete Pricing', exact: true }).click();
+        await work.getByRole('button',{name:'Return to queue',exact:true}).click();
         await expect.poll(async () => (await fixtures.buy(phone)).pricing_completed_at).not.toBeNull();
         expect(Number((await fixtures.buy(phone)).total_cash_offer)).toBe(scenario.payout);
         expect((await fixtures.buy(phone)).cash_ready).toBe(false);
@@ -134,6 +168,11 @@ for (const scenario of scenarios) {
       await test.step('Complete pickup without withdrawing or issuing payment twice', async () => {
         await work.goto('/loot-tracker/BuyLog/ReadyForPickup');
         await work.getByLabel('Search name or phone', { exact: true }).fill(phone);
+        const card=work.getByRole('article',{name:`Buy from ${name}`,exact:true});
+        await card.getByRole('button',{name:'Mark contacted',exact:true}).click();
+        await work.getByLabel(scenario.seller==='existing'?'Left a message':'Customer answered',{exact:true}).check();
+        await work.getByRole('button',{name:'Confirm contact',exact:true}).click();
+        await expect.poll(async()=>(await fixtures.buy(phone)).contact_status).toBe('contacted_awaiting_pickup');
         await work.getByRole('button', { name: `Open buy from ${name}`, exact: true }).click();
         await work.getByRole('button', { name: 'Complete Pickup', exact: true }).click();
         const pickup = work.getByRole('dialog', { name: `Complete pickup: ${name}`, exact: true });

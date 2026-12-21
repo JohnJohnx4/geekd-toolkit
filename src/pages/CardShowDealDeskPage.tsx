@@ -9,7 +9,7 @@ export default function CardShowDealDeskPage() {
       sx={{
         display: "block",
         width: "100%",
-        height: { xs: "calc(100dvh - 56px)", sm: "calc(100dvh - 64px)" },
+        height: "calc(100dvh - 72px)",
         border: 0,
       }}
     />

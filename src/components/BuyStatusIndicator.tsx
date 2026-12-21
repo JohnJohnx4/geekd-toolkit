@@ -29,7 +29,7 @@ export function BuyStatusIndicator({ stage, acceptedBy, actions }: { stage: BuyL
     <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5, mb: 1.25 }}>{section.description}</Typography>
     {!cancelled ? <>
       <Box role="progressbar" aria-label="Buy workflow stage" aria-valuemin={1} aria-valuemax={checkpoints.length} aria-valuenow={index + 1} aria-valuetext={`Stage ${index + 1} of ${checkpoints.length}: ${title}`} sx={{ display: 'grid', gridTemplateColumns: `repeat(${checkpoints.length}, minmax(0, 1fr))`, gap: 0.5 }}>
-        {checkpoints.map((checkpoint, step) => <Box aria-hidden="true" key={checkpoint.id} sx={{ height: 7, borderRadius: '2px', bgcolor: step <= index ? color : 'action.selected', opacity: step < index ? 0.5 : 1 }} />)}
+        {checkpoints.map((checkpoint, step) => <Box aria-hidden="true" key={checkpoint.id} sx={{ height: 7, borderRadius: '2px', bgcolor: step <= index ? 'secondary.main' : 'action.selected', opacity: step < index ? 0.5 : 1 }} />)}
       </Box>
       <Box component="ol" aria-label="Buy workflow" sx={{ display: 'grid', gridTemplateColumns: `repeat(${checkpoints.length}, minmax(0, 1fr))`, listStyle: 'none', p: 0, m: 0, mt: 1, gap: 0.5 }}>
         {checkpoints.map((checkpoint, step) => <Box component="li" key={checkpoint.id} aria-current={step === index ? 'step' : undefined} sx={{ fontSize: 11, textAlign: 'center', overflowWrap: 'anywhere', color: step === index ? color : 'text.secondary', fontWeight: step === index ? 700 : 400 }}>

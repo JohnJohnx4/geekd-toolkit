@@ -200,7 +200,7 @@ export default function AccountPage() {
   return (
     <Container maxWidth="lg" sx={{ py: { xs: 3, md: 5 } }}>
       <Stack spacing={2.5}>
-        <Paper sx={{ p: { xs: 2, md: 3 } }}>
+        <Box sx={{ pb: 1 }}>
           <Stack
             direction={{ xs: "column", sm: "row" }}
             spacing={2}
@@ -217,7 +217,7 @@ export default function AccountPage() {
               </Box>
             </Stack>
           </Stack>
-        </Paper>
+        </Box>
 
         {message ? <Alert severity="success">{message}</Alert> : null}
         {error ? <Alert severity="error">{error}</Alert> : null}

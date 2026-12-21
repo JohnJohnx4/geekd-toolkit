@@ -2,6 +2,12 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { fitPhoto, prepareBuyPhoto } from './buyPhotos';
 
 describe('buy photo processing', () => {
+  it('releases the temporary object URL when an image cannot be decoded',async()=>{
+    const revoke=vi.fn();vi.stubGlobal('URL',{createObjectURL:()=> 'blob:broken',revokeObjectURL:revoke});
+    vi.stubGlobal('Image',class{decode=async()=>{throw new Error('Corrupt image');};});
+    await expect(prepareBuyPhoto(new File(['broken'],'broken.jpg',{type:'image/jpeg'}))).rejects.toThrow('Corrupt image');
+    expect(revoke).toHaveBeenCalledExactlyOnceWith('blob:broken');
+  });
   afterEach(() => { vi.restoreAllMocks(); vi.unstubAllGlobals(); });
   it('produces two JPEG versions with the reference app compression settings', async () => {
     const revoke = vi.fn();

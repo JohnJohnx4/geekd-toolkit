@@ -286,6 +286,7 @@ export default defineConfig(({ mode, command }) => {
     } : {}),
     plugins: [react(), createReservationUserDevPlugin(env)],
     test: {
+      maxWorkers: 2,
       include: ['src/**/*.test.{ts,tsx}'],
       css: true,
       environment: "jsdom",

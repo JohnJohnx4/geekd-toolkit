@@ -1,9 +1,10 @@
-import { execFileSync, execSync } from 'node:child_process';
+import { execFileSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { request, type APIRequestContext } from '@playwright/test';
+import { loadEnv } from 'vite';
 
 export type Actor = { id: string; staffId: string; email: string; password: string };
-export type Buy = { id: string; customer_id: string; contact_status: string; customer_decision: string; cash_ready: boolean; is_in_progress: boolean; pricing_completed_at: string | null; total_cash_offer: number; number_of_items: number; container: string };
+export type Buy = { id: string; customer_id: string; contact_status: string; customer_decision: string; cash_ready: boolean; is_in_progress: boolean; pricing_completed_at: string | null; total_cash_offer: number; number_of_items: number | null; container: string };
 
 function sql(statement: string) {
   return execFileSync('docker', ['exec', '-i', 'supabase_db_geekd-toolkit', 'psql', '-U', 'postgres', '-d', 'postgres', '-At', '-v', 'ON_ERROR_STOP=1'], { input: statement, encoding: 'utf8' });
@@ -16,10 +17,12 @@ export class LocalFixtures {
   runId = randomUUID();
 
   async setup() {
-    const status = JSON.parse(execSync('npx --yes supabase@2.109.1 status -o json', { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }));
-    const url = new URL(status.API_URL);
+    const env = { ...loadEnv('development', process.cwd(), ''), ...process.env };
+    const url = new URL(env.SUPABASE_URL || env.VITE_SUPABASE_URL || 'http://invalid');
     if (url.protocol !== 'http:' || !['127.0.0.1', 'localhost'].includes(url.hostname)) throw new Error('Only local Supabase can be tested.');
-    this.api = await request.newContext({ baseURL: url.origin, extraHTTPHeaders: { apikey: status.SERVICE_ROLE_KEY, Authorization: `Bearer ${status.SERVICE_ROLE_KEY}` } });
+    const key = env.SUPABASE_SECRET_KEY;
+    if (!key) throw new Error('Local Supabase service credentials are required for disposable test fixtures.');
+    this.api = await request.newContext({ baseURL: url.origin, extraHTTPHeaders: { apikey: key, Authorization: `Bearer ${key}` } });
   }
 
   async rows<T>(table: string, query: string): Promise<T[]> {
@@ -66,10 +69,22 @@ export class LocalFixtures {
     if (this.phones.some((phone) => !/^202555\d{4}$/.test(phone))) throw new Error('Unsafe fixture phone.');
     const phones = this.phones.map((phone) => `'${phone}'`).join(',') || "''";
     const actors = this.actors.map((actor) => `'${actor.id}'`).join(',') || 'null';
+    const customerRows = await this.rows<{ id: string }>('loot_customers', `phone=in.(${this.phones.join(',') || 'none'})&name=like.E2E%20${this.runId}*&select=id`);
+    const buyRows = customerRows.length ? await this.rows<{ id: string }>('loot_buy_transactions', `customer_id=in.(${customerRows.map(row=>row.id).join(',')})&select=id`) : [];
+    const photos = buyRows.length ? await this.rows<{ image_path: string; thumbnail_path: string }>('loot_buy_photos', `transaction_id=in.(${buyRows.map(row=>row.id).join(',')})&select=image_path,thumbnail_path`) : [];
+    const prefixes = photos.flatMap(photo=>[photo.image_path,photo.thumbnail_path]);
+    if (prefixes.some(prefix=>!buyRows.some(buy=>prefix.startsWith(buy.id+'/')))) throw new Error('Unsafe photo cleanup path.');
+    if (prefixes.length) {
+      const response=await this.api.delete('/storage/v1/object/buy-transaction-images',{data:{prefixes}});
+      if(!response.ok()) throw new Error('Test photo cleanup failed.');
+    }
     sql(`begin;
       set local session_replication_role = replica;
       create temp table cleanup_customers as select id from public.loot_customers where phone in (${phones}) and name like 'E2E ${this.runId}%';
       create temp table cleanup_buys as select id from public.loot_buy_transactions where customer_id in (select id from cleanup_customers);
+      delete from public.loot_buy_completed_entries where buy_transaction_id in (select id from cleanup_buys);
+      delete from public.loot_buy_contact_attempts where buy_transaction_id in (select id from cleanup_buys);
+      delete from public.loot_buy_pricing_worksheets where buy_transaction_id in (select id from cleanup_buys);
       delete from public.loot_activity_events where buy_transaction_id in (select id from cleanup_buys) or customer_id in (select id from cleanup_customers) or actor_user_id in (${actors});
       delete from public.loot_safe_cash_entries where buy_transaction_id in (select id from cleanup_buys);
       delete from public.loot_check_entries where buy_transaction_id in (select id from cleanup_buys);

@@ -46,6 +46,7 @@ import {
 } from "./reservationSupabase";
 import { TCG_OPTIONS } from "./timerControllerUtils";
 import EmployeeAuthorityControls from "../components/EmployeeAuthorityControls";
+import BuyWorkflowSettings from "../components/BuyWorkflowSettings";
 
 const DEFAULT_NEW_USER_PASSWORD = "Geekd1234!";
 
@@ -495,7 +496,7 @@ export default function AdminControlsPage() {
   return (
     <Container maxWidth="lg" sx={{ py: { xs: 3, md: 5 } }}>
       <Stack spacing={2.5}>
-        <Paper sx={{ p: { xs: 2, md: 3 } }}>
+        <Box sx={{ pb: 1 }}>
           <Stack direction="row" spacing={1.5} alignItems="center">
             <AdminPanelSettingsIcon color="primary" sx={{ fontSize: 38 }} />
             <Box>
@@ -506,7 +507,7 @@ export default function AdminControlsPage() {
               </Typography>
             </Box>
           </Stack>
-        </Paper>
+        </Box>
 
         {message ? <Alert severity="success">{message}</Alert> : null}
         {error ? <Alert severity="error">{error}</Alert> : null}
@@ -523,7 +524,7 @@ export default function AdminControlsPage() {
           </Tabs>
         </Paper>
 
-        {adminTab === 2 ? <EmployeeAuthorityControls /> : null}
+        {adminTab === 2 ? <Stack spacing={4}><BuyWorkflowSettings /><EmployeeAuthorityControls /></Stack> : null}
         {adminTab === 0 ? (
           <Box
             sx={{

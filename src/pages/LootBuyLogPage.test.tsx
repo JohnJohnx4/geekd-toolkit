@@ -3,8 +3,10 @@ import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { BuyEditDialog } from './LootBuyLogPage';
 import type { LootBuyLogRecord } from './reservationSupabase';
+import { fetchBuyPricingWorksheet } from '../services/supabase/buyPricing';
 
 const mocks = vi.hoisted(() => ({ update: vi.fn(), one: vi.fn() }));
+vi.mock('../services/supabase/buyPricing', () => ({ fetchBuyPricingWorksheet: vi.fn().mockResolvedValue(null) }));
 vi.mock('./reservationSupabase', () => ({ updateLootBuyTransactionWithEvent: mocks.update,
   fetchLootBuyLogRecord: mocks.one,
   BUY_HISTORY_PAGE_SIZE: 30,
@@ -27,6 +29,19 @@ const buy = {
 } as unknown as LootBuyLogRecord;
 
 describe('working on an in-progress buy', () => {
+  it('saves individual card rows with the worksheet revision and calculated totals', async () => {
+    const user = userEvent.setup();
+    vi.mocked(fetchBuyPricingWorksheet).mockResolvedValueOnce({ singles: [{ id: 'card-1', name: 'Existing card', quantity: '1', unit_price: '100' }], bulk: [], revision: 2 });
+    render(<BuyEditDialog row={{ ...buy, appraised_value: 100, cash_offer: 60 }} actorLabel="Sup" onClose={vi.fn()} onSaved={vi.fn().mockResolvedValue(undefined)} />);
+    await user.click(await screen.findByRole('button', { name: 'Add card' }));
+    await user.type(screen.getByLabelText('Card 2'), 'New card');
+    await user.type(screen.getAllByLabelText('Unit market price')[1], '5');
+    expect(screen.getByLabelText('Singles market value')).toHaveValue(105);
+    expect(screen.getByLabelText('Singles market value')).toHaveAttribute('readonly');
+    await user.click(screen.getByRole('button', { name: 'Save Progress' }));
+    await user.click(await screen.findByRole('button', { name: 'Confirm and Save' }));
+    await waitFor(() => expect(mocks.update).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ appraised_value: 105, pricing_revision: 2, pricing_worksheet: expect.objectContaining({ singles: expect.arrayContaining([expect.objectContaining({ name: 'New card', unit_price: '5' })]) }) })));
+  });
   beforeEach(() => { vi.clearAllMocks(); mocks.update.mockResolvedValue(undefined); });
   it('loads, edits, and includes intake fields in the change summary and save', async () => {
     const user = userEvent.setup(); const onSaved = vi.fn().mockResolvedValue(undefined);
@@ -87,6 +102,7 @@ describe('working on an in-progress buy', () => {
       complete_pricing: true, is_in_progress: false, cash_ready: false, customer_decision: null,
       actor_label: 'Supervisor',
     })));
+    await user.click(await screen.findByRole('button', { name: 'Return to queue' }));
     expect(onSaved).toHaveBeenCalledOnce();
   });
   it('requires pricing totals before completing', async () => {

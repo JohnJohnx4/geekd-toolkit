@@ -484,11 +484,11 @@ function CustomerEditDialog({
               position: "sticky",
               top: 0,
               zIndex: 1,
-              bgcolor: "primary.main",
-              color: "primary.contrastText",
+              bgcolor: "background.paper",
+              color: "text.primary",
               px: 2,
               py: 1.5,
-              borderBottom: "1px solid rgba(255,255,255,0.12)",
+              borderBottom: "1px solid #e7e9f0",
             }}
           >
             <Stack direction="row" spacing={1.5} alignItems="center">
@@ -507,7 +507,7 @@ function CustomerEditDialog({
                 </Typography>
                 <Typography
                   variant="body2"
-                  sx={{ color: "rgba(255,255,255,0.7)" }}
+                  sx={{ color: "text.secondary" }}
                   noWrap
                 >
                   {customer?.name || "Customer"}
@@ -543,7 +543,7 @@ function CustomerEditDialog({
                     }}>Link account</Button>
                   </Stack>
                 </Paper>
-                <Paper sx={{ p: { xs: 2, md: 2.5 } }}>
+                <Box sx={{ pb: 1 }}>
                   <Stack spacing={1}>
                     <Typography variant="h1">Edit Customer</Typography>
                     <Typography color="text.secondary">
@@ -551,7 +551,7 @@ function CustomerEditDialog({
                     </Typography>
                     {saveError ? <Alert severity="error">{saveError}</Alert> : null}
                   </Stack>
-                </Paper>
+                </Box>
 
                 <Paper sx={{ p: { xs: 2, md: 2.5 } }}>
                   <Stack spacing={2}>

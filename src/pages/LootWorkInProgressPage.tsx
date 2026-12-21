@@ -350,7 +350,7 @@ export default function LootWorkInProgressPage() {
     <Box sx={{ minHeight: "100vh", bgcolor: "background.default" }}>
       <Container maxWidth="xl" sx={{ py: { xs: 2.5, md: 4 } }}>
         <Stack spacing={3}>
-          <Paper sx={{ p: { xs: 2, md: 3 } }}>
+          <Box sx={{ pb: 1 }}>
             <Stack
               direction={{ xs: "column", md: "row" }}
               spacing={2}
@@ -368,7 +368,7 @@ export default function LootWorkInProgressPage() {
               </Stack>
               <Chip label={`${assignedRows.length} active`} color="primary" />
             </Stack>
-          </Paper>
+          </Box>
 
           {error ? <Alert severity="error">{error}</Alert> : null}
           {message ? <Alert severity="success">{message}</Alert> : null}

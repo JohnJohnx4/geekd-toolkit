@@ -9,12 +9,13 @@ import PhoneIcon from '@mui/icons-material/Phone';
 import PhoneMissedIcon from '@mui/icons-material/PhoneMissed';
 import CancelOutlinedIcon from '@mui/icons-material/CancelOutlined';
 import { useEmployeeAuth } from '../hooks/useEmployeeAuth';
-import { fetchBuyPaymentSummary, fetchLootBuyAcceptedBy, fetchLootBuyLogRecord, retainCollectedBuyPayment, returnBuyPayment, transitionLootBuy, updateLootPickupWorkflow, type BuyPaymentSummary, type BuyWorkflowAction, type LootBuyLogRecord } from '../pages/reservationSupabase';
+import { fetchBuyPaymentSummary, fetchLootBuyAcceptedBy, fetchLootBuyLogRecord, retainCollectedBuyPayment, returnBuyPayment, transitionLootBuy, type BuyPaymentSummary, type BuyWorkflowAction, type LootBuyLogRecord } from '../pages/reservationSupabase';
 import { getBuyStage } from '../utils/buyStages';
 import { BuyStatusIndicator } from './BuyStatusIndicator';
 import { BuyParticipants } from './BuyParticipants';
 import { BuyActivityHistory } from './BuyActivityHistory';
 import LootPaymentDialog from './LootPaymentDialog';
+import { BuyContactDialog } from './BuyContactDialog';
 
 export function BuyWorkflowActions({ buy, disabled = false, onChanged, showPricingShortcut = true, intakeStaffNames, paymentContainer }: { buy: LootBuyLogRecord; disabled?: boolean; onChanged: () => void | Promise<void>; showPricingShortcut?: boolean; intakeStaffNames?: string; paymentContainer?: HTMLElement | null }) {
   const navigate = useNavigate();
@@ -32,6 +33,7 @@ export function BuyWorkflowActions({ buy, disabled = false, onChanged, showPrici
   const [payment, setPayment] = useState<{ buy: LootBuyLogRecord; mode: 'prepare' | 'complete' } | null>(null);
   const [menuAnchor, setMenuAnchor] = useState<HTMLElement | null>(null);
   const [historyOpen, setHistoryOpen] = useState(false);
+  const [contactOpen, setContactOpen] = useState(false);
   const menuId = useId();
   const menuButtonId = useId();
   const staffKey = JSON.stringify(buy.accepted_by_staff_ids || []);
@@ -77,7 +79,8 @@ export function BuyWorkflowActions({ buy, disabled = false, onChanged, showPrici
         catch (cause) { setError(cause instanceof Error ? cause.message : 'Unable to finish pricing.'); } finally { setBusy(false); }
       }}>Finish Pricing & Prepare Payment</Button>}
       {canManage && ['needs_payment','ready_for_pickup'].includes(stage) && <Button disabled={blocked || !summary} variant="contained" onClick={() => Number(summary?.cash_amount) > 0 ? request('return_payment') : setPayment({ buy, mode: 'prepare' })}>{Number(summary?.cash_amount) > 0 ? summary?.checks.length ? 'Return Cash / Checks' : 'Return Cash' : 'Pull Cash from Safe / Prepare Check'}</Button>}
-      {(stage === 'ready_for_pickup' || stage === 'needs_payment' && canManage) && <Button disabled={blocked} variant="outlined" onClick={() => setPayment({ buy, mode: 'complete' })}>Complete Pickup</Button>}
+      {stage === 'ready_for_pickup' && <Button disabled={blocked} variant="outlined" onClick={() => setContactOpen(true)}>Mark contacted</Button>}
+      {(stage === 'ready_for_pickup' || stage === 'needs_payment' && canManage) && <Button disabled={blocked || buy.contact_status !== 'contacted_awaiting_pickup'} variant="outlined" onClick={() => setPayment({ buy, mode: 'complete' })}>Complete Pickup</Button>}
       {canManage && summary?.reconciliation_required && stage === 'needs_payment' && <Button disabled={blocked} variant="outlined" onClick={() => request('retain_payment')}>Finalize Correction - No New Payment</Button>}
     </Stack>}
     </Stack>)}
@@ -85,8 +88,8 @@ export function BuyWorkflowActions({ buy, disabled = false, onChanged, showPrici
       <MenuItem onClick={() => { setMenuAnchor(null); setHistoryOpen(true); }}><ListItemIcon><HistoryIcon fontSize="small" /></ListItemIcon>Buy History - Logs</MenuItem>
       <MenuItem disabled={blocked} onClick={openCashLog}>Linked Cash Log</MenuItem>
       {!closed && <Divider />}
-      {!closed && <MenuItem disabled={blocked} onClick={() => { setMenuAnchor(null); void run(() => updateLootPickupWorkflow(buy,{ contact_status: 'contacted_awaiting_pickup' },{ action: 'customer_called', description: 'Customer called', actor_label: actor })); }}><ListItemIcon><PhoneIcon fontSize="small" /></ListItemIcon>Mark Called</MenuItem>}
-      {!closed && <MenuItem disabled={blocked} onClick={() => { setMenuAnchor(null); void run(() => updateLootPickupWorkflow(buy,{ contact_status: 'no_answer' },{ action: 'customer_no_answer', description: 'Customer did not answer', actor_label: actor })); }}><ListItemIcon><PhoneMissedIcon fontSize="small" /></ListItemIcon>No Answer</MenuItem>}
+      {!closed && <MenuItem disabled={blocked || stage !== 'ready_for_pickup'} onClick={() => { setMenuAnchor(null); setContactOpen(true); }}><ListItemIcon><PhoneIcon fontSize="small" /></ListItemIcon>Mark Called</MenuItem>}
+      {!closed && <MenuItem disabled={blocked || stage !== 'ready_for_pickup'} onClick={() => { setMenuAnchor(null); setContactOpen(true); }}><ListItemIcon><PhoneMissedIcon fontSize="small" /></ListItemIcon>No Answer</MenuItem>}
       {canManage && ['needs_payment','ready_for_pickup'].includes(stage) && <MenuItem disabled={blocked} onClick={() => request('resume')}>Resume Pricing / Revise Offer</MenuItem>}
       {canManage && closed && <MenuItem disabled={blocked} onClick={() => request('reopen')}>Reopen Buy</MenuItem>}
       {canManage && stage !== 'completed' && funded && <MenuItem disabled={blocked} onClick={() => request('return_payment')}>Reconcile / Return Payment</MenuItem>}
@@ -99,6 +102,7 @@ export function BuyWorkflowActions({ buy, disabled = false, onChanged, showPrici
       <DialogContent sx={{ pt: 2 }}>{historyOpen && <BuyActivityHistory buyId={buy.id} customerId={buy.customer_id} revision={buy} embedded />}</DialogContent>
     </Dialog>
     {payment && <LootPaymentDialog buy={payment.buy} mode={payment.mode} actorLabel={actor} onClose={() => { setPayment(null); void onChanged(); }} onComplete={() => { setPayment(null); void onChanged(); }} />}
+    {contactOpen && <BuyContactDialog buyId={buy.id} customerName={buy.customer_name} onClose={() => setContactOpen(false)} onSaved={onChanged} />}
     <Dialog open={action !== null} onClose={() => { if (!busy) setAction(null); }} fullWidth maxWidth="sm">
       <DialogTitle>{action === 'retain_payment' ? 'Finalize correction without paying again' : action === 'return_payment' ? 'Reconcile prepared payment' : action === 'reopen' ? 'Reopen buy' : action === 'resume' ? 'Resume pricing' : action === 'cards_returned' ? 'Confirm cards returned' : 'Cancel buy'}</DialogTitle>
       <DialogContent><Stack spacing={2} sx={{ pt: 1 }}>

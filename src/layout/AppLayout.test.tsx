@@ -23,6 +23,17 @@ describe('route-preserving access screens', () => {
     vi.stubGlobal('cancelAnimationFrame', vi.fn());
   });
   afterEach(() => vi.unstubAllGlobals());
+  it('opens the account from the app bar and keeps logout in account options', async () => {
+    mocks.signedIn = true; mocks.employee = true;
+    const user = userEvent.setup();
+    render(<AppLayout />);
+    expect(screen.queryByRole('button', { name: 'Log out' })).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Open account' }));
+    expect(mocks.navigate).toHaveBeenCalledWith({ to: '/account' });
+    await user.click(screen.getByRole('button', { name: 'Account options' }));
+    expect(screen.getByRole('button', { name: 'Account options' })).toHaveAttribute('aria-expanded', 'true');
+    expect(screen.getByRole('button', { name: 'Log out' })).toBeInTheDocument();
+  });
   it('shows sign-in at the base route without redirecting to the portal', () => {
     render(<AppLayout />);
     expect(screen.getByText('Unified sign-in')).toBeInTheDocument();

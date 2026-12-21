@@ -9,10 +9,11 @@ import { BuyParticipants } from './BuyParticipants';
 import { BuyIntakeSummary } from './BuyIntakeSummary';
 import type { LootBuyLogRecord } from "../pages/reservationSupabase";
 import { getBuyStage } from "../utils/buyStages";
+import type { BuyContactSummary } from '../services/supabase/buyWorkflow';
 
 const money = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" });
 
-export function LootBuyLogCard({ row, status, staffNames, showOffer, updatingContact, onEdit, onContact, onStart, onAddCash, starting = false, startDisabled = false }: {
+export function LootBuyLogCard({ row, status, staffNames, showOffer, updatingContact, onEdit, onContact, onComplete, onStart, onAddCash, priority, contactSummary, starting = false, startDisabled = false }: {
   row: LootBuyLogRecord;
   status: string;
   staffNames: string;
@@ -23,7 +24,10 @@ export function LootBuyLogCard({ row, status, staffNames, showOffer, updatingCon
   onStart?: () => void;
   starting?: boolean;
   startDisabled?: boolean;
-  onContact?: (status: "contacted_awaiting_pickup" | "no_answer") => Promise<void>;
+  onContact?: () => void;
+  onComplete?: () => void;
+  priority?: 'warning' | 'error';
+  contactSummary?: BuyContactSummary;
 }) {
   const [menuAnchor, setMenuAnchor] = useState<HTMLElement | null>(null);
   const name = row.customer_name || "Unknown customer";
@@ -36,12 +40,12 @@ export function LootBuyLogCard({ row, status, staffNames, showOffer, updatingCon
   const submitted = new Date(row.submitted_at);
   const validDate = !Number.isNaN(submitted.getTime());
   const games = [...new Set((row.buy_type || "Unspecified").split(/,\s*/).map((label) => label.replace(/\s*-\s*(Singles|Sealed Product)$/i, "").trim()).filter(Boolean))];
-  const statusColor = status === "Completed" ? "#63e99e" : status === "Declined" ? "#ff9191" : "#ffd076";
+  const statusColor = status === "Completed" ? "#138362" : status === "Declined" ? "#c34052" : "#9b6617";
 
   return (
-    <Paper component="article" aria-label={`Buy from ${name}`} variant="outlined" sx={{ minWidth: 0, overflow: "hidden", borderRadius: 0, display: "flex", flexDirection: "column", borderColor: "secondary.dark" }}>
-      <Stack direction="row" alignItems="center" spacing={0.75} sx={{ pl: 1, pr: 0.25, py: 0.25 }}>
-        <Avatar sx={{ width: 28, height: 28, bgcolor: "#214936", color: "primary.main", fontSize: 11, fontWeight: 700 }}>{initials}</Avatar>
+    <Paper component="article" aria-label={`Buy from ${name}`} variant="outlined" sx={{ minWidth: 0, overflow: "hidden", borderRadius: 1, display: "flex", flexDirection: "column", borderColor: priority ? `${priority}.main` : "divider" }}>
+      <Stack direction="row" alignItems="center" spacing={1} sx={{ pl: 1.5, pr: 0.5, py: 0.75 }}>
+        <Avatar sx={{ width: 30, height: 30, bgcolor: "#eef0f6", color: "primary.main", fontSize: 11, fontWeight: 700 }}>{initials}</Avatar>
         <Box sx={{ minWidth: 0, flex: 1 }}>
           <Typography noWrap title={name} sx={{ fontSize: 14, fontWeight: 700, lineHeight: 1.4 }}>{name}</Typography>
           <Stack direction="row" spacing={0.5} useFlexGap flexWrap="wrap" alignItems="center" sx={{ color: "text.secondary" }}>
@@ -56,6 +60,8 @@ export function LootBuyLogCard({ row, status, staffNames, showOffer, updatingCon
       </Stack>
       <LootBuyPhotos transactionId={row.id} legacyPhotos={row.photo_urls} compact banner />
       <Box sx={{ px: 1, py: 0.75, flex: 1 }}>
+        {priority && <Typography sx={{ fontSize: 12, fontWeight: 700, color: `${priority}.main`, mb: 1 }}>{priority === 'error' ? 'Severe priority' : 'Priority'}</Typography>}
+        {stage === 'ready_for_pickup' && <Typography sx={{ fontSize: 12, color: 'text.secondary', mb: 1 }}>{contactSummary ? `${contactSummary.outcome === 'answered' ? 'Answered' : contactSummary.outcome === 'left_message' ? 'Message left' : 'No answer'} · ${new Date(contactSummary.last_contact_at).toLocaleString()} · ${contactSummary.staff_label}` : row.contact_status === 'contacted_awaiting_pickup' ? 'Contacted · time not recorded' : 'Needs contact'}</Typography>}
         <Stack direction="row" gap={0.5} flexWrap="wrap" sx={{ minHeight: 20, mb: 0.75 }}>
           {games.map((game) => <Box component="span" key={game} sx={{ px: 0.75, py: 0.25, borderRadius: 0, bgcolor: "action.hover", color: "secondary.main", fontSize: 11, lineHeight: 1.5 }}>{game}</Box>)}
         </Stack>
@@ -68,6 +74,8 @@ export function LootBuyLogCard({ row, status, staffNames, showOffer, updatingCon
         <Typography sx={{ fontSize: 12, color: "text.secondary", mt: 0.25, overflowWrap: "anywhere" }}>By {staffNames || "Not recorded"}</Typography>
         {working && <BuyParticipants buyId={row.id} revision={row} />}
       </Box>
+      {onContact && <Button disabled={updatingContact} onClick={onContact} sx={{ mx: 1, mb: 1 }} variant="outlined">Mark contacted</Button>}
+      {onComplete && <Button onClick={onComplete} sx={{ mx: 1, mb: 1 }} variant="contained">Complete pickup</Button>}
       <Stack direction="row" alignItems="center" justifyContent="space-between" sx={{ borderTop: "1px solid", borderColor: "divider", pl: 1, pr: 0.5, minHeight: 44 }}>
         <Box component="span" sx={{ border: "1px solid", borderColor: `${statusColor}40`, color: statusColor, bgcolor: `${statusColor}09`, borderRadius: 1, px: 1, py: 0.5, fontSize: 11 }}>{status}</Box>
         {canStart && <Button size="small" startIcon={<PlayArrowIcon fontSize="small" />} onClick={onStart} disabled={starting || startDisabled || !onStart} aria-label={`Start Buy for ${name}`} sx={{ minHeight: 44, fontSize: 12 }}>{starting ? "Starting..." : "Start Buy"}</Button>}
@@ -76,7 +84,7 @@ export function LootBuyLogCard({ row, status, staffNames, showOffer, updatingCon
       <Menu anchorEl={menuAnchor} open={Boolean(menuAnchor)} onClose={() => setMenuAnchor(null)}>
         {canStart && <MenuItem disabled={starting || startDisabled || !onStart} onClick={() => { setMenuAnchor(null); onStart?.(); }}>Start Buy</MenuItem>}
         {canEdit && <MenuItem onClick={() => { setMenuAnchor(null); onEdit(); }}>{working ? "Work on buy" : "Open buy"}</MenuItem>}
-        {onContact && (["contacted_awaiting_pickup", "no_answer"] as const).map((contact) => <MenuItem key={contact} disabled={updatingContact || row.contact_status === contact} onClick={() => { setMenuAnchor(null); void onContact(contact); }}>{contact === "no_answer" ? "Mark no answer" : "Mark contacted"}</MenuItem>)}
+        {onContact && <MenuItem disabled={updatingContact} onClick={() => { setMenuAnchor(null); onContact(); }}>Mark contacted</MenuItem>}
       </Menu>
     </Paper>
   );

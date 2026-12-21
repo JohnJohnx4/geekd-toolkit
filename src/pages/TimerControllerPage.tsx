@@ -425,7 +425,7 @@ export default function TimerControllerPage() {
                 key={timer.id}
                 sx={{
                   borderRadius: 2,
-                  border: "2px solid",
+                  border: "1px solid",
                   borderColor: isOvertime ? "error.main" : "divider",
                 }}
               >

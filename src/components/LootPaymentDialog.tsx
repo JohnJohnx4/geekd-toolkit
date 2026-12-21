@@ -3,8 +3,7 @@ import { Alert, Button, Checkbox, FormControlLabel, Dialog, DialogActions, Dialo
 import TextField from "./NumericTextField";
 import { authorizeLootBuy, fetchBuyApprovalStatus, completeLootBuyPaymentPlan, fetchBuyPaymentSummary, prepareBuyPayment, type BuyApprovalStatus, type LootBuyLogRecord, type LootCheckEntryRecord } from "../pages/reservationSupabase";
 
-const cents = (value: string | number) => Math.round(Number(value) * 100);
-type PaymentMethod = 'cash' | 'check' | 'mixed';
+import { cents, isBuyPaymentValid, type PaymentMethod } from '../forms/buyPaymentForm';
 
 export default function LootPaymentDialog({ buy, actorLabel, onClose, onComplete, mode = 'complete' }: {
   buy: LootBuyLogRecord; actorLabel: string; onClose: () => void; onComplete: () => void; mode?: 'prepare' | 'complete';
@@ -74,10 +73,10 @@ export default function LootPaymentDialog({ buy, actorLabel, onClose, onComplete
   };
   const total = cents(cash) + existing.reduce((sum, entry) => sum + cents(entry.amount), 0) + checks.reduce((sum, entry) => sum + cents(entry.amount), 0);
   const approvalNeeded = Boolean(approval?.required && !approval.approved);
-  const valid = Boolean(approval && !approvalNeeded) && !reconciliationRequired && paymentsLoaded && cash.trim() !== "" && Number(cash) >= preparedCash && Number.isFinite(total) && total > 0 && (mode === 'prepare' ? total <= cents(buy.total_cash_offer) : total === cents(buy.total_cash_offer) && handoverConfirmed)
-    && (method !== 'mixed' || cents(cash) > 0 && existingCheckCents + checks.reduce((sum, entry) => sum + cents(entry.amount), 0) > 0)
-    && checks.every((entry) => entry.check_number.trim() && Number(entry.amount) > 0)
-    && new Set([...existing, ...checks].map((entry) => entry.check_number.trim())).size === existing.length + checks.length;
+  const valid = isBuyPaymentValid({
+    approval, reconciliationRequired, paymentsLoaded, cash, preparedCash,
+    existing, checks, method, mode, offer: buy.total_cash_offer, handoverConfirmed,
+  });
   return <Dialog open onClose={() => { if (!saving) onClose(); }} fullWidth maxWidth="sm">
     <DialogTitle>{mode === 'prepare' ? 'Prepare payment' : 'Complete pickup'}: {buy.customer_name}</DialogTitle>
     <DialogContent><Stack spacing={2} sx={{ pt: 1 }}>

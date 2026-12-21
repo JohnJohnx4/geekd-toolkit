@@ -2,6 +2,7 @@ import {
   createRootRoute,
   createRoute,
   createRouter,
+  Navigate,
 } from "@tanstack/react-router";
 
 import AppLayout from "./layout/AppLayout";
@@ -19,15 +20,14 @@ import CardShowDealDeskPage from "./pages/CardShowDealDeskPage";
 import "./pages/passwordCallback";
 import AdminControlsPage from "./pages/AdminControlsPage";
 import LootNewBuyEntryPage from "./pages/LootNewBuyEntryPage";
+import OnTheSpotEntryPage from './pages/OnTheSpotEntryPage';
 import LootBuyLogPage from "./pages/LootBuyLogPage";
 import LootBuyDetailPage from './pages/LootBuyDetailPage';
 import LootCompletedBuysPage from "./pages/LootCompletedBuysPage";
 import LootCustomersPage from "./pages/LootCustomersPage";
 import LootDashboardPage from "./pages/LootDashboardPage";
-import LootAwaitingPickupPage from "./pages/LootAwaitingPickupPage";
 import LootSafeCashLogPage, { LinkedBuyCashLogPage } from "./pages/LootSafeCashLogPage";
 import LootActivityLogPage from "./pages/LootActivityLogPage";
-import LootWorkInProgressPage from "./pages/LootWorkInProgressPage";
 import { LootInProgressPage, LootPricingWorkspaceRedirect } from "./pages/LootInProgressPage";
 import LootCustomerPortalPage from "./pages/LootCustomerPortalPage";
 import LootLegacyRedirectPage from "./pages/LootLegacyRedirectPage";
@@ -153,7 +153,7 @@ const lootBuyLogRoute = createRoute({
 const lootWorkInProgressRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/loot-tracker/WorkInProgress",
-  component: LootWorkInProgressPage,
+  component: () => <Navigate to="/loot-tracker/BuyLog/InProgress" replace />,
 });
 
 const lootNotStartedRoute = createRoute({
@@ -201,7 +201,7 @@ const lootCustomersRoute = createRoute({
 const lootAwaitingPickupRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/loot-tracker/AwaitingPickup",
-  component: LootAwaitingPickupPage,
+  component: () => <Navigate to="/loot-tracker/BuyLog/ReadyForPickup" replace />,
 });
 
 const lootSafeCashLogRoute = createRoute({
@@ -242,7 +242,10 @@ const lootLegacyRedirectRoute = createRoute({
 // --------------------
 // Route tree
 // --------------------
+const lootOnTheSpotRoute = createRoute({ getParentRoute: () => rootRoute, path: '/loot-tracker/OnTheSpot', component: OnTheSpotEntryPage });
+
 const routeTree = rootRoute.addChildren([
+  lootOnTheSpotRoute,
   dashboardRoute,
   optionsRoute,
   prizingRoute,

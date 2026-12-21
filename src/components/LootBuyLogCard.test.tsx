@@ -28,7 +28,7 @@ describe("buy log reference cards", () => {
     expect(onEdit).toHaveBeenCalledOnce();
     await user.click(screen.getByRole("button", { name: "Actions for Jeffrey Brewton" }));
     await user.click(screen.getByRole("menuitem", { name: "Mark contacted" }));
-    expect(onContact).toHaveBeenCalledWith("contacted_awaiting_pickup");
+    expect(onContact).toHaveBeenCalledWith();
   });
 
   it("preserves the supervisor offer restriction and hides contact actions for final buys", async () => {

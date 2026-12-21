@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { BuyWorkflowActions } from './BuyWorkflowActions';
 import type { LootBuyLogRecord } from '../pages/reservationSupabase';
 const mocks = vi.hoisted(() => ({ navigate: vi.fn(), role: 'card_supervisor', transition: vi.fn(), returned: vi.fn(), summary: vi.fn(), acceptedBy: vi.fn(), contact: vi.fn() }));
+vi.mock('../services/supabase/buyWorkflow', () => ({ recordBuyContact: mocks.contact }));
 vi.mock('@tanstack/react-router', () => ({ useNavigate: () => mocks.navigate }));
 vi.mock('../hooks/useEmployeeAuth', () => ({ useEmployeeAuth: () => ({ profile: { is_active: true, role: mocks.role, display_name: 'Supervisor' } }) }));
 vi.mock('../pages/reservationSupabase', () => ({ fetchBuyPaymentSummary: mocks.summary, fetchLootBuyAcceptedBy: mocks.acceptedBy, transitionLootBuy: mocks.transition, returnBuyPayment: mocks.returned, updateLootPickupWorkflow: mocks.contact }));
@@ -80,10 +81,13 @@ describe('contextual buy actions', () => {
     await waitFor(() => expect(screen.queryByText('History for buy')).not.toBeInTheDocument());
   });
   it('preserves contact actions and cancellation confirmation in the menu', async () => {
-    const user = userEvent.setup(); const changed = vi.fn(); render(<BuyWorkflowActions buy={buy} onChanged={changed} />);
+    const user = userEvent.setup(); const changed = vi.fn(); render(<BuyWorkflowActions buy={{ ...buy, cash_ready: true }} onChanged={changed} />);
     await user.click(screen.getByRole('button', { name: 'More buy options' }));
     await user.click(screen.getByRole('menuitem', { name: 'Mark Called' }));
-    await waitFor(() => expect(mocks.contact).toHaveBeenCalledWith(buy, { contact_status: 'contacted_awaiting_pickup' }, expect.any(Object)));
+    expect(mocks.contact).not.toHaveBeenCalled();
+    await user.click(screen.getByLabelText('Customer answered'));
+    await user.click(screen.getByRole('button', { name: 'Confirm contact' }));
+    await waitFor(() => expect(mocks.contact).toHaveBeenCalledWith('buy', 'answered'));
     await waitFor(() => expect(changed).toHaveBeenCalledOnce());
     await user.click(screen.getByRole('button', { name: 'More buy options' }));
     await user.click(screen.getByRole('menuitem', { name: 'Cancel Buy' }));

@@ -446,7 +446,7 @@ export default function StaircasePrizingCalculator() {
                           minHeight: 58,
                           width: "100%",
                           borderRadius: 2,
-                          bgcolor: index === 0 ? "rgba(131,216,255,0.12)" : "rgba(55,229,29,0.08)",
+                          bgcolor: index === 0 ? "#eff6fc" : "#f5f3fb",
                         }}
                       >
                         <Stack
@@ -458,7 +458,7 @@ export default function StaircasePrizingCalculator() {
                           <Typography
                             variant="body2"
                             sx={{
-                              color: "white",
+                              color: "text.primary",
                               fontWeight: 800,
                               minWidth: 28,
                             }}
@@ -482,13 +482,13 @@ export default function StaircasePrizingCalculator() {
                               label={`${packs} packs`}
                               size="small"
                               color={index === 0 ? "primary" : "info"}
-                              sx={{ color: "white" }}
+                              sx={{ color: "text.primary" }}
                             />
                             <Chip
                               label={`$${credit}`}
                               size="small"
                               variant="outlined"
-                              sx={{ color: "white", borderColor: "white" }}
+                              sx={{ color: "text.primary", borderColor: "divider" }}
                             />
                           </Stack>
                         </Stack>
@@ -496,7 +496,7 @@ export default function StaircasePrizingCalculator() {
                           {index !== 0 && (
                             <IconButton
                               size="small"
-                              sx={{ color: "white" }}
+                              sx={{ color: "text.primary" }}
                               onClick={() => movePackUp(index)}
                             >
                               <ArrowUpwardIcon />
@@ -505,7 +505,7 @@ export default function StaircasePrizingCalculator() {
                           {index < editablePrizes.length - 1 && (
                             <IconButton
                               size="small"
-                              sx={{ color: "white" }}
+                              sx={{ color: "text.primary" }}
                               onClick={() => movePackDown(index)}
                             >
                               <ArrowDownwardIcon />

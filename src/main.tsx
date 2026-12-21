@@ -5,7 +5,7 @@ import { CssBaseline, ThemeProvider } from "@mui/material";
 import { RouterProvider } from "@tanstack/react-router";
 import { router } from "./Router";
 import { appTheme } from "./appTheme";
-import "./fonts.css";
+import "./index.css";
 
 ReactDOM.createRoot(document.getElementById("root")!).render(
   <React.StrictMode>
