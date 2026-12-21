@@ -1,4 +1,3 @@
-import type { BuyPricingWorksheet } from '../../forms/buyPricingWorksheet';
 import { encodeFilter, getHeaders, normalizePhoneNumber, requestJson } from './client';
 import type { BuyWorkflowAction, LootBuyLogRecord, LootBuyTransactionRecord, LootStaffProfileRecord } from './types';
 import { createLootActivityEvent } from './activity';
@@ -310,8 +309,6 @@ export const updateLootBuyTransactionWithEvent = async (
     customer_decision: LootBuyTransactionRecord["customer_decision"];
     edit_reason: string;
     complete_pricing?: boolean;
-    pricing_worksheet?: BuyPricingWorksheet;
-    pricing_revision?: number;
     actor_label: string | null;
   }
 ) => {
@@ -344,8 +341,8 @@ export const updateLootBuyTransactionWithEvent = async (
       p_actor_label: input.actor_label,
     };
 
-  await requestJson<void>(input.pricing_worksheet ? "rpc/save_loot_buy_workspace" : "rpc/update_loot_buy_transaction_with_event", {
+  await requestJson<void>("rpc/update_loot_buy_transaction_with_event", {
     method: "POST", headers: getHeaders(),
-    body: JSON.stringify(input.pricing_worksheet ? { p_values: values, p_worksheet: input.pricing_worksheet, p_expected_revision: input.pricing_revision ?? 0 } : values),
+    body: JSON.stringify(values),
   });
 };

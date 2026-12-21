@@ -112,14 +112,9 @@ for (const scenario of scenarios) {
         await work.getByRole('button',{name:'Inspect buy photo 1',exact:true}).click();
         await expect.poll(()=>work.getByAltText('Buy photo inspection').evaluate((image:HTMLImageElement)=>image.naturalWidth)).toBe(320);
         await work.getByRole('button',{name:'Close photo',exact:true}).click();
-        await work.getByRole('button',{name:'Enable saved card calculator',exact:true}).click();
-        await work.getByRole('button',{name:'Add card',exact:true}).click();
-        await work.getByLabel('Card 1',{exact:true}).fill('E2E priced single');
-        await work.getByLabel('Unit market price',{exact:true}).fill('1500');
-        await work.getByRole('button',{name:'Add bulk group',exact:true}).click();
-        await work.getByLabel('Bulk group 1',{exact:true}).fill('E2E bulk');
-        await work.getByLabel('Unit market price',{exact:true}).last().fill('0.003');
-        await work.getByLabel('Quantity',{exact:true}).last().fill('1000');
+        await expect(work.getByRole('button',{name:'Enable saved card calculator',exact:true})).toHaveCount(0);
+        await work.getByLabel('Singles market value',{exact:true}).fill('1500');
+        await work.getByLabel('Bulk market value',{exact:true}).fill('3');
         await work.getByLabel('Singles cash offer', { exact: true }).fill(String(scenario.payout-1.5));
         await work.getByLabel('Bulk cash offer',{exact:true}).fill('1.50');
         await work.getByRole('button',{name:'Save Progress',exact:true}).click();
@@ -128,7 +123,7 @@ for (const scenario of scenarios) {
         await work.goto('/loot-tracker/BuyLog/InProgress');
         await work.getByLabel('Search name or phone',{exact:true}).fill(phone);
         await work.getByRole('button',{name:`Work on buy from ${name}`,exact:true}).click();
-        await expect(work.getByLabel('Card 1',{exact:true})).toHaveValue('E2E priced single');
+        await expect(work.getByLabel('Singles market value',{exact:true})).toHaveValue(/^1500(?:\.0+)?$/);
         await expect(work.getByLabel('Bulk market value',{exact:true})).toHaveValue(/^3(?:\.0+)?$/);
         await work.getByRole('button', { name: 'Pricing Complete - Ready for Cash', exact: true }).click();
         await expect(work.getByRole('dialog', { name: 'Complete pricing and send to cash?' })).toBeVisible();
@@ -146,10 +141,21 @@ for (const scenario of scenarios) {
         const payment = work.getByRole('dialog', { name: `Prepare payment: ${name}`, exact: true });
         const defaultMethod = scenario.payout >= 500 ? 'Check' : 'Cash';
         await expect(payment.getByRole('tab', { name: defaultMethod, exact: true })).toHaveAttribute('aria-selected', 'true');
+        if (scenario.method === 'Cash') {
+          await payment.getByLabel('Cash amount', { exact: true }).fill(String(scenario.payout + 0.75));
+          await expect(payment.getByText(`Adjusted payout: $${(scenario.payout + 0.75).toFixed(2)}`, { exact: true })).toBeVisible();
+          await payment.getByRole('button', { name: 'Round down', exact: true }).click();
+          await expect(payment.getByLabel('Cash amount', { exact: true })).toHaveValue(`${scenario.payout}.00`);
+          await payment.getByLabel('Cash amount', { exact: true }).fill(String(scenario.payout - 0.25));
+          await payment.getByRole('button', { name: 'Round up', exact: true }).click();
+          await expect(payment.getByLabel('Cash amount', { exact: true })).toHaveValue(`${scenario.payout}.00`);
+          await expect(work.getByRole('dialog', { name: 'Adjust cash payout', exact: true })).toHaveCount(0);
+        }
         if (scenario.method === 'Mixed') {
           await payment.getByRole('tab', { name: 'Mixed', exact: true }).click();
+          await payment.getByLabel('Check amount', { exact: true }).fill('500.00');
           await payment.getByLabel('Cash amount', { exact: true }).fill('250');
-          await expect(payment.getByLabel('Check amount', { exact: true })).toHaveValue('500.00');
+          await expect(payment.getByLabel('Check amount', { exact: true })).toHaveValue(/^500(?:\.0+)?$/);
         }
         if (scenario.method !== 'Cash') await payment.getByLabel('Check number', { exact: true }).fill(`E2E-${buy.id}`);
         await payment.getByRole('button', { name: scenario.method === 'Check' ? 'Save prepared payment' : 'Pull cash and save payment', exact: true }).click();
@@ -176,11 +182,25 @@ for (const scenario of scenarios) {
         await work.getByRole('button', { name: `Open buy from ${name}`, exact: true }).click();
         await work.getByRole('button', { name: 'Complete Pickup', exact: true }).click();
         const pickup = work.getByRole('dialog', { name: `Complete pickup: ${name}`, exact: true });
+        if (scenario.method === 'Cash') {
+          await pickup.getByLabel('Cash amount', { exact: true }).fill(String(scenario.payout - 0.25));
+          await pickup.getByRole('button', { name: 'Round down', exact: true }).click();
+          await expect(pickup.getByRole('button', { name: 'Confirm payment and complete', exact: true })).toBeDisabled();
+          await pickup.getByRole('checkbox', { name: 'I returned $1.00 from the buy bag to the safe.', exact: true }).check();
+          await work.screenshot({ path: `../work/payout-adjustment-${scenario.seller}.png` });
+          await expect(pickup.getByLabel('Cash amount', { exact: true })).toHaveValue(`${scenario.payout - 1}.00`);
+        }
         const finish = pickup.getByRole('button', { name: 'Confirm payment and complete', exact: true });
         await expect(finish).toBeDisabled();
-        await pickup.getByRole('checkbox').check();
+        await pickup.getByRole('checkbox', { name: /The customer accepted/ }).check();
         await finish.click();
         await expect.poll(async () => (await fixtures.buy(phone)).contact_status).toBe('picked_up');
+        if (scenario.method === 'Cash') {
+          expect(Number((await fixtures.buy(phone)).total_cash_offer)).toBe(scenario.payout - 1);
+          const returns = await fixtures.rows<{ amount: number }>('loot_safe_cash_entries', `buy_transaction_id=eq.${buy.id}&direction=eq.in&select=amount`);
+          expect(returns).toHaveLength(1);
+          expect(Number(returns[0].amount)).toBe(1);
+        }
         const cashAfter = await fixtures.rows<{ id: string }>('loot_safe_cash_entries', `buy_transaction_id=eq.${buy.id}&direction=eq.out&select=id`);
         expect(cashAfter.map((entry) => entry.id)).toEqual(cashBefore.map((entry) => entry.id));
         const checksAfter = await fixtures.rows<{ id: string; status: string }>('loot_check_entries', `buy_transaction_id=eq.${buy.id}&select=id,status`);

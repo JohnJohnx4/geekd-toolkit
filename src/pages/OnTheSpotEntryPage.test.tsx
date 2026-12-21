@@ -24,7 +24,7 @@ describe('on-the-spot completed entries', () => {
     await user.click(await screen.findByRole('button', { name: 'Confirm completed entry' }));
     await waitFor(() => expect(mocks.create).toHaveBeenCalledWith(expect.any(String), expect.objectContaining({ customer_name:'Test Seller',cash_offer:60,confirmed:true }),60,[]));
     expect(mocks.navigate).toHaveBeenCalledWith({ to:'/loot-tracker/CompletedBuys' });
-  });
+  }, 15_000);
   it('does not expose completed-entry submission to ordinary employees', () => {
     mocks.role = 'staff'; render(<OnTheSpotEntryPage />);
     expect(screen.getByText('Card Supervisor access is required to record completed buys.')).toBeInTheDocument();

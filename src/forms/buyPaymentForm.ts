@@ -16,15 +16,22 @@ export function isBuyPaymentValid(input: {
   mode: 'prepare' | 'complete';
   offer: string | number;
   handoverConfirmed: boolean;
+  adjustPayout?: boolean;
+  cashReturnConfirmed?: boolean;
 }) {
   const { approval, reconciliationRequired, paymentsLoaded, cash, preparedCash, existing, checks, method, mode, offer, handoverConfirmed } = input;
   const checkCents = [...existing, ...checks].reduce((sum, entry) => sum + cents(entry.amount), 0);
   const total = cents(cash) + checkCents;
-  return Boolean(approval && !(approval.required && !approval.approved))
+  const approvalValid = approval && (input.adjustPayout
+    ? approval.can_adjust && (total <= cents(approval.threshold) || approval.can_approve)
+    : !(approval.required && !approval.approved));
+  return Boolean(approvalValid)
     && !reconciliationRequired && paymentsLoaded && cash.trim() !== ''
-    && Number(cash) >= preparedCash && Number.isFinite(total) && total > 0
+    && Number(cash) >= 0 && (Number(cash) >= preparedCash || Boolean(input.adjustPayout && input.cashReturnConfirmed))
+    && Number.isFinite(total) && total > 0 && total <= 999999999999
+    && Math.abs(Number(cash) * 100 - cents(cash)) < 0.0001
     && (mode === 'prepare' ? total <= cents(offer) : total === cents(offer) && handoverConfirmed)
-    && (method !== 'mixed' || cents(cash) > 0 && checkCents > 0)
-    && checks.every(entry => entry.check_number.trim() && Number(entry.amount) > 0)
+    && (method !== 'mixed' || checkCents > 0 && (cents(cash) > 0 || Boolean(input.adjustPayout) && cents(cash) === 0))
+    && checks.every(entry => entry.check_number.trim() && Number(entry.amount) > 0 && Math.abs(Number(entry.amount) * 100 - cents(entry.amount)) < 0.0001)
     && new Set([...existing, ...checks].map(entry => entry.check_number.trim())).size === existing.length + checks.length;
 }

@@ -432,7 +432,7 @@ export type EmployeeRolePermission = { role: string; label: string; admin_access
 
 export type EmployeeApprovalRule = { action: string; threshold: number };
 
-export type BuyApprovalStatus = { threshold: number; required: boolean; approved: boolean; can_approve: boolean };
+export type BuyApprovalStatus = { threshold: number; required: boolean; approved: boolean; can_approve: boolean; can_adjust?: boolean };
 
 export type BuyParticipant = { participant_id: string; display_name: string };
 

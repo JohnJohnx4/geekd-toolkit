@@ -1,6 +1,12 @@
 import { encodeFilter, getHeaders, requestJson } from './client';
 import type { BuyApprovalStatus, BuyPaymentSummary, LootCheckEntryRecord, LootSafeCashEntryRecord } from './types';
 
+export const saveAdjustedBuyPayment = (id: string, cash: number, checks: Array<{ check_number: string; amount: number }>, expectedOffer: number, expectedCash: number, returnConfirmed: boolean, complete: boolean, actor: string) =>
+  requestJson<void>('rpc/save_adjusted_loot_buy_payment', {
+    method: 'POST', headers: getHeaders(), body: JSON.stringify({ p_transaction_id: id, p_cash_amount: cash, p_checks: checks,
+      p_expected_offer: expectedOffer, p_expected_cash: expectedCash, p_return_confirmed: returnConfirmed, p_complete: complete, p_actor_label: actor }),
+  });
+
 export const completeLootBuyPaymentPlan = (buyId: string, cashAmount: number, checks: Array<{ check_number: string; amount: number }>, actorLabel: string) =>
   requestJson<void>("rpc/complete_loot_buy_payment_plan", {
     method: "POST", headers: getHeaders(),

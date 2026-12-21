@@ -42,9 +42,6 @@ import { BuyTypeSelect } from "./BuyTypeSelect";
 import { BuyWorkflowActions } from "./BuyWorkflowActions";
 import { LootBuyPhotos } from "./LootBuyPhotos";
 import LootPaymentDialog from "./LootPaymentDialog";
-import { BuyPricingCalculator } from './BuyPricingCalculator';
-import { fetchBuyPricingWorksheet } from '../services/supabase/buyPricing';
-import { pricingWorksheetTotals, type SavedBuyPricingWorksheet, type BuyPricingWorksheet } from '../forms/buyPricingWorksheet';
 
 export function BuyEditDialog({
   row,
@@ -71,18 +68,6 @@ export function BuyEditDialog({
   const [paymentContainer, setPaymentContainer] = useState<HTMLDivElement | null>(null);
   const [categories, setCategories] = useState<LootBuyCategoryRecord[]>([]);
   const [categoryError, setCategoryError] = useState('');
-  const [worksheet, setWorksheet] = useState<SavedBuyPricingWorksheet | null>(null);
-  const [worksheetBaseline, setWorksheetBaseline] = useState('null');
-  const [worksheetReady, setWorksheetReady] = useState(false);
-  const [worksheetError, setWorksheetError] = useState('');
-  useEffect(() => {
-    setWorksheet(null); setWorksheetBaseline('null'); setWorksheetReady(false); setWorksheetError('');
-    if (!row) return;
-    let active = true;
-    fetchBuyPricingWorksheet(row.id).then(value => { if (active) { setWorksheet(value); setWorksheetBaseline(JSON.stringify(value)); setWorksheetReady(true); } }).catch(() => { if (active) setWorksheetError('Unable to load the saved card calculator. Close and reopen this buy before saving.'); });
-    return () => { active = false; };
-  }, [row]);
-  const worksheetDirty = JSON.stringify(worksheet) !== worksheetBaseline;
   useEffect(() => {
     if (!row) return;
     let active = true;
@@ -99,25 +84,8 @@ export function BuyEditDialog({
   const isEditDirty = useMemo(() => {
     if (!row || !editForm) return false;
 
-    return worksheetDirty || !areFormsEqual(createEditForm(row), editForm);
-  }, [editForm, row, worksheetDirty]);
-  const changeWorksheet = (values: BuyPricingWorksheet) => {
-    setWorksheet({ ...values, revision: worksheet?.revision || 0 });
-    const totals = pricingWorksheetTotals(values);
-    setEditForm(previous => {
-      if (!previous) return previous;
-      const offer = (market: string, cash: string, total: number | null) => {
-        const rate = Number(market) > 0 ? Number(cash) / Number(market) : 0.6;
-        return total === null ? cash : (Math.round(total * rate) / 100).toFixed(2);
-      };
-      return { ...previous,
-        appraised_value: totals.singles === null ? previous.appraised_value : (totals.singles / 100).toFixed(2),
-        bulk_appraised_value: totals.bulk === null ? previous.bulk_appraised_value : (totals.bulk / 100).toFixed(2),
-        cash_offer: offer(previous.appraised_value,previous.cash_offer,totals.singles),
-        bulk_cash_offer: offer(previous.bulk_appraised_value,previous.bulk_cash_offer,totals.bulk),
-      };
-    });
-  };
+    return !areFormsEqual(createEditForm(row), editForm);
+  }, [editForm, row]);
 
   useEffect(() => {
     setCompletionRequested(false);
@@ -168,13 +136,8 @@ export function BuyEditDialog({
 
   const requestSaveEdit = (completePricing = false, preparePayment = false) => {
     if (!row || !editForm || saving) return;
-    if (!worksheetReady) { setSaveError('Wait for the saved card calculator to load before saving.'); return; }
-    if (worksheet) {
-      const totals = pricingWorksheetTotals(worksheet);
-      if (totals.singles === null || totals.bulk === null) { setSaveError('Complete the quantity and price on every calculator row before saving.'); return; }
-    }
     const validationError = validateBuyEdit(editForm, {
-      completePricing, working, hasChanges: editChangeSummary.length > 0 || worksheetDirty,
+      completePricing, working, hasChanges: editChangeSummary.length > 0,
     });
     if (validationError) {
       setSaveError(validationError);
@@ -194,9 +157,9 @@ export function BuyEditDialog({
     setSaveError(null);
 
     try {
-      await updateLootBuyTransactionWithEvent(row, { ...createBuyEditPayload(row, editForm, {
+      await updateLootBuyTransactionWithEvent(row, createBuyEditPayload(row, editForm, {
         completePricing: completionRequested, working, actorLabel,
-      }), ...(working && worksheet ? { pricing_worksheet: { singles: worksheet.singles, bulk: worksheet.bulk }, pricing_revision: worksheet.revision } : {}) });
+      }));
       setSaveConfirmOpen(false);
       if (completionRequested && prepareAfterPricing) setFundingBuy(await fetchLootBuyLogRecord(row.id));
       else if (completionRequested) setPricingFinished(true);
@@ -260,7 +223,6 @@ export function BuyEditDialog({
                   </Box>
 
                   {saveError ? <Alert severity="error">{saveError}</Alert> : null}
-                  {worksheetError && <Alert severity="error">{worksheetError}</Alert>}
                   {row ? <LootBuyPhotos transactionId={row.id} legacyPhotos={row.photo_urls} /> : null}
                   {row && <BuyWorkflowActions buy={row} intakeStaffNames={intakeStaffNames} disabled={saving || isEditDirty} onChanged={onSaved} showPricingShortcut={false} paymentContainer={paymentContainer} />}
 
@@ -345,11 +307,7 @@ export function BuyEditDialog({
                       slotProps={{ htmlInput: { maxLength: 200 } }} helperText="The container the customer dropped off." fullWidth />
                   </Stack>
 
-                  {worksheet ? <BuyPricingCalculator value={worksheet} onChange={changeWorksheet} disabled={saving || !working} /> : working && <Button variant="outlined" disabled={!worksheetReady || saving} onClick={() => changeWorksheet({
-                    singles: Number(editForm.appraised_value) > 0 ? [{ id: crypto.randomUUID(), name: 'Previously priced singles', quantity: '1', unit_price: editForm.appraised_value }] : [],
-                    bulk: Number(editForm.bulk_appraised_value) > 0 ? [{ id: crypto.randomUUID(), name: 'Previously priced bulk', quantity: '1', unit_price: editForm.bulk_appraised_value }] : [],
-                  })}>Enable saved card calculator</Button>}
-                  <BuyOfferFields key={row?.id} disabled={closed || saving} marketReadOnly={Boolean(worksheet)}
+                  <BuyOfferFields key={row?.id} disabled={closed || saving}
                     values={{ singlesMarket: editForm.appraised_value, singlesOffer: editForm.cash_offer, bulkMarket: editForm.bulk_appraised_value, bulkOffer: editForm.bulk_cash_offer }}
                     onChange={(values) => setEditForm((previous) => previous ? { ...previous, appraised_value: values.singlesMarket, cash_offer: values.singlesOffer, bulk_appraised_value: values.bulkMarket, bulk_cash_offer: values.bulkOffer } : previous)} />
 

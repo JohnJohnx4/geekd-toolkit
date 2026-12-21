@@ -14,6 +14,16 @@ const event = (id: string): LootActivityEventRecord => ({
 
 describe("buy activity history", () => {
   beforeEach(() => { mocks.fetch.mockReset().mockResolvedValue([]); });
+  it('shows payout, percentage, and net prepared cash changes for a quick adjustment', async () => {
+    mocks.fetch.mockResolvedValue([{ ...event('payout'), action: 'buy_payout_adjusted', description: 'Cash payout adjusted',
+      metadata: { before: { total_cash_offer: 60.75, payout_percentage: 60.75, cash_prepared: 60.75 },
+        after: { total_cash_offer: 60, payout_percentage: 60, cash_prepared: 60 } } }]);
+    render(<BuyActivityHistory buyId="buy" />);
+    await userEvent.setup().click((await screen.findByText('Cash payout adjusted')).closest('summary')!);
+    expect(screen.getByText('cash prepared')).toBeInTheDocument();
+    expect(screen.getByText('payout percentage')).toBeInTheDocument();
+    expect(screen.getAllByText('60.75 to 60')).toHaveLength(3);
+  });
   it("loads related actions, paginates, and hides sensitive values in change details", async () => {
     const user = userEvent.setup();
     mocks.fetch.mockResolvedValueOnce([event("1"), event("2"), event("3")]).mockResolvedValueOnce([event("3")]);

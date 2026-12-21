@@ -20,11 +20,10 @@ const percentage = (market: string, offer: string) => amount(market) ? amount(of
 const DEFAULT_OFFER_PERCENTAGE = 60;
 const OFFER_PERCENTAGE_PRESETS = [60, 65, 70, 75, 80, 85];
 
-function OfferSection({ title, market, offer, onChange, disabled, showHeading = true, marketReadOnly = false }: {
+function OfferSection({ title, market, offer, onChange, disabled, showHeading = true }: {
   title: string; market: string; offer: string;
   onChange: (market: string, offer: string) => void; disabled: boolean;
   showHeading?: boolean;
-  marketReadOnly?: boolean;
 }) {
   const [percentDraft, setPercentDraft] = useState<string | null>(() => !amount(market) && !amount(offer) ? String(DEFAULT_OFFER_PERCENTAGE) : null);
   const rate = percentDraft === null ? percentage(market, offer) : amount(percentDraft);
@@ -41,7 +40,7 @@ function OfferSection({ title, market, offer, onChange, disabled, showHeading = 
       <TextField label={`${title} market value`} type="number" value={market} disabled={disabled}
         onChange={(event) => { const value = event.target.value; setPercentDraft(String(rate)); onChange(value, (cents(amount(value) * rate / 100) / 100).toFixed(2)); }}
         onBlur={() => { if (market !== "") onChange((cents(amount(market)) / 100).toFixed(2), offer); }}
-        slotProps={{ input: { readOnly: marketReadOnly, startAdornment: <InputAdornment position="start">$</InputAdornment> }, htmlInput: { min: 0, step: "0.01", inputMode: "decimal" } }} fullWidth />
+        slotProps={{ input: { startAdornment: <InputAdornment position="start">$</InputAdornment> }, htmlInput: { min: 0, step: "0.01", inputMode: "decimal" } }} fullWidth />
       <Box>
         <Typography component="label" htmlFor={percentageId} variant="body2" color="text.secondary" sx={{ display: 'block', mb: 0.5 }}>{title} offer percentage</Typography>
         <Box sx={{ display: 'grid', gridTemplateColumns: '44px minmax(0, 1fr) 44px', gap: 1, alignItems: 'center' }}>
@@ -72,9 +71,8 @@ function OfferSection({ title, market, offer, onChange, disabled, showHeading = 
   </Stack>;
 }
 
-function BulkOfferSection({ market, offer, onChange, disabled, marketReadOnly = false }: {
+function BulkOfferSection({ market, offer, onChange, disabled }: {
   market: string; offer: string; onChange: (market: string, offer: string) => void; disabled: boolean;
-  marketReadOnly?: boolean;
 }) {
   const [mode, setMode] = useState<"percentage" | "per_card">("percentage");
   const [cardCount, setCardCount] = useState("");
@@ -93,12 +91,12 @@ function BulkOfferSection({ market, offer, onChange, disabled, marketReadOnly = 
         <ToggleButton value="per_card" sx={{ gap: 0.5, fontSize: 14, px: 1 }}><StyleOutlinedIcon fontSize="small" />Per card</ToggleButton>
       </ToggleButtonGroup>
     </Stack>
-    {mode === "percentage" ? <OfferSection title="Bulk" showHeading={false} market={market} offer={offer} onChange={onChange} disabled={disabled} marketReadOnly={marketReadOnly} /> :
+    {mode === "percentage" ? <OfferSection title="Bulk" showHeading={false} market={market} offer={offer} onChange={onChange} disabled={disabled} /> :
       <Box sx={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: 1.5 }}>
         <TextField label="Bulk market value" type="number" value={market} disabled={disabled} fullWidth
           onChange={(event) => onChange(event.target.value, offer)}
           onBlur={() => { if (market !== "") onChange((cents(amount(market)) / 100).toFixed(2), offer); }}
-          slotProps={{ input: { readOnly: marketReadOnly, startAdornment: <InputAdornment position="start">$</InputAdornment> }, htmlInput: { min: 0, step: "0.01", inputMode: "decimal" } }} />
+          slotProps={{ input: { startAdornment: <InputAdornment position="start">$</InputAdornment> }, htmlInput: { min: 0, step: "0.01", inputMode: "decimal" } }} />
         <TextField label="Bulk price per card" type="number" value={pricePerCard} disabled={disabled} fullWidth
           onChange={(event) => { setPricePerCard(event.target.value); onChange(market, perCardOffer(event.target.value, cardCount)); }}
           slotProps={{ input: { startAdornment: <InputAdornment position="start">$</InputAdornment> }, htmlInput: { min: 0, step: "any", inputMode: "decimal" } }} />
@@ -115,18 +113,18 @@ function BulkOfferSection({ market, offer, onChange, disabled, marketReadOnly = 
   </Stack>;
 }
 
-export function BuyOfferFields({ values, onChange, disabled = false, marketReadOnly = false }: {
-  values: BuyOfferValues; onChange: (values: BuyOfferValues) => void; disabled?: boolean; marketReadOnly?: boolean;
+export function BuyOfferFields({ values, onChange, disabled = false }: {
+  values: BuyOfferValues; onChange: (values: BuyOfferValues) => void; disabled?: boolean;
 }) {
   const totalMarket = (cents(amount(values.singlesMarket)) + cents(amount(values.bulkMarket))) / 100;
   const totalOffer = (cents(amount(values.singlesOffer)) + cents(amount(values.bulkOffer))) / 100;
   const totalPercentage = totalMarket ? totalOffer / totalMarket * 100 : 0;
   return <Stack spacing={2} sx={{ containerType: "inline-size" }}>
     <Box aria-label="Pricing categories" sx={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', '@container (min-width: 650px)': { gridTemplateColumns: 'repeat(2, minmax(0, 1fr))' }, gap: 3, alignItems: 'start' }}>
-    <OfferSection title="Singles" market={values.singlesMarket} offer={values.singlesOffer} disabled={disabled} marketReadOnly={marketReadOnly}
+    <OfferSection title="Singles" market={values.singlesMarket} offer={values.singlesOffer} disabled={disabled}
       onChange={(singlesMarket, singlesOffer) => onChange({ ...values, singlesMarket, singlesOffer })} />
     <Box sx={{ minWidth: 0, borderTop: '1px solid', borderColor: 'divider', pt: 2, '@container (min-width: 650px)': { borderTop: 0, pt: 0, borderLeft: '1px solid', borderColor: 'divider', pl: 3 } }}>
-      <BulkOfferSection market={values.bulkMarket} offer={values.bulkOffer} disabled={disabled} marketReadOnly={marketReadOnly}
+      <BulkOfferSection market={values.bulkMarket} offer={values.bulkOffer} disabled={disabled}
         onChange={(bulkMarket, bulkOffer) => onChange({ ...values, bulkMarket, bulkOffer })} />
     </Box>
     </Box>

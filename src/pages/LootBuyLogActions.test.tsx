@@ -5,7 +5,6 @@ import LootBuyLogPage from "./LootBuyLogPage";
 import type { LootBuyLogRecord } from "./reservationSupabase";
 
 const mocks = vi.hoisted(() => ({ fetch: vi.fn(), fetchOne: vi.fn(), start: vi.fn() }));
-vi.mock('../services/supabase/buyPricing', () => ({ fetchBuyPricingWorksheet: vi.fn().mockResolvedValue(null) }));
 vi.mock('../services/supabase/buyWorkflow', () => ({ defaultBuyWorkflowSettings: { warning_days: 2, severe_days: 5, follow_up_days: 5 }, fetchBuyWorkflowSettings: vi.fn().mockResolvedValue({ warning_days: 2, severe_days: 5, follow_up_days: 5 }), fetchBuyContactSummaries: vi.fn().mockResolvedValue([]) }));
 vi.mock("../hooks/useEmployeeAuth", () => ({ useEmployeeAuth: () => ({ profile: { staff_profile_id: "staff", display_name: "John" } }) }));
 vi.mock("../components/LootBuyPhotos", () => ({ LootBuyPhotos: () => null }));

@@ -2,7 +2,7 @@
 
 Generated from the latest passing Vitest JSON report. This lists every test case, including expanded parameterized cases. Database tests and real-browser journeys are documented separately in [Buy Test Coverage](buy-test-coverage.md).
 
-Verified: **197 passed; 0 failed; 0 skipped/pending**.
+Verified: **200 passed; 0 failed; 0 skipped/pending**.
 
 ## [src/appTheme.test.ts](../src/appTheme.test.ts)
 
@@ -12,6 +12,7 @@ Verified: **197 passed; 0 failed; 0 skipped/pending**.
 
 ## [src/components/BuyActivityHistory.test.tsx](../src/components/BuyActivityHistory.test.tsx)
 
+- buy activity history shows payout, percentage, and net prepared cash changes for a quick adjustment (passed)
 - buy activity history loads related actions, paginates, and hides sensitive values in change details (passed)
 - buy activity history loads compact history only when opened and supports retry after failure (passed)
 - buy activity history refreshes after a saved action and ignores responses from a previous buy (passed)
@@ -99,6 +100,14 @@ Verified: **197 passed; 0 failed; 0 skipped/pending**.
 
 ## [src/components/LootPaymentDialog.test.tsx](../src/components/LootPaymentDialog.test.tsx)
 
+- payment preparation and collection rounds cash during prepare down without a second dialog (passed)
+- payment preparation and collection rounds cash during prepare up without a second dialog (passed)
+- payment preparation and collection rounds cash during complete down without a second dialog (passed)
+- payment preparation and collection rounds cash during complete up without a second dialog (passed)
+- payment preparation and collection updates the payout directly when cash is edited and saves only on confirmation (passed)
+- payment preparation and collection requires cash-return confirmation and resets confirmations when cash changes (passed)
+- payment preparation and collection keeps linked checks fixed when cash changes (passed)
+- payment preparation and collection shows a save failure inside the main dialog and retains the edited cash for retry (passed)
 - payment preparation and collection hides approval for payouts that do not require it, including the exact threshold (passed)
 - payment preparation and collection uses configured approval requirements, then hides approval after success (passed)
 - payment preparation and collection hides approval for an already approved payout (passed)
@@ -108,7 +117,7 @@ Verified: **197 passed; 0 failed; 0 skipped/pending**.
 - payment preparation and collection defaults a $500 buy to check rather than cash (passed)
 - payment preparation and collection prepares cash without completing customer pickup (passed)
 - payment preparation and collection shows only cash fields for cash and check fields for check (passed)
-- payment preparation and collection prepares a mixed payout and balances the check against the cash amount (passed)
+- payment preparation and collection prepares an explicitly entered mixed payout (passed)
 - payment preparation and collection clears unsubmitted check details when switching back to cash (passed)
 - payment preparation and collection preserves recorded cash and checks and disables incompatible payment methods (passed)
 - payment preparation and collection requires handover confirmation and reuses the already prepared cash (passed)
@@ -131,6 +140,9 @@ Verified: **197 passed; 0 failed; 0 skipped/pending**.
 
 ## [src/forms/buyPaymentForm.test.ts](../src/forms/buyPaymentForm.test.ts)
 
+- buy payment validation allows an inline payout reduction only with adjustment permission and physical return confirmation (passed)
+- buy payment validation rechecks authorization for the adjusted payout instead of reusing approval of the old amount (passed)
+- buy payment validation can round away the last cash cents while preserving a linked check (passed)
 - buy payment validation allows partial preparation but requires an exact confirmed handover (passed)
 - buy payment validation rejects invalid or unsafe payment state: {"approval":null} (passed)
 - buy payment validation rejects invalid or unsafe payment state: {"paymentsLoaded":false} (passed)
@@ -143,18 +155,6 @@ Verified: **197 passed; 0 failed; 0 skipped/pending**.
 - buy payment validation rejects invalid or unsafe payment state: {"method":"mixed"} (passed)
 - buy payment validation rejects invalid or unsafe payment state: {"checks":[{"check_number":"","amount":"10"}]} (passed)
 - buy payment validation rejects invalid or unsafe payment state: {"existing":[{"check_number":"1","amount":10}],"checks":[{"check_number":" 1 ","amount":"10"}]} (passed)
-
-## [src/forms/buyPricingWorksheet.test.ts](../src/forms/buyPricingWorksheet.test.ts)
-
-- buy pricing calculator rounds each row to cents before summing and handles an empty worksheet (passed)
-- buy pricing calculator enforces row, label, quantity, and monetary bounds (passed)
-- buy pricing calculator calculates exact decimal prices and fractional bulk rates (passed)
-- buy pricing calculator rejects invalid or incomplete rows: {"id":"row","name":"Card","quantity":"0","unit_price":"1"} (passed)
-- buy pricing calculator rejects invalid or incomplete rows: {"id":"row","name":"Card","quantity":"1.5","unit_price":"1"} (passed)
-- buy pricing calculator rejects invalid or incomplete rows: {"id":"row","name":"Card","quantity":"2","unit_price":""} (passed)
-- buy pricing calculator rejects invalid or incomplete rows: {"id":"row","name":"Card","quantity":"1","unit_price":"-1"} (passed)
-- buy pricing calculator rejects invalid or incomplete rows: {"id":"row","name":"Card","quantity":"1000001","unit_price":"1"} (passed)
-- buy pricing calculator rejects invalid or incomplete rows: {"id":"row","name":"Card","quantity":"1","unit_price":"1.00001"} (passed)
 
 ## [src/layout/AppLayout.test.tsx](../src/layout/AppLayout.test.tsx)
 
@@ -197,7 +197,7 @@ Verified: **197 passed; 0 failed; 0 skipped/pending**.
 
 ## [src/pages/LootBuyLogPage.test.tsx](../src/pages/LootBuyLogPage.test.tsx)
 
-- working on an in-progress buy saves individual card rows with the worksheet revision and calculated totals (passed)
+- working on an in-progress buy shows editable manual totals without the removed card calculator (passed)
 - working on an in-progress buy loads, edits, and includes intake fields in the change summary and save (passed)
 - working on an in-progress buy saves progress without asking for an edit reason and keeps the audit call (passed)
 - working on an in-progress buy keeps completed buys read-only until reopened (passed)

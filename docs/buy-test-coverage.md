@@ -40,10 +40,9 @@ have the same depth of coverage as the buy workflow.
 - Save Progress does not complete pricing or mark payment ready.
 - Singles and bulk percentages remain independent; the combined percentage is weighted by value.
 - Cash-driven offers, percentage presets, step controls, and per-card bulk rates are tested.
-- Calculator rows use exact decimal arithmetic, round each row to cents, and reject invalid quantities, prices, labels, row counts, and monetary overflow.
-- Worksheet rows, totals, and revision are sent together; existing totals are retained when enabling the calculator.
-- The server rejects stale worksheet revisions, malformed rows, and attempts to bypass calculated market totals.
-- Browser journeys save pricing, leave the workspace, reopen it, verify saved card and bulk rows, and then finish pricing.
+- Manual singles and bulk totals remain editable; the removed card calculator is not shown.
+- Historical worksheets are preserved without locking manual pricing, and the retired calculator endpoint is unavailable.
+- Browser journeys save pricing, leave the workspace, reopen it, verify saved singles and bulk totals, and then finish pricing.
 
 ## Contact and Admin Settings
 
@@ -70,17 +69,21 @@ have the same depth of coverage as the buy workflow.
 - Missing confirmation, invalid phone/name, future dates, empty products, negative values, mismatched payments, and duplicate checks are rejected.
 - Repeating the same completed-entry request does not duplicate a buy or payment. Retrying with changed details is rejected instead of silently saving different information.
 - Unauthorized high-value entries fail; an authorized approver can submit one and is recorded in the approval log.
-- Ordinary employees and anonymous callers cannot execute supervisor-only completion/calculator operations.
+- Ordinary employees and anonymous callers cannot execute supervisor-only completion operations.
 - Pickup collects prepared checks without creating additional cash withdrawals or checks.
 - Cancellation does not pretend physical cash has returned. Explicit reconciliation balances the cash ledger and card return is recorded separately.
 - Paid buys cannot change payout without reconciliation. Reopened, unchanged-payout corrections do not pay the customer twice.
+- Quick payout adjustments update the offer/percentage, retain the singles/bulk allocation and written checks, and require explicit confirmation for cash returned to the safe.
+- Inline cash edits and both whole-dollar rounding directions preview the payout/percentage without opening another modal. Saving the payment commits all changes atomically; failed pickup or check issuance rolls back offer and ledger changes.
+- Database tests cover repeated partial returns, net prepared cash, topups, full reconciliation after partial returns, stale requests, high-value authorization, staff restrictions, and adjusted pickup.
+- Browser cash journeys round cents during preparation and reduce a funded payout during pickup, verifying the cash-in entry and unchanged original withdrawal.
 - Browser journeys verify intake/pricing/purchaser staff, pickup-event identity, and visibility in Completed Buys.
 - Existing history tests check pagination, buy/customer filtering, refresh behavior, stale responses, and sensitive-field redaction.
 
 ## Real Browser Scenario Matrix
 
 Each row goes through intake, a real photo upload, supervisor pricing, saved/reopened
-calculator rows, payment preparation, customer contact, and confirmed pickup.
+pricing totals, payment preparation, customer contact, and confirmed pickup.
 
 | Customer | Payment | Payout | Browser viewport |
 | --- | --- | --- | --- |
@@ -95,7 +98,7 @@ calculator rows, payment preparation, customer contact, and confirmed pickup.
 
 - Physical iPad/iPhone camera permissions, actual touchscreen gestures, and Safari/WebKit.
 - Production Netlify configuration, hosted Supabase permissions, email delivery, and recovery links.
-- Load testing, genuinely simultaneous multi-device writes, and long network outages. Sequential stale saves and retry protection are covered, but are not a concurrency stress test.
+- Load testing, genuinely simultaneous multi-device writes, and long network outages. Payment safeguards and retry protection are covered, but are not a concurrency stress test.
 - Restoring a production backup or applying the complete migration history to a brand-new empty database.
 - Complete automated coverage of reservations, timers, printing, and cash-drawer tools.
 

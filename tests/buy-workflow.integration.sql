@@ -10,11 +10,20 @@ update public.employee_approval_rules set threshold=1000 where action='buy_payou
 select set_config('test.super_admin',id::text,true) from workflow_test_user where role='super_admin';
 select set_config('test.staff',id::text,true) from workflow_test_user where role='staff';
 select set_config('request.jwt.claims',jsonb_build_object('sub',id,'role','authenticated')::text,true) from workflow_test_user where role='card_supervisor';
+create temp table retired_calculator_fixture as
+ with customer as (insert into public.loot_customers(name) values('Rollback historical calculator') returning id),
+ buy as (insert into public.loot_buy_transactions(customer_id,buy_type,buy_items,appraised_value,cash_offer)
+ select customer.id,category.name,jsonb_build_array(jsonb_build_object('category_id',category.id,'format','singles')),100,60
+ from customer cross join lateral(select id,name from public.loot_buy_categories where is_active and is_buying order by id limit 1) category returning id)
+ select id from buy;
+grant select on retired_calculator_fixture to authenticated;
+insert into public.loot_buy_pricing_worksheets(buy_transaction_id,singles,bulk)
+ select id,'[{"id":"historical-row","name":"Historical card","quantity":"1","unit_price":"100"}]','[]' from retired_calculator_fixture;
 set local role authenticated;
 
 do $$
 declare category public.loot_buy_categories%rowtype; customer uuid; buy uuid; replay uuid; request uuid;
- entry jsonb; checks jsonb; cash numeric; v_phone text; i integer; row_count integer; settings_before jsonb; worksheet jsonb; values jsonb;
+ entry jsonb; checks jsonb; cash numeric; v_phone text; i integer; row_count integer; settings_before jsonb;
  supervisor uuid:=auth.uid(); original_customer uuid; existing_count integer; invalid jsonb; previous_buy_count integer;
 begin
  select * into category from public.loot_buy_categories where is_active and is_buying order by id limit 1;
@@ -111,52 +120,14 @@ begin
  end;
  perform set_config('request.jwt.claims',jsonb_build_object('sub',supervisor,'role','authenticated')::text,true);
  raise notice 'PASS: exact approval threshold, authorized high-value payment, and staff restrictions';
- insert into public.loot_customers(name,phone) values('Rollback calculator',null) returning id into customer;
- insert into public.loot_buy_transactions(customer_id,buy_type,buy_items)
- values(customer,category.name||' - Singles',entry->'buy_items') returning id into buy;
+ select f.id,b.customer_id into buy,customer from retired_calculator_fixture f join public.loot_buy_transactions b on b.id=f.id;
+ if buy is null then raise exception 'Historical pricing fixture was not created.'; end if;
  perform public.transition_loot_buy(buy,'start','','needs_pricing');
- values:=jsonb_build_object('p_transaction_id',buy,'p_customer_name','Rollback calculator','p_transaction_date',current_date,'p_buy_type',category.name||' - Singles',
- 'p_appraised_value',20,'p_cash_offer',12,'p_bulk_appraised_value',0.60,'p_bulk_cash_offer',0.30,'p_is_in_progress',true,'p_cash_ready',false,
- 'p_contact_status','not_contacted','p_edit_reason','Rollback integration test','p_actor_label','Rollback test');
- worksheet:=jsonb_build_object('singles',jsonb_build_array(jsonb_build_object('id',gen_random_uuid(),'name','Test single','quantity','2','unit_price','10')),
- 'bulk',jsonb_build_array(jsonb_build_object('id',gen_random_uuid(),'name','Test bulk','quantity','200','unit_price','0.003')));
- perform set_config('request.jwt.claims',jsonb_build_object('sub',current_setting('test.staff'),'role','authenticated')::text,true);
- begin
-  perform public.save_loot_buy_workspace(values,worksheet,0);
-  raise exception 'Ordinary employee calculator access allowed';
- exception when others then
-  if sqlerrm not like '%Card Supervisor access%' then raise; end if;
- end;
- perform set_config('request.jwt.claims',jsonb_build_object('sub',supervisor,'role','authenticated')::text,true);
- perform public.save_loot_buy_workspace(values,worksheet,0);
- for invalid in select value from jsonb_array_elements(jsonb_build_array(
-  jsonb_build_object('singles',jsonb_build_array(jsonb_build_object('name','Invalid','quantity','0','unit_price','10')),'bulk','[]'::jsonb),
-  jsonb_build_object('singles',jsonb_build_array(jsonb_build_object('name','Invalid','quantity','1','unit_price','-10')),'bulk','[]'::jsonb),
-  jsonb_build_object('singles','{}'::jsonb,'bulk','[]'::jsonb),
-  jsonb_build_object('singles',jsonb_build_array(jsonb_build_object('name','Invalid','quantity','1','unit_price','0.00001')),'bulk','[]'::jsonb)
- )) loop
-  begin
-   perform public.save_loot_buy_workspace(values,invalid,1);
-   raise exception 'Invalid worksheet accepted';
-  exception when others then
-   if sqlerrm='Invalid worksheet accepted' then raise; end if;
-  end;
- end loop;
- if (select revision from public.loot_buy_pricing_worksheets where buy_transaction_id=buy)<>1 then raise exception 'Failed worksheet changed its revision.'; end if;
- begin
-  perform public.save_loot_buy_workspace(values,worksheet,0);
-  raise exception 'Stale calculator write accepted';
- exception when others then
-  if sqlerrm not like '%Another employee saved%' then raise; end if;
- end;
- begin
-  update public.loot_buy_transactions set appraised_value=99 where id=buy;
-  raise exception 'Market value bypassed calculator';
- exception when others then
-  if sqlerrm not like '%Update the saved card calculator%' then raise; end if;
- end;
- perform public.save_loot_buy_workspace(values||jsonb_build_object('p_complete_pricing',true,'p_is_in_progress',false),worksheet,1);
- if (select revision from public.loot_buy_pricing_worksheets where buy_transaction_id=buy)<>2 then raise exception 'Calculator revision is incorrect.'; end if;
+ if has_function_privilege(current_user,'public.save_loot_buy_workspace(jsonb,jsonb,integer)','execute') then raise exception 'Retired calculator endpoint remains writable.'; end if;
+ perform public.update_loot_buy_transaction_with_event(buy,'Rollback manual pricing',null,current_date,category.name||' - Singles',20,12,0.60,0.30,null,true,false,'not_contacted',null,'Manual pricing regression','Rollback test',null,false);
+ if (select appraised_value from public.loot_buy_transactions where id=buy)<>20 then raise exception 'Historical calculator blocked manual pricing.'; end if;
+ if not exists(select 1 from public.loot_buy_pricing_worksheets where buy_transaction_id=buy and singles->0->>'unit_price'='100') then raise exception 'Historical calculator data was changed or deleted.'; end if;
+ perform public.update_loot_buy_transaction_with_event(buy,'Rollback manual pricing',null,current_date,category.name||' - Singles',20,12,0.60,0.30,null,false,false,'not_contacted',null,'Manual pricing regression','Rollback test',null,true);
  perform public.prepare_loot_buy_payment_plan(buy,12.30,'[]','Rollback test');
  begin
   perform public.complete_loot_buy_pickup(buy,'Rollback test');
@@ -181,7 +152,7 @@ begin
   if sqlerrm not like '%Prepare the full payment%' then raise; end if;
  end;
  if (select public.loot_buy_stage(b) from public.loot_buy_transactions b where id=buy)<>'completed' then raise exception 'Pickup did not complete.'; end if;
- raise notice 'PASS: saved calculator, revision guard, market-value guard, contact confirmation, and pickup';
+ raise notice 'PASS: manual pricing, retained historical rows, retired endpoint, contact confirmation, and pickup';
  -- Reopening a paid buy must never allow an un-reconciled payout change or pay twice.
  select count(*) into existing_count from public.loot_safe_cash_entries where buy_transaction_id=buy and direction='out';
  perform public.transition_loot_buy(buy,'reopen','Correcting notes','completed');
@@ -199,8 +170,7 @@ begin
  -- Cancellation preserves the audit trail and requires explicit physical returns.
  insert into public.loot_buy_transactions(customer_id,buy_type,buy_items) values(customer,category.name||' - Singles',entry->'buy_items') returning id into buy;
  perform public.transition_loot_buy(buy,'start','','needs_pricing');
- values:=values||jsonb_build_object('p_transaction_id',buy,'p_complete_pricing',true,'p_is_in_progress',false);
- perform public.save_loot_buy_workspace(values,worksheet,0);
+ perform public.update_loot_buy_transaction_with_event(buy,'Rollback manual pricing',null,current_date,category.name||' - Singles',20,12,0.60,0.30,null,false,false,'not_contacted',null,'Manual pricing regression','Rollback test',null,true);
  perform public.prepare_loot_buy_payment_plan(buy,12.30,'[]','Rollback test');
  perform public.transition_loot_buy(buy,'cancel','Customer withdrew the buy','ready_for_pickup');
  if public.buy_cash_prepared(buy)<>12.30 then raise exception 'Cancellation silently returned physical cash.'; end if;
@@ -210,6 +180,109 @@ begin
  perform public.transition_loot_buy(buy,'cards_returned','Cards physically returned','cancelled');
  if not exists(select 1 from public.loot_buy_transactions where id=buy and cards_returned_at is not null) then raise exception 'Card return was not recorded.'; end if;
  raise notice 'PASS: cancellation, cash reconciliation, balanced ledger, and card return';
+ -- Quick adjustments preserve cash history and cannot bypass ordinary payment guards.
+ insert into public.loot_buy_transactions(customer_id,buy_type,buy_items) values(customer,category.name||' - Singles',entry->'buy_items') returning id into buy;
+ perform public.transition_loot_buy(buy,'start','','needs_pricing');
+ perform public.update_loot_buy_transaction_with_event(buy,'Rollback payout adjustment',null,current_date,category.name||' - Singles',200,80.60,50,20.15,null,false,false,'not_contacted',null,'Pricing','Rollback test',null,true);
+ foreach cash in array array[null::numeric,0,-1,100.001,'NaN'::numeric] loop
+   begin
+     perform public.adjust_loot_buy_payout(buy,cash,100.75,0,false);
+     raise exception 'Invalid payout adjustment was accepted';
+   exception when others then if sqlerrm not like '%Enter a positive payout%' then raise; end if; end;
+ end loop;
+ begin
+   insert into public.loot_buy_payment_adjustment_context values(txid_current(),buy);
+   raise exception 'Client forged payout adjustment context';
+ exception when insufficient_privilege then null; end;
+ perform public.adjust_loot_buy_payout(buy,100,100.75,0,false);
+ if not exists(select 1 from public.loot_buy_transactions where id=buy and cash_offer=80 and bulk_cash_offer=20 and payout_percentage=40) then raise exception 'Rounded offer split or percentage incorrect.'; end if;
+ perform public.prepare_loot_buy_payment_plan(buy,100,'[]','Rollback test');
+ begin
+   perform public.adjust_loot_buy_payout(buy,99,100,100,false);
+   raise exception 'Unconfirmed cash return was accepted';
+ exception when others then if sqlerrm not like '%Confirm the excess cash%' then raise; end if; end;
+ if public.buy_cash_prepared(buy)<>100 then raise exception 'Failed adjustment changed prepared cash.'; end if;
+ perform public.adjust_loot_buy_payout(buy,99,100,100,true);
+ perform public.adjust_loot_buy_payout(buy,98.50,99,99,true);
+ if public.buy_cash_prepared(buy)<>98.50 then raise exception 'Repeated partial returns did not reduce prepared cash.'; end if;
+ if (select sum(case direction when 'out' then amount else -amount end) from public.loot_safe_cash_entries where buy_transaction_id=buy)<>98.50 then raise exception 'Partial return ledger is incorrect.'; end if;
+ if not exists(select 1 from public.loot_safe_cash_entries where buy_transaction_id=buy and direction='out' and amount=100 and cash_returned=1.50) then raise exception 'Original cash withdrawal was overwritten.'; end if;
+ begin
+   perform public.adjust_loot_buy_payout(buy,90,99,99,true);
+   raise exception 'Stale adjustment accepted';
+ exception when others then if sqlerrm not like '%Payment changed on another device%' then raise; end if; end;
+ begin
+   update public.loot_buy_transactions set cash_offer=cash_offer+1 where id=buy;
+   raise exception 'Normal edit bypassed prepared payout guard';
+ exception when others then if sqlerrm not like '%Return or reconcile%' then raise; end if; end;
+ perform public.adjust_loot_buy_payout(buy,101,98.50,98.50,false);
+ if public.buy_cash_prepared(buy)<>98.50 or (select cash_ready from public.loot_buy_transactions where id=buy) then raise exception 'Increase silently pulled cash or remained ready.'; end if;
+ perform public.prepare_loot_buy_payment_plan(buy,101,'[]','Rollback test');
+ perform public.prepare_loot_buy_payment_plan(buy,101,'[]','Rollback test');
+ if (select sum(case direction when 'out' then amount else -amount end) from public.loot_safe_cash_entries where buy_transaction_id=buy)<>101 then raise exception 'Topup duplicated payment.'; end if;
+ perform set_config('request.jwt.claims',jsonb_build_object('sub',current_setting('test.staff'),'role','authenticated')::text,true);
+ begin
+   perform public.adjust_loot_buy_payout(buy,102,101,101,false);
+   raise exception 'Unauthorized staff adjusted payout';
+ exception when others then if sqlerrm not like '%Card Supervisor access%' then raise; end if; end;
+ perform set_config('request.jwt.claims',jsonb_build_object('sub',supervisor,'role','authenticated')::text,true);
+ begin
+   perform public.adjust_loot_buy_payout(buy,1001,101,101,false);
+   raise exception 'Unauthorized high-value adjustment accepted';
+ exception when others then if sqlerrm not like '%authorized approver%' then raise; end if; end;
+ perform set_config('request.jwt.claims',jsonb_build_object('sub',current_setting('test.super_admin'),'role','authenticated')::text,true);
+ perform public.adjust_loot_buy_payout(buy,1001,101,101,false);
+ if not (public.loot_buy_approval_status(buy)->>'approved')::boolean then raise exception 'Adjusted high-value payout not approved.'; end if;
+ perform set_config('request.jwt.claims',jsonb_build_object('sub',supervisor,'role','authenticated')::text,true);
+ perform public.return_loot_buy_payment(buy,'Return remaining cash after partial returns');
+ if public.buy_cash_prepared(buy)<>0 or (select sum(case direction when 'out' then amount else -amount end) from public.loot_safe_cash_entries where buy_transaction_id=buy)<>0 then raise exception 'Full reconciliation after partial returns is unbalanced.'; end if;
+ perform public.adjust_loot_buy_payout(buy,100,1001,0,false);
+ perform public.prepare_loot_buy_payment_plan(buy,40,'[{"check_number":"rollback-adjust-check","amount":60}]','Rollback test');
+ begin
+   perform public.adjust_loot_buy_payout(buy,59,100,40,true);
+   raise exception 'Adjustment below linked checks accepted';
+ exception when others then if sqlerrm not like '%Return or void linked checks%' then raise; end if; end;
+ perform public.adjust_loot_buy_payout(buy,90,100,40,true);
+ if public.buy_checks_prepared(buy)<>60 or public.buy_cash_prepared(buy)<>30 then raise exception 'Mixed payout adjustment changed written checks.'; end if;
+ perform public.record_loot_buy_contact(buy,'answered');
+ perform public.complete_loot_buy_payment_plan(buy,30,'[]','Rollback test');
+ begin
+   perform public.adjust_loot_buy_payout(buy,80,90,30,true);
+   raise exception 'Collected payout was adjusted';
+ exception when others then if sqlerrm not like '%uncollected, priced buy%' then raise; end if; end;
+ if not exists(select 1 from public.loot_activity_events where buy_transaction_id=buy and action='buy_payout_adjusted' and actor_user_id=supervisor) then raise exception 'Payout adjustment missing staff audit trail.'; end if;
+ if has_function_privilege('anon','public.adjust_loot_buy_payout(uuid,numeric,numeric,numeric,boolean)','execute') then raise exception 'Anonymous payout adjustment allowed.'; end if;
+ raise notice 'PASS: rounded offers, percentage allocation, partial returns, cash topups, stale writes, authorization, checks, reconciliation, and adjusted pickup';
+ insert into public.loot_buy_transactions(customer_id,buy_type,buy_items) values(customer,category.name||' - Singles',entry->'buy_items') returning id into buy;
+ perform public.transition_loot_buy(buy,'start','','needs_pricing');
+ perform public.update_loot_buy_transaction_with_event(buy,'Rollback inline adjustment',null,current_date,category.name||' - Singles',200,80.60,50,20.15,null,false,false,'not_contacted',null,'Pricing','Rollback test',null,true);
+ perform public.prepare_loot_buy_payment_plan(buy,100.75,'[]','Rollback test');
+ perform public.save_adjusted_loot_buy_payment(buy,100,'[]',100.75,100.75,true,false,'Rollback test');
+ if public.buy_cash_prepared(buy)<>100 or (select total_cash_offer from public.loot_buy_transactions where id=buy)<>100 then raise exception 'Inline round down did not save payment and offer together.'; end if;
+ perform public.save_adjusted_loot_buy_payment(buy,101,'[]',100,100,false,false,'Rollback test');
+ if public.buy_cash_prepared(buy)<>101 or (select total_cash_offer from public.loot_buy_transactions where id=buy)<>101 then raise exception 'Inline round up did not pull the additional cash.'; end if;
+ begin
+   perform public.save_adjusted_loot_buy_payment(buy,99,'[]',101,101,true,true,'Rollback test');
+   raise exception 'Uncontacted pickup was accepted';
+ exception when others then if sqlerrm not like '%Confirm customer contact%' then raise; end if; end;
+ if public.buy_cash_prepared(buy)<>101 or (select total_cash_offer from public.loot_buy_transactions where id=buy)<>101 then raise exception 'Failed pickup retained a payout or cash-return change.'; end if;
+ begin
+   perform public.save_adjusted_loot_buy_payment(buy,30,'[{"check_number":"rollback-adjust-check","amount":60}]',101,101,true,false,'Rollback test');
+   raise exception 'Duplicate check was accepted';
+ exception when others then if sqlerrm not like '%already in use%' then raise; end if; end;
+ if public.buy_cash_prepared(buy)<>101 or (select total_cash_offer from public.loot_buy_transactions where id=buy)<>101 then raise exception 'Failed check save retained a payout or cash-return change.'; end if;
+ perform public.save_adjusted_loot_buy_payment(buy,41,'[{"check_number":"rollback-inline-check","amount":60}]',101,101,true,false,'Rollback test');
+ if public.buy_cash_prepared(buy)<>41 or public.buy_checks_prepared(buy)<>60 then raise exception 'Same-total cash/check redistribution failed.'; end if;
+ begin
+   perform public.save_adjusted_loot_buy_payment(buy,42,'[]',101,101,false,false,'Rollback test');
+   raise exception 'Stale inline payment accepted';
+ exception when others then if sqlerrm not like '%Payment changed on another device%' then raise; end if; end;
+ perform public.record_loot_buy_contact(buy,'answered');
+ perform public.save_adjusted_loot_buy_payment(buy,40,'[]',101,41,true,true,'Rollback test');
+ if (select public.loot_buy_stage(b) from public.loot_buy_transactions b where id=buy)<>'completed' or (select total_cash_offer from public.loot_buy_transactions where id=buy)<>100 then raise exception 'Adjusted pickup did not complete atomically.'; end if;
+ if (select sum(case direction when 'out' then amount else -amount end) from public.loot_safe_cash_entries where buy_transaction_id=buy)<>40 then raise exception 'Inline cash ledger does not balance.'; end if;
+ if has_function_privilege('anon','public.save_adjusted_loot_buy_payment(uuid,numeric,jsonb,numeric,numeric,boolean,boolean,text)','execute') then raise exception 'Anonymous inline adjustment allowed.'; end if;
+ raise notice 'PASS: atomic inline rounding, cash/check redistribution, failure rollback, stale requests, and pickup';
 end;
 $$;
 rollback;
