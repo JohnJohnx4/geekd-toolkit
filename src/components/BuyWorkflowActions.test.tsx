@@ -10,6 +10,7 @@ vi.mock('../hooks/useEmployeeAuth', () => ({ useEmployeeAuth: () => ({ profile: 
 vi.mock('../pages/reservationSupabase', () => ({ fetchBuyPaymentSummary: mocks.summary, fetchLootBuyAcceptedBy: mocks.acceptedBy, transitionLootBuy: mocks.transition, returnBuyPayment: mocks.returned, updateLootPickupWorkflow: mocks.contact }));
 vi.mock('./LootPaymentDialog', () => ({ default: () => <div>Payment dialog</div> }));
 vi.mock('./BuyParticipants', () => ({ BuyParticipants: () => null }));
+vi.mock('./BuyCashLogLinks', () => ({ BuyCashLogLinks: ({ buyId }: { buyId: string }) => <div>Cash entries for {buyId}</div> }));
 vi.mock('./BuyActivityHistory', () => ({ BuyActivityHistory: ({ buyId }: { buyId: string }) => <div>History for {buyId}</div> }));
 const buy = { id: 'buy', customer_name: 'Seller', cash_ready: false, contact_status: 'not_contacted', customer_decision: null, pricing_completed_at: '2026-12-08', is_in_progress: false } as LootBuyLogRecord;
 describe('contextual buy actions', () => {

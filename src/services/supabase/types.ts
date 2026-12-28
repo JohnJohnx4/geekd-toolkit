@@ -80,6 +80,7 @@ export type LootStaffProfileRecord = {
 };
 
 export type LootBuyCategoryRecord = {
+  bulk_rate_per_1000?: number | null;
   id: string;
   name: string;
   slug: string;
@@ -122,6 +123,7 @@ export type LootBuyTransactionRecord = {
   cash_offer: number;
   bulk_appraised_value: number;
   bulk_cash_offer: number;
+  bulk_lots?: import('../../utils/bulkPricing').BulkLot[] | null;
   check_number: string | null;
   notes: string | null;
   priced_card_count: number;
@@ -159,6 +161,7 @@ export type LootBuyLogRecord = Pick<
   | "cash_offer"
   | "bulk_appraised_value"
   | "bulk_cash_offer"
+  | "bulk_lots"
   | "total_appraised_value"
   | "total_cash_offer"
   | "payout_percentage"
@@ -175,6 +178,9 @@ export type LootBuyLogRecord = Pick<
   | "pricing_completed_at"
   | "decision_recorded_at"
 > & {
+  updated_at?: string;
+  card_review_note?: string | null;
+  highest_card_price?: number | null;
   customer_id: string;
   customer_name: string;
   customer_phone: string | null;
@@ -432,7 +438,7 @@ export type EmployeeRolePermission = { role: string; label: string; admin_access
 
 export type EmployeeApprovalRule = { action: string; threshold: number };
 
-export type BuyApprovalStatus = { threshold: number; required: boolean; approved: boolean; can_approve: boolean; can_adjust?: boolean };
+export type BuyApprovalStatus = { threshold: number; required: boolean; approved: boolean; can_approve: boolean; can_adjust?: boolean; review_note?: string | null; version?: string };
 
 export type BuyParticipant = { participant_id: string; display_name: string };
 

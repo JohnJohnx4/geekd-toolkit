@@ -1,535 +1,237 @@
-import { useEffect, useMemo, useState } from "react";
-import { useNavigate } from "@tanstack/react-router";
+import { useEffect, useState } from 'react';
+import { useNavigate } from '@tanstack/react-router';
 import {
-  Alert,
-  Box,
-  Button,
-  Chip,
-  CircularProgress,
-  Container,
-  Paper,
-  Stack,
-  Table,
-  TableBody,
-  TableCell,
-  TableContainer,
-  TableHead,
-  TableRow,
-  Typography,
-} from "@mui/material";
-import InventoryIcon from "@mui/icons-material/Inventory2";
-import TodayIcon from "@mui/icons-material/Today";
-import TrendingUpIcon from "@mui/icons-material/TrendingUp";
-import CalendarMonthIcon from "@mui/icons-material/CalendarMonth";
-import PercentIcon from "@mui/icons-material/Percent";
-import PlayArrowIcon from "@mui/icons-material/PlayArrow";
-import AddCircleOutlineIcon from '@mui/icons-material/AddCircleOutline';
-import AssignmentIndIcon from "@mui/icons-material/AssignmentInd";
-import LocalShippingIcon from "@mui/icons-material/LocalShipping";
+  Alert, Box, Button, Chip, CircularProgress, Container, Dialog, DialogActions, DialogContent,
+  DialogTitle, Divider, IconButton, Paper, Stack, ToggleButton, ToggleButtonGroup, Tooltip, Typography,
+} from '@mui/material';
+import AddIcon from '@mui/icons-material/Add';
+import Schedule from '@mui/icons-material/Schedule';
+import StyleOutlined from '@mui/icons-material/StyleOutlined';
+import PaymentsOutlined from '@mui/icons-material/PaymentsOutlined';
+import ShoppingBagOutlined from '@mui/icons-material/ShoppingBagOutlined';
+import ArrowForward from '@mui/icons-material/ArrowForward';
+import PlayArrow from '@mui/icons-material/PlayArrow';
+import Refresh from '@mui/icons-material/Refresh';
+import { useEmployeeAuth } from '../hooks/useEmployeeAuth';
+import { counterError, fetchBuyDesk, startNextBuy, type BuyDesk, type DeskBuy, type DeskReview } from '../services/supabase/counter';
+import { authorizeLootBuy } from '../services/supabase/payments';
+import { formatMoney } from '../utils/buyFormatting';
+import { LootBuyPhotos } from '../components/LootBuyPhotos';
 
-import { useEmployeeAuth } from "../hooks/useEmployeeAuth";
-import { getBuyStage } from "../utils/buyStages";
-import {
-  assignLootBuyForPricing,
-  fetchLootBuyLog,
-  type LootBuyLogRecord,
-} from "./reservationSupabase";
+function age(when: string) {
+  const minutes = Math.max(0, Math.floor((Date.now() - Date.parse(when)) / 60000));
+  const hours = Math.floor(minutes/60);
+  return hours >= 24 ? Math.floor(hours/24)+'d '+hours%24+'h' : hours ? hours+'h '+minutes%60+'m' : minutes+'m';
+}
 
-const moneyFormatter = new Intl.NumberFormat("en-US", {
-  style: "currency",
-  currency: "USD",
-});
+function BuyLine({ buy, resume }: { buy: DeskBuy; resume?: () => void }) {
+  return <Stack direction="row" gap={2} alignItems="center" py={1.5}>
+    <Box sx={{flex:1, minWidth:0, overflowWrap:'anywhere'}}>
+      <Typography fontWeight={650}>{buy.name}</Typography>
+      <Typography variant="body2" color="text.secondary">{buy.buy_type}</Typography>
+    </Box>
+    {resume ? <Button variant="outlined" onClick={resume}>Resume</Button> :
+      <Tooltip title={new Date(buy.submitted_at).toLocaleString()}>
+        <Typography component="time" dateTime={buy.submitted_at} sx={{fontVariantNumeric:'tabular-nums',fontWeight:600}}>{age(buy.submitted_at)}</Typography>
+      </Tooltip>}
+  </Stack>;
+}
 
-const dateFormatter = new Intl.DateTimeFormat("en-US", {
-  month: "short",
-  day: "numeric",
-  year: "numeric",
-});
-
-const toNumber = (value: number | string | null | undefined) =>
-  Number(value ?? 0) || 0;
-
-const formatMoney = (value: number | string | null | undefined) =>
-  moneyFormatter.format(toNumber(value));
-
-const formatDate = (value: string | null | undefined) =>
-  value ? dateFormatter.format(new Date(value)) : "Not set";
-
-const startOfWeek = (date: Date) => {
-  const next = new Date(date);
-  const day = next.getDay() || 7;
-  next.setDate(next.getDate() - day + 1);
-  next.setHours(0, 0, 0, 0);
-  return next;
-};
-
-const startOfMonth = (date: Date) =>
-  new Date(date.getFullYear(), date.getMonth(), 1);
-
-const isSameOrAfter = (date: string, threshold: Date) =>
-  new Date(`${date}T00:00:00`).getTime() >= threshold.getTime();
-
-const isOpenBuy = (row: LootBuyLogRecord) =>
-  row.contact_status !== "picked_up" && row.customer_decision !== "declined";
-
-const isPricingQueueBuy = (row: LootBuyLogRecord) =>
-  isOpenBuy(row) &&
-  !row.is_in_progress &&
-  row.priced_by_staff_ids.length === 0 &&
-  toNumber(row.total_appraised_value) === 0;
-
-const getQueueTime = (row: LootBuyLogRecord) =>
-  new Date(row.submitted_at || `${row.transaction_date}T00:00:00`).getTime();
-
-const formatWaitDuration = (startedAt: number | null) => {
-  if (!startedAt) return "None";
-
-  const minutes = Math.max(0, Math.floor((Date.now() - startedAt) / 60000));
-  if (minutes < 60) return `${minutes}m`;
-
-  const hours = Math.floor(minutes / 60);
-  if (hours < 24) return `${hours}h ${minutes % 60}m`;
-
-  const days = Math.floor(hours / 24);
-  return `${days}d ${hours % 24}h`;
-};
-
-function StatCard({
-  title,
-  value,
-  detail,
-  icon: Icon,
-}: {
-  title: string;
-  value: string;
-  detail: string;
-  icon: typeof InventoryIcon;
+function PurchaseReport({ report, days, select }: {
+  report: NonNullable<BuyDesk['report']>; days:number; select:(days:number)=>void;
 }) {
-  return (
-    <Paper sx={{ p: 2.5, height: "100%" }}>
-      <Stack direction="row" spacing={1.5} alignItems="center">
-        <Box
-          sx={{
-            width: 42,
-            height: 42,
-            borderRadius: 2,
-            bgcolor: "primary.main",
-            color: "secondary.main",
-            display: "grid",
-            placeItems: "center",
-          }}
-        >
-          <Icon />
-        </Box>
-        <Box sx={{ minWidth: 0 }}>
-          <Typography color="text.secondary" fontSize={12} fontWeight={800}>
-            {title}
-          </Typography>
-          <Typography variant="h2">{value}</Typography>
-          <Typography color="text.secondary" fontSize={12}>
-            {detail}
-          </Typography>
-        </Box>
+  const max = Math.max(1, ...report.daily.map(d=>d.total));
+  return <Paper component="section" sx={{p:2.5}}>
+    <Stack direction="row" justifyContent="space-between" alignItems="center" gap={1} flexWrap="wrap">
+      <Typography variant="h3">Completed purchases</Typography>
+      <ToggleButtonGroup exclusive size="small" value={days} aria-label="Purchase period" onChange={(_,value)=>{if(value)select(value);}}>
+        {[1,7,30].map(n=><ToggleButton key={n} value={n} sx={{px:1.25,minHeight:38}}>{n===1?'Today':n+' days'}</ToggleButton>)}
+      </ToggleButtonGroup>
+    </Stack>
+    <Typography variant="body2" color="text.secondary" sx={{mt:2}}>Paid to sellers</Typography>
+    <Typography variant="h1" component="p" sx={{fontSize:30,mt:0.25,overflowWrap:'anywhere'}}>{formatMoney(report.paid)}</Typography>
+    {days>1 && report.count>0 && <>
+      <Box role="group" aria-label="Daily payouts" sx={{mt:2,display:'flex',alignItems:'end',gap:0.5,height:74,borderBottom:'1px solid',borderColor:'divider'}}>
+        {report.daily.map(d=>{
+          const label=d.day+': '+d.count+' buys, '+formatMoney(d.total);
+          return <Tooltip key={d.day} title={label} enterTouchDelay={0}>
+            <Box tabIndex={0} aria-label={label} role="img" sx={{flex:1,display:'flex',alignItems:'end',height:'100%'}}>
+              <Box sx={{width:'100%',height:d.total?Math.max(4,100*d.total/max)+'%':3,
+                bgcolor:!d.total?'divider':d.day===report.daily.at(-1)?.day?'success.main':'primary.main',borderRadius:'3px 3px 0 0'}} />
+            </Box>
+          </Tooltip>;
+        })}
+      </Box>
+      <Stack direction="row" justifyContent="space-between" color="text.secondary">
+        <Typography variant="caption">{report.daily[0]?.day.slice(5).replace('-','/')}</Typography>
+        <Typography variant="caption">Today</Typography>
       </Stack>
-    </Paper>
-  );
+    </>}
+    <Stack spacing={1} component="dl" sx={{mb:0,pt:2,borderTop:'1px solid',borderColor:'divider'}}>
+      {[
+        ['Buys completed',String(report.count)],
+        ['Market value',formatMoney(report.market)],
+        ['Paid vs. market',report.market?(100*report.paid/report.market).toFixed(1)+'%':'Not available'],
+        ['Average payout',report.count?formatMoney(report.paid/report.count):'Not available'],
+      ].map(([label,value])=><Stack direction="row" justifyContent="space-between" gap={1} key={label}>
+        <Typography component="dt" color="text.secondary">{label}</Typography>
+        <Typography component="dd" fontWeight={600} sx={{m:0}}>{value}</Typography>
+      </Stack>)}
+    </Stack>
+  </Paper>;
 }
 
 export default function LootDashboardPage() {
   const navigate = useNavigate();
   const { profile } = useEmployeeAuth();
-  const [rows, setRows] = useState<LootBuyLogRecord[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-  const [message, setMessage] = useState<string | null>(null);
-  const [startingId, setStartingId] = useState<string | null>(null);
-  const showFinancialStats =
-    profile?.role === "manager" ||
-    profile?.role === "super_admin";
-
-  const loadRows = async () => {
-    setLoading(true);
-    setError(null);
-
-    try {
-      const nextRows = await fetchLootBuyLog();
-      setRows(nextRows);
-    } catch (loadError) {
-      setError(
-        loadError instanceof Error
-          ? loadError.message
-          : "Unable to load the loot dashboard."
-      );
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  useEffect(() => {
-    loadRows();
-  }, []);
-
-  const stats = useMemo(() => {
-    const staffProfileId = profile?.staff_profile_id;
-    const today = new Date();
-    today.setHours(0, 0, 0, 0);
-    const weekStart = startOfWeek(today);
-    const monthStart = startOfMonth(today);
-    const accepted = rows.filter((row) => row.customer_decision !== "declined");
-    const todayRows = accepted.filter((row) => isSameOrAfter(row.transaction_date, today));
-    const weekRows = accepted.filter((row) =>
-      isSameOrAfter(row.transaction_date, weekStart)
-    );
-    const monthRows = accepted.filter((row) =>
-      isSameOrAfter(row.transaction_date, monthStart)
-    );
-    const pricedRows = accepted.filter((row) => toNumber(row.total_appraised_value) > 0);
-    const avgPayout = pricedRows.length
-      ? pricedRows.reduce(
-          (total, row) =>
-            total +
-            (toNumber(row.total_cash_offer) / toNumber(row.total_appraised_value)) *
-              100,
-          0
-        ) / pricedRows.length
-      : 0;
-
-    return {
-      todayRows,
-      weekRows,
-      monthRows,
-      todayTotal: todayRows.reduce(
-        (total, row) => total + toNumber(row.total_cash_offer),
-        0
-      ),
-      weekTotal: weekRows.reduce(
-        (total, row) => total + toNumber(row.total_cash_offer),
-        0
-      ),
-      monthTotal: monthRows.reduce(
-        (total, row) => total + toNumber(row.total_cash_offer),
-        0
-      ),
-      avgPayout,
-      openRows: rows.filter(isOpenBuy),
-      recentRows: [...rows]
-        .filter(
-          (row) =>
-            row.customer_decision === "accepted" ||
-            row.customer_decision === "declined" ||
-            row.contact_status === "picked_up"
-        )
-        .sort(
-          (left, right) =>
-            new Date(right.submitted_at).getTime() -
-            new Date(left.submitted_at).getTime()
-        )
-        .slice(0, 8),
-      pricingQueueRows: [...rows]
-        .filter(isPricingQueueBuy)
-        .sort((left, right) => getQueueTime(left) - getQueueTime(right)),
-      myActiveRows: staffProfileId
-        ? rows.filter(
-            (row) =>
-              isOpenBuy(row) &&
-              row.is_in_progress &&
-              row.priced_by_staff_ids.includes(staffProfileId)
-          )
-        : [],
-      readyForPickupRows: rows.filter(
-        (row) =>
-          getBuyStage(row) === "ready_for_pickup"
-      ),
+  const [days, setDays] = useState(7);
+  const [revision,setRevision] = useState(0);
+  const [result,setResult] = useState<{ desk:BuyDesk; days:number; staff?: string | null } | null>(null);
+  const [error,setError] = useState('');
+  const [loadError,setLoadError] = useState('');
+  const [message,setMessage] = useState('');
+  const [busy,setBusy] = useState(false);
+  const [review,setReview] = useState<DeskReview | null>(null);
+  const staff=profile?.staff_profile_id;
+  const desk=result?.staff===staff ? result?.desk : null;
+  useEffect(()=>{
+    if(!staff) return;
+    let active=true;
+    let timer:number;
+    const load=async()=>{
+      try {
+        const data=await fetchBuyDesk(days);
+        if(active){setResult({desk:data,days,staff});setLoadError('');}
+      } catch(cause){
+        if(active) setLoadError(counterError(cause,'Could not refresh the buy dashboard.'));
+      } finally {
+        if(active) timer=window.setTimeout(load,20000);
+      }
     };
-  }, [profile?.staff_profile_id, rows]);
+    void load();
+    return ()=>{active=false;window.clearTimeout(timer);};
+  },[staff,days,revision]);
 
-  const startBuy = async (row: LootBuyLogRecord) => {
-    setStartingId(row.id);
-    setError(null);
-    setMessage(null);
-
-    try {
-      await assignLootBuyForPricing(row, {
-        staff_profile_id: profile?.staff_profile_id ?? null,
-        actor_label: profile?.display_name || profile?.contact || null,
-      });
-      setMessage(`${row.customer_name}'s buy has been started.`);
-      await loadRows();
-      navigate({ to: '/loot-tracker/BuyLog/InProgress', search: { buyId: row.id } });
-    } catch (startError) {
-      setError(
-        startError instanceof Error
-          ? startError.message
-          : "Unable to start this buy."
-      );
-    } finally {
-      setStartingId(null);
-    }
-  };
-
-  return (
-    <Box sx={{ minHeight: "100vh", bgcolor: "background.default" }}>
-      <Container maxWidth="xl" sx={{ py: { xs: 2.5, md: 4 } }}>
-        <Stack spacing={3}>
-          <Box sx={{ pb: 1 }}>
-            <Stack direction="row" spacing={1.5} alignItems="center">
-              <InventoryIcon color="primary" sx={{ fontSize: 36 }} />
-              <Box>
-                <Typography variant="h1">Loot Dashboard</Typography>
-                <Typography color="text.secondary">
-                  Overview of buys, payout totals, and active workflow queues.
-                </Typography>
-              </Box>
-            </Stack>
-          </Box>
-
-          {error ? <Alert severity="error">{error}</Alert> : null}
-          {message ? <Alert severity="success">{message}</Alert> : null}
-
-          {loading ? (
-            <Paper sx={{ p: 3 }}>
-              <Stack direction="row" spacing={2} alignItems="center">
-                <CircularProgress size={24} />
-                <Typography>Loading dashboard...</Typography>
+  function refresh(){setRevision(v=>v+1);}
+  async function run(action:()=>Promise<void>){
+    setError('');setMessage('');setBusy(true);
+    try {await action();}
+    catch(cause){setError(counterError(cause,'Could not update the buy. Please refresh and try again.'));}
+    finally {setBusy(false);refresh();}
+  }
+  const openPricing=(buyId:string)=>navigate({to:'/loot-tracker/BuyLog/InProgress',search:{buyId}});
+  const openBuy=(buyId:string)=>navigate({to:'/loot-tracker/BuyLog/Entry/$buyId',params:{buyId},search:{from:'dashboard'}});
+  const openIntake=()=>navigate({to:'/loot-tracker/NewBuyEntry'});
+  return <Container maxWidth="xl" sx={{py:{xs:2.5,md:4}}}>
+    <Stack spacing={2.5}>
+      <Stack direction="row" alignItems="center" gap={1} flexWrap="wrap">
+        <Typography variant="h1" sx={{flex:1,minWidth:160}}>Buy dashboard</Typography>
+        <Tooltip title="Refresh dashboard"><IconButton aria-label="Refresh dashboard" onClick={refresh}><Refresh /></IconButton></Tooltip>
+        <Button variant="contained" startIcon={<AddIcon />} onClick={openIntake}>New Buy Log Entry</Button>
+      </Stack>
+      {loadError && <Alert severity="error" action={<Button onClick={refresh}>Retry</Button>}>{loadError}</Alert>}
+      {error && !review && <Alert severity="error" onClose={()=>setError('')}>{error}</Alert>}
+      {message && <Alert severity="success" onClose={()=>setMessage('')}>{message}</Alert>}
+      {!desk && !loadError && <CircularProgress aria-label="Loading dashboard" />}
+      {desk && <>
+        {desk.submitted>0 && <Alert severity="info" action={<Button onClick={openIntake}>Review intake</Button>}>
+          {desk.submitted} tablet {desk.submitted===1?'submission':'submissions'} waiting for staff
+        </Alert>}
+        <Paper sx={{display:'grid',gridTemplateColumns:{xs:'repeat(2, minmax(0,1fr))',md:'repeat(4, minmax(0,1fr))'},overflow:'hidden'}}>
+          {([
+            ['Not started',desk.waiting,'/loot-tracker/BuyLog/NotStarted',Schedule,'#52627a','#eef1f6'],
+            ['In progress',desk.pricing,'/loot-tracker/BuyLog/InProgress',StyleOutlined,'#2455ab','#ecf3ff'],
+            ['Needs payment',desk.funding,'/loot-tracker/BuyLog/NeedsPayment',PaymentsOutlined,'#99530a','#fff4dd'],
+            ['Ready for pickup',desk.ready,'/loot-tracker/BuyLog/ReadyForPickup',ShoppingBagOutlined,'#146338','#e6f8ef'],
+          ] as const).map(([label,count,path,Icon,ink,surface])=><Button key={path} onClick={()=>navigate({to:path})}
+            sx={{gap:1.5,justifyContent:'flex-start',minWidth:0,textAlign:'left',px:{xs:1.5,sm:2},py:2,borderRadius:0,
+              borderRight:'1px solid',borderColor:'divider','&:last-child':{borderRight:0},
+              '&:hover':{bgcolor:'background.default'},'&:focus-visible':{outlineOffset:-3},
+              '@media (max-width:899px)':{'&:nth-of-type(-n+2)':{borderBottom:'1px solid',borderColor:'divider'},'&:nth-of-type(2)':{borderRight:0}}}}>
+            <Box sx={{width:38,height:38,borderRadius:1,placeItems:'center',flexShrink:0,bgcolor:surface,color:ink,display:{xs:'none',sm:'grid'}}}>
+              <Icon sx={{fontSize:21}} />
+            </Box>
+            <Box sx={{flex:1}}><Typography component="span" display="block" color="text.secondary" variant="body2" fontWeight={500}>{label}</Typography>
+              <Typography component="span" variant="h1">{count}</Typography></Box>
+            <ArrowForward sx={{color:'text.disabled',fontSize:16,display:{xs:'none',xl:'block'}}}/>
+          </Button>)}
+        </Paper>
+        <Box sx={{display:'grid',gridTemplateColumns:{xs:'minmax(0,1fr)',md:'minmax(0,1.6fr) minmax(300px,1fr)'},gap:2.5,alignItems:'start'}}>
+          <Stack spacing={2.5}>
+            {desk.can_approve && <Paper component="section" sx={{p:2.5}}>
+              <Stack direction="row" gap={1} alignItems="center">
+                <Typography variant="h3">Manager approvals</Typography>
+                <Chip label={desk.reviews.length} color={desk.reviews.length?'warning':'default'} />
+              </Stack>
+              {!desk.reviews.length && <Typography color="text.secondary" mt={1}>No payouts waiting for approval.</Typography>}
+              <Stack divider={<Divider />}>{desk.reviews.map(row=><Stack key={row.id} direction="row" alignItems="center" gap={1.5} py={1.5} flexWrap="wrap">
+                <Box sx={{flex:1,minWidth:130,overflowWrap:'anywhere'}}>
+                  <Typography fontWeight={650}>{row.name}</Typography>
+                  <Typography color="text.secondary" variant="body2">{row.card_review_note || 'Payout of '+formatMoney(desk.threshold)+' or more'}</Typography>
+                </Box>
+                <Typography fontWeight={700}>{formatMoney(row.total_cash_offer)}</Typography>
+                <Button variant="outlined" onClick={()=>{setError('');setReview(row);}}>Review payout</Button>
+              </Stack>)}</Stack>
+            </Paper>}
+            {desk.mine.length>0 && <Paper sx={{p:2.5}}>
+              <Typography variant="h3">My pricing</Typography>
+              <Stack divider={<Divider />}>{desk.mine.map(row=><BuyLine key={row.id} buy={row} resume={()=>void openPricing(row.id)} />)}</Stack>
+            </Paper>}
+            <Paper component="section" sx={{overflow:'hidden'}}>
+              <Stack direction="row" alignItems="center" flexWrap="wrap" gap={1.5} sx={{bgcolor:'primary.main',color:'white',p:2.5}}>
+                <Box sx={{flex:1,minWidth:126}}>
+                  <Typography variant="h3">Buy Queue</Typography>
+                  {desk.waiting>0 && <Typography variant="body2" sx={{color:'#cdd3e5'}}>Oldest first</Typography>}
+                </Box>
+                {desk.can_price && <Button variant="contained" color="secondary" startIcon={<PlayArrow />} disabled={!desk.waiting||busy||!!loadError}
+                  sx={{'&.Mui-disabled':{bgcolor:'#29304a',color:'#b6bed6'}}}
+                  onClick={()=>void run(async()=>{await openPricing(await startNextBuy());})}>Start Next Buy</Button>}
+              </Stack>
+              <Stack sx={{px:2.5}} divider={<Divider />}>
+                {desk.queue.map(row=><BuyLine key={row.id} buy={row} />)}
+                {!desk.queue.length && <Stack alignItems="center" spacing={1} py={4}>
+                  <StyleOutlined sx={{color:'text.disabled',fontSize:28}} />
+                  <Typography color="text.secondary">No buys are waiting for pricing.</Typography>
+                </Stack>}
+                {desk.waiting>desk.queue.length && <Button onClick={()=>navigate({to:'/loot-tracker/BuyLog/NotStarted'})}>All {desk.waiting} waiting buys</Button>}
               </Stack>
             </Paper>
-          ) : (
-            <>
-              <Box
-                sx={{
-                  display: "grid",
-                  gridTemplateColumns: {
-                    xs: "1fr",
-                    sm: "repeat(2, 1fr)",
-                    lg: "repeat(4, 1fr)",
-                  },
-                  gap: 2,
-                }}
-              >
-                {showFinancialStats ? (
-                  <>
-                    <StatCard
-                      title="Today's Buys"
-                      value={formatMoney(stats.todayTotal)}
-                      detail={`${stats.todayRows.length} transactions`}
-                      icon={TodayIcon}
-                    />
-                    <StatCard
-                      title="This Week"
-                      value={formatMoney(stats.weekTotal)}
-                      detail={`${stats.weekRows.length} transactions`}
-                      icon={TrendingUpIcon}
-                    />
-                    <StatCard
-                      title="This Month"
-                      value={formatMoney(stats.monthTotal)}
-                      detail={`${stats.monthRows.length} transactions`}
-                      icon={CalendarMonthIcon}
-                    />
-                    <StatCard
-                      title="Avg Payout"
-                      value={`${stats.avgPayout.toFixed(1)}%`}
-                      detail="Of market value"
-                      icon={PercentIcon}
-                    />
-                  </>
-                ) : (
-                  <>
-                    <StatCard
-                      title="Waiting in Queue"
-                      value={String(stats.pricingQueueRows.length)}
-                      detail="Not yet assigned"
-                      icon={InventoryIcon}
-                    />
-                    <StatCard
-                      title="Oldest Waiting"
-                      value={formatWaitDuration(
-                        stats.pricingQueueRows[0]
-                          ? getQueueTime(stats.pricingQueueRows[0])
-                          : null
-                      )}
-                      detail="Oldest unassigned buy"
-                      icon={TodayIcon}
-                    />
-                    <StatCard
-                      title="My Active Buys"
-                      value={String(stats.myActiveRows.length)}
-                      detail="Assigned to you"
-                      icon={AssignmentIndIcon}
-                    />
-                    <StatCard
-                      title="Ready for Pickup"
-                      value={String(stats.readyForPickupRows.length)}
-                      detail="Cash ready or contacted"
-                      icon={LocalShippingIcon}
-                    />
-                  </>
-                )}
-              </Box>
-
-              <Paper sx={{ p: { xs: 2, md: 3 } }}>
-                <Stack spacing={2}>
-                  <Stack
-                    direction={{ xs: "column", md: "row" }}
-                    spacing={2}
-                    justifyContent="space-between"
-                    alignItems={{ xs: "stretch", md: "center" }}
-                  >
-                    <Box>
-                      <Typography variant="h2">Buy Queue</Typography>
-                      <Typography color="text.secondary">
-                        Oldest buys that still need pricing work.
-                      </Typography>
-                    </Box>
-                    <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1}>
-                    <Button variant="outlined" startIcon={<AddCircleOutlineIcon />} onClick={() => navigate({ to: '/loot-tracker/NewBuyEntry' })}>
-                      New Buy Log Entry
-                    </Button>
-                    <Button
-                      variant="contained"
-                      startIcon={<PlayArrowIcon />}
-                      disabled={!stats.pricingQueueRows.length || Boolean(startingId)}
-                      onClick={() => startBuy(stats.pricingQueueRows[0])}
-                    >
-                      {startingId ? "Starting..." : "Start Next Buy"}
-                    </Button>
-                    </Stack>
-                  </Stack>
-
-                  <Stack direction="row" spacing={1} flexWrap="wrap">
-                    <Chip
-                      label={`${stats.openRows.filter((row) => row.is_in_progress).length} in progress`}
-                      variant="outlined"
-                    />
-                    <Chip
-                      label={`${stats.openRows.filter((row) => !row.is_in_progress && toNumber(row.total_appraised_value) === 0).length} needs pricing`}
-                      variant="outlined"
-                    />
-                    <Chip
-                      label={`${stats.readyForPickupRows.length} pickup ready`}
-                      variant="outlined"
-                    />
-                  </Stack>
-
-                  <TableContainer component={Paper} variant="outlined">
-                    <Table sx={{ minWidth: 820 }}>
-                      <TableHead>
-                        <TableRow>
-                          <TableCell>Customer</TableCell>
-                          <TableCell>Buy</TableCell>
-                          <TableCell>Submitted</TableCell>
-                          <TableCell>Status</TableCell>
-                        </TableRow>
-                      </TableHead>
-                      <TableBody>
-                        {stats.pricingQueueRows.length ? (
-                          stats.pricingQueueRows.slice(0, 8).map((row) => (
-                            <TableRow key={row.id} hover>
-                              <TableCell sx={{ fontWeight: 800 }}>
-                                {row.customer_name}
-                              </TableCell>
-                              <TableCell>{row.buy_type}</TableCell>
-                              <TableCell>{formatDate(row.transaction_date)}</TableCell>
-                              <TableCell>
-                                <Stack direction="row" spacing={1} flexWrap="wrap">
-                                  {row.is_in_progress ? (
-                                    <Chip label="In progress" size="small" color="primary" />
-                                  ) : (
-                                    <Chip label="Needs pricing" size="small" variant="outlined" />
-                                  )}
-                                  {row.priced_by_staff_ids.length ? (
-                                    <Chip
-                                      icon={<AssignmentIndIcon />}
-                                      label="Assigned"
-                                      size="small"
-                                      variant="outlined"
-                                    />
-                                  ) : null}
-                                </Stack>
-                              </TableCell>
-                            </TableRow>
-                          ))
-                        ) : (
-                          <TableRow>
-                            <TableCell colSpan={4}>
-                              <Typography color="text.secondary">
-                                No buys are waiting for pricing.
-                              </Typography>
-                            </TableCell>
-                          </TableRow>
-                        )}
-                      </TableBody>
-                    </Table>
-                  </TableContainer>
-                </Stack>
-              </Paper>
-
-              <Paper sx={{ overflow: "hidden" }}>
-                <Box sx={{ p: 2.5 }}>
-                  <Typography variant="h2">Recent Completed Activity</Typography>
-                  <Typography color="text.secondary">
-                    Latest accepted, declined, or picked up buys.
-                  </Typography>
-                </Box>
-                <TableContainer>
-                  <Table sx={{ minWidth: 840 }}>
-                    <TableHead>
-                      <TableRow>
-                        <TableCell>Customer</TableCell>
-                        <TableCell>Buy</TableCell>
-                        <TableCell>Date</TableCell>
-                        <TableCell align="right">Value</TableCell>
-                        <TableCell align="right">Offer</TableCell>
-                        <TableCell>Status</TableCell>
-                      </TableRow>
-                    </TableHead>
-                    <TableBody>
-                      {stats.recentRows.length ? (
-                        stats.recentRows.map((row) => (
-                          <TableRow key={row.id} hover>
-                            <TableCell sx={{ fontWeight: 800 }}>
-                              {row.customer_name}
-                            </TableCell>
-                            <TableCell>{row.buy_type}</TableCell>
-                            <TableCell>{formatDate(row.transaction_date)}</TableCell>
-                            <TableCell align="right">
-                              {formatMoney(row.total_appraised_value)}
-                            </TableCell>
-                            <TableCell align="right">
-                              {formatMoney(row.total_cash_offer)}
-                            </TableCell>
-                            <TableCell>
-                              <Chip
-                                label={
-                                  row.customer_decision === "declined"
-                                    ? "Declined"
-                                    : row.contact_status === "picked_up"
-                                      ? "Picked up"
-                                      : "Accepted"
-                                }
-                                size="small"
-                                variant="outlined"
-                              />
-                            </TableCell>
-                          </TableRow>
-                        ))
-                      ) : (
-                        <TableRow>
-                          <TableCell colSpan={6}>
-                            <Typography color="text.secondary">
-                              No completed activity yet.
-                            </Typography>
-                          </TableCell>
-                        </TableRow>
-                      )}
-                    </TableBody>
-                  </Table>
-                </TableContainer>
-              </Paper>
-            </>
-          )}
-        </Stack>
-      </Container>
-    </Box>
-  );
+          </Stack>
+          <Stack spacing={2.5}>
+            {desk.report && <PurchaseReport report={desk.report} days={result!.days} select={setDays} />}
+            {desk.can_approve && <Paper sx={{p:2.5}}>
+              <Typography variant="h3">Payment checks</Typography>
+              <Typography color="text.secondary" variant="body2" mt={1}>{desk.exceptions.length ? 'Review these completed purchases.' : 'No missing prices, payments above market or mismatched logs in this period.'}</Typography>
+              <Stack divider={<Divider />}>{desk.exceptions.map(row=><Button key={row.id} sx={{justifyContent:'space-between',textAlign:'left',px:0,gap:1}} onClick={()=>void openBuy(row.id)}>
+                <Box sx={{overflowWrap:'anywhere'}}>{row.name}<Typography variant="body2" color="warning.main">{row.reason}</Typography></Box>
+                {formatMoney(row.total_cash_offer)}
+              </Button>)}</Stack>
+            </Paper>}
+          </Stack>
+        </Box>
+      </>}
+    </Stack>
+    <Dialog open={!!review} onClose={()=>{if(!busy)setReview(null);}} fullWidth maxWidth="sm">
+      <DialogTitle>Review payout</DialogTitle>
+      {review && <>
+        <DialogContent><Stack spacing={2} pt={2}>
+          {error && <Alert severity="error">{error}</Alert>}
+          <Box><Typography variant="h2">{review.name}</Typography><Typography color="text.secondary">{review.buy_type}</Typography></Box>
+          {review.card_review_note && <Alert severity="warning">{review.card_review_note}</Alert>}
+          <Stack direction="row" justifyContent="space-between"><Typography>Market value</Typography><Typography>{formatMoney(review.total_appraised_value)}</Typography></Stack>
+          <Stack direction="row" justifyContent="space-between"><Typography fontWeight={700}>Final payout</Typography><Typography fontWeight={700}>{formatMoney(review.total_cash_offer)}</Typography></Stack>
+          <LootBuyPhotos transactionId={review.id} />
+          <Typography color="text.secondary">Approval allows staff to prepare this payment. No money is withdrawn now.</Typography>
+        </Stack></DialogContent>
+        <DialogActions>
+          <Button disabled={busy} onClick={()=>{setError('');setReview(null);}}>Cancel</Button>
+          <Button disabled={busy} onClick={()=>openBuy(review.id)}>Open buy</Button>
+          <Button variant="contained" disabled={busy} onClick={()=>void run(async()=>{
+            await authorizeLootBuy(review.id,review.updated_at);
+            setMessage('Approved '+formatMoney(review.total_cash_offer)+' for '+review.name+'.');setReview(null);
+          })}>Approve {formatMoney(review.total_cash_offer)}</Button>
+        </DialogActions>
+      </>}
+    </Dialog>
+  </Container>;
 }

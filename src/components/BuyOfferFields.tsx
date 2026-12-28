@@ -1,5 +1,8 @@
 import { useId, useState } from "react";
 import { Box, Button, IconButton, InputAdornment, InputBase, Stack, ToggleButton, ToggleButtonGroup, Tooltip, Typography } from "@mui/material";
+import DeleteOutlineIcon from '@mui/icons-material/DeleteOutline';
+import { bulkTotal, lotCents, type BulkLot } from '../utils/bulkPricing';
+import type { LootBuyCategoryRecord } from '../services/supabase/types';
 import AddIcon from '@mui/icons-material/Add';
 import RemoveIcon from '@mui/icons-material/Remove';
 import PercentIcon from "@mui/icons-material/Percent";
@@ -11,6 +14,7 @@ export type BuyOfferValues = {
   singlesOffer: string;
   bulkMarket: string;
   bulkOffer: string;
+  bulkLots?: BulkLot[] | null;
 };
 
 const amount = (value: string) => Number.isFinite(Number(value)) ? Math.max(0, Number(value)) : 0;
@@ -71,13 +75,20 @@ function OfferSection({ title, market, offer, onChange, disabled, showHeading = 
   </Stack>;
 }
 
-function BulkOfferSection({ market, offer, onChange, disabled }: {
-  market: string; offer: string; onChange: (market: string, offer: string) => void; disabled: boolean;
+type Rate = Pick<LootBuyCategoryRecord, 'id' | 'name' | 'bulk_rate_per_1000'>;
+
+function BulkOfferSection({ market, offer, lots, rates, onChange, disabled }: {
+  market: string; offer: string; lots?: BulkLot[] | null; rates: Rate[];
+  onChange: (market: string, offer: string, lots: BulkLot[] | null) => void; disabled: boolean;
 }) {
-  const [mode, setMode] = useState<"percentage" | "per_card">("percentage");
-  const [cardCount, setCardCount] = useState("");
-  const [pricePerCard, setPricePerCard] = useState("");
-  const perCardOffer = (price: string, count: string) => (cents(amount(price) * Math.trunc(amount(count))) / 100).toFixed(2);
+  const [mode, setMode] = useState(() => lots?.length || (!amount(market) && !amount(offer)) ? 'per_card' : 'percentage');
+  const [rows, setRows] = useState<BulkLot[]>(() => lots?.length ? lots : [{ price: '', count: '' }]);
+  const changeRows = (next: BulkLot[]) => {
+    setRows(next);
+    onChange(market, bulkTotal(next), next);
+  };
+  const update = (index: number, patch: Partial<BulkLot>) =>
+    changeRows(rows.map((row, i) => i === index ? { ...row, ...patch } : row));
   return <Stack component="section" aria-label="Bulk pricing" spacing={1.5} sx={{ minWidth: 0 }}>
     <Stack direction="row" alignItems="center" justifyContent="space-between" flexWrap="wrap" useFlexGap gap={1}>
       <Typography component="h3" variant="h6" sx={{ fontSize: 18 }}>Bulk</Typography>
@@ -85,36 +96,54 @@ function BulkOfferSection({ market, offer, onChange, disabled }: {
         onChange={(_, next: typeof mode | null) => {
           if (!next || next === mode) return;
           setMode(next);
-          if (next === "per_card") onChange(market, perCardOffer(pricePerCard, cardCount));
+          if (next === "per_card") changeRows(rows);
+          else onChange(market, offer, null);
         }}>
         <ToggleButton value="percentage" sx={{ gap: 0.5, fontSize: 14, px: 1 }}><PercentIcon fontSize="small" />Percentage</ToggleButton>
         <ToggleButton value="per_card" sx={{ gap: 0.5, fontSize: 14, px: 1 }}><StyleOutlinedIcon fontSize="small" />Per card</ToggleButton>
       </ToggleButtonGroup>
     </Stack>
-    {mode === "percentage" ? <OfferSection title="Bulk" showHeading={false} market={market} offer={offer} onChange={onChange} disabled={disabled} /> :
+    {mode === "percentage" ? <OfferSection title="Bulk" showHeading={false} market={market} offer={offer} onChange={(m, o) => onChange(m, o, null)} disabled={disabled} /> :
       <Box sx={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: 1.5 }}>
         <TextField label="Bulk market value" type="number" value={market} disabled={disabled} fullWidth
-          onChange={(event) => onChange(event.target.value, offer)}
-          onBlur={() => { if (market !== "") onChange((cents(amount(market)) / 100).toFixed(2), offer); }}
+          onChange={(event) => onChange(event.target.value, offer, rows)}
+          onBlur={() => { if (market !== "") onChange((cents(amount(market)) / 100).toFixed(2), offer, rows); }}
           slotProps={{ input: { startAdornment: <InputAdornment position="start">$</InputAdornment> }, htmlInput: { min: 0, step: "0.01", inputMode: "decimal" } }} />
-        <TextField label="Bulk price per card" type="number" value={pricePerCard} disabled={disabled} fullWidth
-          onChange={(event) => { setPricePerCard(event.target.value); onChange(market, perCardOffer(event.target.value, cardCount)); }}
-          slotProps={{ input: { startAdornment: <InputAdornment position="start">$</InputAdornment> }, htmlInput: { min: 0, step: "any", inputMode: "decimal" } }} />
-        <TextField label="Bulk card count" type="number" value={cardCount} disabled={disabled} fullWidth
-          onChange={(event) => {
-            const count = event.target.value;
-            setCardCount(count); onChange(market, perCardOffer(pricePerCard, count));
-          }}
-          onBlur={() => { if (cardCount !== "") setCardCount(String(Math.trunc(amount(cardCount)))); }}
-          slotProps={{ htmlInput: { min: 0, step: 1, inputMode: "numeric" } }} />
+        {rows.map((row, index) => <Stack key={index} role="group" aria-label={`Bulk lot ${index+1}`} spacing={1.25}
+          sx={{ borderTop:'1px solid', borderColor:'divider', pt:1 }}>
+          <Stack direction="row" alignItems="center" spacing={1}>
+            <Typography variant="subtitle2" sx={{ flex:1 }}>Lot {index+1}{row.game && ' / '+row.game}</Typography>
+            <Typography fontWeight={600}>{money.format(lotCents(row)/100)}</Typography>
+            <Tooltip title="Remove lot"><span><IconButton size="small" disabled={disabled}
+              aria-label={`Remove lot ${index+1}`} onClick={() => changeRows(rows.length === 1
+                ? [{price:'',count:''}] : rows.filter((_, i) => i !== index))}><DeleteOutlineIcon fontSize="small" /></IconButton></span></Tooltip>
+          </Stack>
+          <Stack direction="row" flexWrap="wrap" useFlexGap gap={0.75}>
+            {rates.filter(game => game.bulk_rate_per_1000).map(game =>
+              <Button size="small" key={game.id} variant={row.game===game.name ? 'contained':'outlined'} disabled={disabled}
+                onClick={() => update(index, {price:String(Number((Number(game.bulk_rate_per_1000)/1000).toFixed(5))),game:game.name})}>
+                {game.name} · ${game.bulk_rate_per_1000} / 1,000
+              </Button>)}
+          </Stack>
+          <Box sx={{display:'grid', gap:1, gridTemplateColumns:'repeat(auto-fit,minmax(min(100%, 150px),1fr))'}}>
+            <TextField label="Bulk card count" type="number" value={row.count} disabled={disabled} fullWidth
+              onChange={event => update(index, {count:event.target.value})}
+              slotProps={{ htmlInput: { min: 1, step: 1, inputMode: "numeric" } }} />
+            <TextField label="Bulk price per card" type="number" value={row.price} disabled={disabled} fullWidth
+              onChange={event => update(index, {price:event.target.value, game:undefined})}
+              slotProps={{ input: { startAdornment: <InputAdornment position="start">$</InputAdornment> }, htmlInput: { min: 0, step: "any", inputMode: "decimal" } }} />
+          </Box>
+        </Stack>)}
+        <Button startIcon={<AddIcon />} variant="outlined" disabled={disabled || rows.length>=100}
+          onClick={() => changeRows([...rows, {count:'',price:''}])}>Add bulk lot</Button>
         <TextField label="Bulk cash offer" type="number" value={offer} disabled={disabled} fullWidth
           slotProps={{ input: { readOnly: true, startAdornment: <InputAdornment position="start">$</InputAdornment> }, htmlInput: { inputMode: "decimal" } }} />
       </Box>}
   </Stack>;
 }
 
-export function BuyOfferFields({ values, onChange, disabled = false }: {
-  values: BuyOfferValues; onChange: (values: BuyOfferValues) => void; disabled?: boolean;
+export function BuyOfferFields({ values, onChange, disabled = false, rates = [] }: {
+  rates?: Rate[]; values: BuyOfferValues; onChange: (values: BuyOfferValues) => void; disabled?: boolean;
 }) {
   const totalMarket = (cents(amount(values.singlesMarket)) + cents(amount(values.bulkMarket))) / 100;
   const totalOffer = (cents(amount(values.singlesOffer)) + cents(amount(values.bulkOffer))) / 100;
@@ -124,14 +153,14 @@ export function BuyOfferFields({ values, onChange, disabled = false }: {
     <OfferSection title="Singles" market={values.singlesMarket} offer={values.singlesOffer} disabled={disabled}
       onChange={(singlesMarket, singlesOffer) => onChange({ ...values, singlesMarket, singlesOffer })} />
     <Box sx={{ minWidth: 0, borderTop: '1px solid', borderColor: 'divider', pt: 2, '@container (min-width: 650px)': { borderTop: 0, pt: 0, borderLeft: '1px solid', borderColor: 'divider', pl: 3 } }}>
-      <BulkOfferSection market={values.bulkMarket} offer={values.bulkOffer} disabled={disabled}
-        onChange={(bulkMarket, bulkOffer) => onChange({ ...values, bulkMarket, bulkOffer })} />
+      <BulkOfferSection lots={values.bulkLots} rates={rates} market={values.bulkMarket} offer={values.bulkOffer} disabled={disabled}
+        onChange={(bulkMarket, bulkOffer, bulkLots) => onChange({ ...values, bulkMarket, bulkOffer, bulkLots })} />
     </Box>
     </Box>
-    <Box component="dl" aria-label="Combined offer totals" aria-live="polite" aria-atomic="true" sx={{ m: 0, borderTop: "2px solid", borderColor: "secondary.main", pt: 1.5, display: "grid", gridTemplateColumns: "1fr", "@container (min-width: 480px)": { gridTemplateColumns: "repeat(3, minmax(0, 1fr))" }, gap: 1.5 }}>
+    <Box component="dl" aria-label="Combined offer totals" aria-live="polite" aria-atomic="true" sx={{ m: 0, bgcolor:'primary.main', color:'white', p:2, borderRadius:1, display: "grid", gridTemplateColumns: "repeat(2, minmax(0,1fr))", "@container (min-width: 480px)": { gridTemplateColumns: "repeat(3, minmax(0, 1fr))" }, gap: 1.5, '@container (max-width: 479px)':{'& > :last-child':{gridColumn:'1 / -1',pt:1,borderTop:'1px solid #394362'}} }}>
       {[["Total market value", money.format(totalMarket)], ["Overall offer percentage", `${totalPercentage.toFixed(2)}%`], ["Total cash offer", money.format(totalOffer)]].map(([label, value]) => <Box key={label} sx={{ minWidth: 0 }}>
-        <Typography component="dt" variant="body2" color="text.secondary">{label}</Typography>
-        <Typography component="dd" sx={{ m: 0, fontSize: 22, fontWeight: 700, color: label === "Total cash offer" ? "primary.main" : "text.primary", overflowWrap: "anywhere" }}>{value}</Typography>
+        <Typography component="dt" variant="body2" sx={{color:'#c4cde3'}}>{label}</Typography>
+        <Typography component="dd" sx={{ m: 0, fontSize: 22, fontWeight: 650, color: label === "Total cash offer" ? "secondary.main" : "inherit", overflowWrap: "anywhere" }}>{value}</Typography>
       </Box>)}
     </Box>
   </Stack>;

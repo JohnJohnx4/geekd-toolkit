@@ -31,7 +31,7 @@ export class LocalFixtures {
     return response.json();
   }
 
-  async actor(role: 'staff' | 'card_supervisor'): Promise<Actor> {
+  async actor(role: 'staff' | 'card_supervisor' | 'manager' | 'owner' | 'guest'): Promise<Actor> {
     const email = `buy-e2e-${role}-${this.runId}@example.invalid`;
     const password = `E2e!${randomUUID()}`;
     const response = await this.api.post('/auth/v1/admin/users', { data: { email, password, email_confirm: true } });
@@ -82,6 +82,8 @@ export class LocalFixtures {
       set local session_replication_role = replica;
       create temp table cleanup_customers as select id from public.loot_customers where phone in (${phones}) and name like 'E2E ${this.runId}%';
       create temp table cleanup_buys as select id from public.loot_buy_transactions where customer_id in (select id from cleanup_customers);
+      delete from public.loot_customer_buy_submissions where phone in (${phones}) and customer_name like 'E2E ${this.runId}%';
+      delete from public.buy_intake_tablets where paired_by in (${actors});
       delete from public.loot_buy_completed_entries where buy_transaction_id in (select id from cleanup_buys);
       delete from public.loot_buy_contact_attempts where buy_transaction_id in (select id from cleanup_buys);
       delete from public.loot_buy_pricing_worksheets where buy_transaction_id in (select id from cleanup_buys);

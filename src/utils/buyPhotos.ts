@@ -1,3 +1,5 @@
+import { intakeRequestId } from './intakeRequestId';
+
 export type PendingBuyPhoto = { id: string; image: File; thumbnail: File };
 
 export const fitPhoto = (width: number, height: number, maxDimension: number) => {
@@ -31,7 +33,7 @@ export async function prepareBuyPhoto(file: File): Promise<PendingBuyPhoto> {
       ));
       return new File([blob], name, { type: 'image/jpeg' });
     };
-    return { id: crypto.randomUUID(), image: await compress(1600, 0.82, 'image.jpg'), thumbnail: await compress(120, 0.8, 'thumbnail.jpg') };
+    return { id: intakeRequestId(), image: await compress(1600, 0.82, 'image.jpg'), thumbnail: await compress(120, 0.8, 'thumbnail.jpg') };
   } finally {
     URL.revokeObjectURL(url);
   }

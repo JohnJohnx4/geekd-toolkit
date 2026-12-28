@@ -4,12 +4,17 @@ import {
 import { cleanPhone, formatMoney, formatPhone, getContactLabel, getDecisionLabel, toNumber } from '../utils/buyFormatting';
 import { type BuyGameSelection } from "../utils/buyTypes";
 import { isValidBuyItemCount } from '../utils/buyItemCount';
+import { savedLots, validLots, type BulkLot } from '../utils/bulkPricing';
 
 export function validateBuyEdit(form: BuyEditForm, options: {
   completePricing: boolean;
   working: boolean;
   hasChanges: boolean;
 }): string | null {
+  if (!validLots(form.bulk_lots ?? [])) return 'Enter a whole card count and a positive price with up to five decimal places for each bulk lot.';
+  if ([form.appraised_value, form.cash_offer, form.bulk_appraised_value, form.bulk_cash_offer].some(value =>
+    !Number.isFinite(Number(value)) || Number(value) < 0 || Number(value) > 9999999999.99 || Math.abs(Math.round(Number(value)*100)-Number(value)*100)>0.0001
+  )) return 'Use positive dollar amounts with up to two decimal places.';
   if (!isValidBuyItemCount(form.number_of_items) || form.container.trim().length > 200) {
     return 'Enter a positive whole number of items and a container description of 200 characters or fewer.';
   }
@@ -25,8 +30,11 @@ export function createBuyEditPayload(row: LootBuyLogRecord, form: BuyEditForm, o
   completePricing: boolean;
   working: boolean;
   actorLabel: string | null;
+  managerChecked?: boolean;
 }) {
   return {
+    highest_card_price: form.highest_card_price ? Number(form.highest_card_price) : null,
+    ...(options.completePricing && options.managerChecked ? {manager_checked:true} : {}),
     customer_name: form.customer_name,
     customer_phone: form.customer_phone || null,
     transaction_date: form.transaction_date,
@@ -38,6 +46,7 @@ export function createBuyEditPayload(row: LootBuyLogRecord, form: BuyEditForm, o
     cash_offer: toNumber(form.cash_offer),
     bulk_appraised_value: toNumber(form.bulk_appraised_value),
     bulk_cash_offer: toNumber(form.bulk_cash_offer),
+    bulk_lots: savedLots(form.bulk_lots),
     notes: form.notes || null,
     is_in_progress: options.completePricing ? false : form.is_in_progress,
     cash_ready: options.completePricing ? false : form.cash_ready,
@@ -50,6 +59,7 @@ export function createBuyEditPayload(row: LootBuyLogRecord, form: BuyEditForm, o
 }
 
 export type BuyEditForm = {
+  highest_card_price: string;
   number_of_items: string;
   container: string;
   buy_items: BuyGameSelection[];
@@ -61,6 +71,7 @@ export type BuyEditForm = {
   cash_offer: string;
   bulk_appraised_value: string;
   bulk_cash_offer: string;
+  bulk_lots?: BulkLot[] | null;
   notes: string;
   is_in_progress: boolean;
   cash_ready: boolean;
@@ -76,6 +87,7 @@ export type ChangeSummaryItem = {
 };
 
 export const createEditForm = (row: LootBuyLogRecord): BuyEditForm => ({
+  highest_card_price: String(row.highest_card_price ?? ''),
   number_of_items: row.number_of_items == null ? '' : String(row.number_of_items),
   container: row.container || '',
   buy_items: row.buy_items || [],
@@ -87,6 +99,7 @@ export const createEditForm = (row: LootBuyLogRecord): BuyEditForm => ({
   cash_offer: String(toNumber(row.cash_offer)),
   bulk_appraised_value: String(toNumber(row.bulk_appraised_value)),
   bulk_cash_offer: String(toNumber(row.bulk_cash_offer)),
+  bulk_lots: row.bulk_lots ?? null,
   notes: row.notes || "",
   is_in_progress: row.is_in_progress,
   cash_ready: row.cash_ready,
@@ -106,6 +119,7 @@ export const normalizeFormForCompare = (form: BuyEditForm) => ({
   cash_offer: String(toNumber(form.cash_offer)),
   bulk_appraised_value: String(toNumber(form.bulk_appraised_value)),
   bulk_cash_offer: String(toNumber(form.bulk_cash_offer)),
+  bulk_lots: savedLots(form.bulk_lots),
   notes: form.notes.trim(),
   edit_reason: form.edit_reason.trim(),
 });
@@ -185,7 +199,13 @@ export const getChangeSummary = (
     });
   }
 
+  const describeLots = (lots?: BulkLot[] | null) => lots?.map(lot =>
+    [lot.game, lot.count + ' at $' + lot.price].filter(Boolean).join(': ')).join('; ') || 'None';
+  const before = describeLots(normalizedOriginal.bulk_lots);
+  const after = describeLots(normalizedForm.bulk_lots);
+  if (before !== after) changes.push({field:'Bulk lots', before, after});
   addTextChange("notes", "Notes");
+  addTextChange("highest_card_price", "Highest individual card price");
 
   if (originalForm.is_in_progress !== form.is_in_progress) {
     changes.push({

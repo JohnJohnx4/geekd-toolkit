@@ -5,10 +5,16 @@ export const fetchCustomerPortal = () => requestJson<CustomerPortalData>("rpc/cu
 
 export const linkLootCustomerAccount = (customerId: string, email: string) => requestJson<void>("rpc/link_loot_customer_account", { method: "POST", headers: getHeaders(), body: JSON.stringify({ p_customer_id: customerId, p_email: email.trim() }) });
 
-export const fetchLootCustomerSummary = () =>
-  requestJson<LootCustomerSummaryRecord[]>(
-    "loot_customer_summary?select=*&order=updated_at.desc,name.asc&limit=500"
-  );
+export const fetchLootCustomerSummary = async () => {
+  const customers = new Map<string, LootCustomerSummaryRecord>();
+  for (let offset = 0; ; offset += 250) {
+    const rows = await requestJson<LootCustomerSummaryRecord[]>(
+      `loot_customer_summary?select=*&order=updated_at.desc,name.asc,id.asc&limit=250&offset=${offset}`
+    );
+    rows.forEach(row => customers.set(row.id, row));
+    if (rows.length < 250) return [...customers.values()];
+  }
+};
 
 export const fetchLootCustomerByPhone = async (phone: string) => {
   const normalizedPhone = normalizePhoneNumber(phone);

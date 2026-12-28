@@ -9,6 +9,13 @@ vi.mock('./reservationSupabase', () => ({ fetchLootSafeCashEntries: mocks.fetch,
 const entry = { id: 'cash', buy_transaction_id: 'buy-123', entry_at: '2026-12-09T12:00:00Z', amount: 100, direction: 'out', reason: 'Buy', notes: 'Prepared payment' };
 
 describe('linked safe cash entries', () => {
+  it('loads an individual entry scoped to its buy', async () => {
+    render(<LootSafeCashLogPage buyId="buy-123" entryId="cash" />);
+    await screen.findByText('Prepared payment');
+    expect(mocks.fetch).toHaveBeenCalledWith('buy-123', 'cash');
+    await userEvent.setup().click(screen.getByRole('button', { name: 'All Cash Entries for This Buy' }));
+    expect(mocks.navigate).toHaveBeenCalledWith({ to: '/loot-tracker/SafeCashLog/Buy/$buyId', params: { buyId: 'buy-123' } });
+  });
   beforeEach(() => { vi.clearAllMocks(); mocks.fetch.mockResolvedValue([entry]); });
   it('opens the exact linked buy and does not offer deletion of linked payments', async () => {
     render(<LootSafeCashLogPage />);

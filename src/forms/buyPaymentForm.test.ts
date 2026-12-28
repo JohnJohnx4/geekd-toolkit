@@ -8,6 +8,12 @@ const payment: Parameters<typeof isBuyPaymentValid>[0] = {
 };
 
 describe('buy payment validation', () => {
+  it('requires new approval on a flagged card even when the adjusted payout is below threshold', () => {
+    const approval = { ...payment.approval!, required:true, approved:true, can_adjust:true, review_note:'Verify foil' };
+    expect(isBuyPaymentValid({ ...payment, approval })).toBe(true);
+    expect(isBuyPaymentValid({ ...payment, approval, adjustPayout:true })).toBe(false);
+    expect(isBuyPaymentValid({ ...payment, approval:{ ...approval, can_approve:true }, adjustPayout:true })).toBe(true);
+  });
   it('allows an inline payout reduction only with adjustment permission and physical return confirmation', () => {
     const adjusted = { ...payment, cash: '99', preparedCash: 100, offer: 99, adjustPayout: true,
       approval: { threshold: 500, required: false, approved: false, can_approve: false, can_adjust: true } };

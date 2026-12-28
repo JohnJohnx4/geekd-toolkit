@@ -75,7 +75,7 @@ export const useEmployeeAuth = () => {
       const current = ++generation;
       const session = readStoredSession();
       setAuthSession(session);
-      setProfile(null);
+      setProfile(previous => previous?.id === session?.user.id ? previous : null);
       if (!session) {
         setReservationsAccessToken("");
         setLoading(false);
@@ -124,12 +124,12 @@ export const useEmployeeAuth = () => {
             ? await refreshReservationsSession(storedSession.refresh_token)
             : storedSession;
 
-        if (!mounted) return;
+        if (!mounted || readStoredSession()?.access_token !== storedSession.access_token) return;
 
         persistSession(session);
         await loadProfile(session);
       } catch (err) {
-        if (!mounted) return;
+        if (!mounted || readStoredSession()?.access_token !== storedSession.access_token) return;
 
         persistSession(null);
         setError(
@@ -148,6 +148,28 @@ export const useEmployeeAuth = () => {
       mounted = false;
     };
   }, [loadProfile, persistSession]);
+
+  // Renew before expiry without unmounting the pricing draft or reviving a signed-out user.
+  useEffect(() => {
+    if (!authSession || loading) return;
+    const expiresAt = authSession.expires_at * 1000;
+    let active = true;
+    let timer: number;
+    const current = () => active && readStoredSession()?.access_token === authSession.access_token;
+    const renew = async () => {
+      if (!current()) return;
+      try {
+        const session = await refreshReservationsSession(authSession.refresh_token);
+        if (current()) persistSession(session);
+      } catch {
+        if (!current()) return;
+        if (Date.now() < expiresAt) timer = window.setTimeout(renew, 15000);
+        else persistSession(null);
+      }
+    };
+    timer = window.setTimeout(renew, Math.max(0, expiresAt - Date.now() - 60000));
+    return () => { active = false; window.clearTimeout(timer); };
+  }, [authSession, loading, persistSession]);
 
   useEffect(() => {
     const handleSessionChange = (event: Event) => {

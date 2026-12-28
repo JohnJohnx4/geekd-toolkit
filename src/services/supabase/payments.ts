@@ -26,13 +26,13 @@ export const prepareLootBuyCheck = (buyId: string, checkNumber: string, amount?:
     body: JSON.stringify({ p_transaction_id: buyId, p_check_number: checkNumber.trim(), ...(amount === undefined ? {} : { p_amount: amount }) }),
   });
 
-export const authorizeLootBuy = (buyId: string) => requestJson<void>("rpc/authorize_loot_buy", { method: "POST", headers: getHeaders(), body: JSON.stringify({ p_transaction_id: buyId }) });
+export const authorizeLootBuy = (buyId: string, version: string) => requestJson<void>("rpc/approve_counter_buy", { method: "POST", headers: getHeaders(), body: JSON.stringify({ p_id: buyId, p_version: version }) });
 
 export const fetchBuyApprovalStatus = (buyId: string) => requestJson<BuyApprovalStatus>("rpc/loot_buy_approval_status", { method: "POST", headers: getHeaders(), body: JSON.stringify({ p_transaction_id: buyId }) });
 
-export const fetchLootSafeCashEntries = (buyId?: string) =>
+export const fetchLootSafeCashEntries = (buyId?: string, entryId?: string) =>
   requestJson<LootSafeCashEntryRecord[]>(
-    `loot_safe_cash_entries?select=*&order=entry_at.desc,created_at.desc&limit=500${buyId ? `&buy_transaction_id=eq.${encodeFilter(buyId)}` : ''}`
+    `loot_safe_cash_entries?select=*&order=entry_at.desc,created_at.desc&limit=500${buyId ? `&buy_transaction_id=eq.${encodeFilter(buyId)}` : ''}${entryId ? `&id=eq.${encodeFilter(entryId)}` : ''}`
   );
 
 export const fetchLootCashEntryForBuy = async (buyId: string) => {

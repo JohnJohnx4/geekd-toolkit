@@ -22,6 +22,7 @@ export const slugifyBuyCategory = (name: string) =>
     .replace(/^-+|-+$/g, "");
 
 export const createLootBuyCategory = async (category: {
+  bulk_rate_per_1000?: number | null;
   name: string;
   is_active: boolean;
   is_buying: boolean;
@@ -59,6 +60,7 @@ export const updateLootBuyCategory = async (
       | "is_active"
       | "is_buying"
       | "sort_order"
+      | "bulk_rate_per_1000"
       | "logo_bucket"
       | "logo_path"
       | "logo_updated_at"

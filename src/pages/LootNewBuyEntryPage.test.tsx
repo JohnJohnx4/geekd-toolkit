@@ -5,7 +5,8 @@ import LootNewBuyEntryPage from "./LootNewBuyEntryPage";
 const mocks = vi.hoisted(() => ({ create: vi.fn(), photos: vi.fn(), summary: vi.fn(), navigate: vi.fn(), assign: vi.fn(), lookup: vi.fn() }));
 
 vi.mock("@tanstack/react-router", () => ({ useNavigate: () => mocks.navigate }));
-vi.mock("../hooks/useEmployeeAuth", () => ({ useEmployeeAuth: () => ({ profile: null }) }));
+vi.mock("../hooks/useEmployeeAuth", () => ({ useEmployeeAuth: () => ({ profile: { role:'card_supervisor',is_active:true } }) }));
+vi.mock("../components/CounterInbox", () => ({ CounterInbox: () => null }));
 vi.mock("../components/LootBuyPhotos", () => ({ BuyPhotoInput: () => null }));
 vi.mock("./reservationSupabase", () => ({
   createLootBuyEntry: mocks.create, saveLootBuyPhotos: mocks.photos, fetchLootBuyLogRecord: mocks.summary,

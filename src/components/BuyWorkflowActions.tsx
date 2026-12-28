@@ -16,6 +16,7 @@ import { BuyParticipants } from './BuyParticipants';
 import { BuyActivityHistory } from './BuyActivityHistory';
 import LootPaymentDialog from './LootPaymentDialog';
 import { BuyContactDialog } from './BuyContactDialog';
+import { BuyCashLogLinks } from './BuyCashLogLinks';
 
 export function BuyWorkflowActions({ buy, disabled = false, onChanged, showPricingShortcut = true, intakeStaffNames, paymentContainer }: { buy: LootBuyLogRecord; disabled?: boolean; onChanged: () => void | Promise<void>; showPricingShortcut?: boolean; intakeStaffNames?: string; paymentContainer?: HTMLElement | null }) {
   const navigate = useNavigate();
@@ -68,8 +69,9 @@ export function BuyWorkflowActions({ buy, disabled = false, onChanged, showPrici
     {error && <Alert severity="error">{error}</Alert>}
     {placePayment(<Stack spacing={1.5}>
     {summary?.reconciliation_required && <Alert severity="warning">The original payment was already collected. Return/reconcile it before making a new payment, or finalize an unchanged-payout correction with no new payment.</Alert>}
-    {disabled && <Typography variant="body2" color="text.secondary">Save your changes before taking another action.</Typography>}
+    {disabled && (showPricingShortcut || stage!=='in_progress') && <Typography variant="body2" color="text.secondary">Save your changes before taking another action.</Typography>}
     {funded && <Stack direction="row" gap={1} alignItems="center" flexWrap="wrap"><Typography variant="body2">Linked cash: ${Number(summary?.cash_amount).toFixed(2)}. Checks: ${summary?.checks.reduce((sum, item) => sum + Number(item.amount),0).toFixed(2)}.</Typography>{Number(summary?.cash_amount) > 0 && <Button size="small" disabled={blocked} onClick={openCashLog}>View Cash Log</Button>}</Stack>}
+    <BuyCashLogLinks buyId={buy.id} revision={buy} disabled={blocked} />
     {stage === 'cancelled' && <Alert severity={funded || !summary?.cards_returned_at ? 'warning' : 'success'}>{!summary ? 'Checking payment and card-return records...' : <>{summary.cards_returned_at ? 'Cards returned.' : 'Cards still need to be returned.'} {funded ? 'Prepared cash/checks still need reconciliation.' : 'No outstanding prepared payment.'}</>}</Alert>}
     {hasPrimaryActions && <Stack direction="row" gap={1} flexWrap="wrap">
       {canManage && stage === 'needs_pricing' && <Button disabled={blocked} variant="contained" onClick={() => void run(() => transitionLootBuy(buy.id,'start','',stage))}>Start Pricing</Button>}

@@ -6,7 +6,7 @@ React + TypeScript + Vite app for Geek'd store tools. The current branch include
 
 Integration work continues on `feature/loot-tracker-parity`, using the updated Loot Tracker as a functional reference while retaining toolkit styling and Supabase services.
 
-- New Buy Entry is an employee-facing section inside the app, with existing/new seller lookup and queue submission.
+- New Buy Entry includes a customer tablet inbox and manual intake for new and returning sellers.
 - Buy Log and Completed Buys include table/card views, customer search, buy-type and date/time filters, and session preferences.
 - Buy cards show available photos and staff attribution, with contact-status actions for active buys.
 - Buy payouts link cash and check entries, including split payments, to their transaction.
@@ -122,6 +122,30 @@ The Admin Controls screen can create/manage employee users when the server-only 
 
 ## Buy Workflow
 
+### Counter setup
+
+1. Sign in on the staff device as a Card Supervisor, Manager or Super Admin.
+   Open New Buy Entry > Pair tablet.
+2. On a separate, signed-out device open `/sell` on the same deployment. Enter
+   the single-use code within five minutes. Pairing lasts up to 12 hours in that
+   tab. Use HTTPS and a dedicated kiosk browser with autofill disabled in store.
+3. The seller enters a phone number, confirms their first name and last initial or enters a new
+   name, then selects games and formats. Only staff can see the full matched profile.
+   The tablet clears the form after submission or two minutes of inactivity.
+   A submission is not a customer account or an accepted buy.
+4. The employee opens Review intake in the tablet inbox (refreshes every 10 seconds),
+   verifies the seller and items, and adds photos, container and optional count.
+   Queue the buy or use Price now to claim it immediately. If the tablet is
+   unavailable, use manual entry. Record a paid buy is for back-entry only.
+5. Start Next Buy claims the oldest available buy. Save Progress keeps a draft;
+   Finish pricing offers payment now or later. For waiting sellers, record
+   in-person contact after payment is prepared, then confirm the handoff.
+
+The dashboard counts completed pickups by decision date in Orlando time, falling
+back to transaction date for older records without a decision timestamp. Paid vs.
+market divides total payouts by total market value. Managers can check for missing
+prices, above-market payments and mismatches against linked cash/check logs.
+
 ### Browser Regression Tests
 
 Run `npm run test:e2e` with Docker and local Supabase running. Use
@@ -129,7 +153,7 @@ Run `npm run test:e2e` with Docker and local Supabase running. Use
 `E2E_BROWSER_CHANNEL=msedge` selects installed Microsoft Edge instead.
 
 The suite starts its own dev server on port 5174 and refuses hosted Supabase URLs.
-It creates disposable Retail Staff and Card Supervisor accounts with generated
+It creates disposable Retail Staff, Card Supervisor, Manager and Guest accounts with generated
 passwords. Fixtures are removed after the run; existing accounts and buys are not reset.
 Docker access is required for local fixture setup and cleanup.
 
@@ -137,7 +161,8 @@ Journeys cover new and existing sellers at $300 (cash) and $750 (check), exactly
 $500 (check), and a $750 mixed payout. Each exercises intake, supervisor pricing,
 payment preparation, and confirmed pickup through the browser, then verifies customer
 reuse, employee attribution, linked ledgers, collected checks, completion logs, and
-that pickup does not deduct cash or issue checks twice.
+that pickup does not deduct cash or issue checks twice. Separate browser sessions
+exercise tablet intake, manager approval, in-person handoff and guest access.
 
 Failure screenshots and traces are saved under `test-results/`, with an HTML report
 under `playwright-report/`. These artifacts are ignored by Git. Treat them as local
@@ -175,10 +200,14 @@ Phone OTP sign-in is not implemented yet and requires a configured SMS provider.
 
 The seven roles are Guest, Retail Staff, Lead, Card Supervisor, Manager, Owner and Super Admin.
 Manager and Super Admin roles have admin access. Owner alone does not.
-Only Super Admin initially has protected-policy management and high-value approval permission.
+Managers and Super Admins can approve high-value buys. Only Super Admin initially
+has protected-policy management permission.
 Roles and approval thresholds are configured under Admin Controls > Roles & Approvals.
 Buy payouts above $1,000 require recorded authorization for the current customer, valuation and payout amounts.
-The threshold applies to combined cash and checks; exactly $1,000 is allowed without elevated approval.
+The threshold applies to combined cash and checks; exactly $1,000 is allowed without
+elevated approval unless flagged. A supervisor can flag a high-value card during
+pricing with a required note. Once saved, this requires approval regardless of total.
+Review pending payouts on the buy dashboard. Approval does not move cash.
 Trade policy is configured but will be enforced when the employee trade workflow is implemented.
 
 Legacy Admin accounts migrate to Manager; Owner + Manager accounts migrate to Super Admin.

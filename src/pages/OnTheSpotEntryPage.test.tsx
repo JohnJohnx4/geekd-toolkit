@@ -5,7 +5,7 @@ import OnTheSpotEntryPage from './OnTheSpotEntryPage';
 const mocks = vi.hoisted(() => ({ create: vi.fn(), navigate: vi.fn(), role: 'card_supervisor' }));
 vi.mock('@tanstack/react-router', () => ({ useNavigate: () => mocks.navigate }));
 vi.mock('../hooks/useEmployeeAuth', () => ({ useEmployeeAuth: () => ({ profile: { is_active: true, role: mocks.role } }) }));
-vi.mock('./reservationSupabase', () => ({ fetchActiveLootBuyCategories: vi.fn().mockResolvedValue([{ id:'pokemon',name:'Pokemon',is_active:true,is_buying:true }]), fetchLootCustomerByPhone: vi.fn() }));
+vi.mock('./reservationSupabase', () => ({ fetchEmployeeApprovalRules: vi.fn().mockResolvedValue([{action:'buy_card',threshold:500},{action:'buy_payout',threshold:1000}]), fetchActiveLootBuyCategories: vi.fn().mockResolvedValue([{ id:'pokemon',name:'Pokemon',is_active:true,is_buying:true }]), fetchLootCustomerByPhone: vi.fn() }));
 vi.mock('../services/supabase/buyWorkflow', () => ({ createCompletedBuy: mocks.create }));
 describe('on-the-spot completed entries', () => {
   beforeEach(() => { vi.clearAllMocks(); mocks.role = 'card_supervisor'; mocks.create.mockResolvedValue('saved-buy'); });

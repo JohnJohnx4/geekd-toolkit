@@ -79,7 +79,8 @@ export default function LootPaymentDialog({ buy, actorLabel, onClose, onComplete
   const offer = cashEdited ? total / 100 : savedOffer;
   const adjustingPayment = cashEdited && (total !== cents(savedOffer) || Number(cash) < preparedCash);
   const cashToReturn = Math.max(0, cents(preparedCash) - cents(cash)) / 100;
-  const adjustedApprovalNeeded = Boolean(adjustingPayment && approval && offer > Number(approval.threshold));
+  const additionalCash = Math.max(0, cents(cash) - cents(preparedCash)) / 100;
+  const adjustedApprovalNeeded = Boolean(adjustingPayment && approval && (approval.review_note || offer >= Number(approval.threshold)));
   const approvalNeeded = !adjustingPayment && Boolean(approval?.required && !approval.approved);
   const valid = isBuyPaymentValid({
     approval, reconciliationRequired, paymentsLoaded, cash, preparedCash,
@@ -97,11 +98,12 @@ export default function LootPaymentDialog({ buy, actorLabel, onClose, onComplete
       {approvalMessage ? <Alert severity="success">{approvalMessage}</Alert> : null}
       {adjustingPayment && !approval?.can_adjust && <Alert severity="warning">A Card Supervisor must adjust this payout.</Alert>}
       {adjustedApprovalNeeded && <Alert severity={approval?.can_approve ? 'info' : 'warning'}>{approval?.can_approve ? 'Saving also approves this adjusted high-value payout.' : 'An authorized approver must make this high-value payout adjustment.'}</Alert>}
-      {approvalNeeded && !reconciliationRequired && <Alert severity="warning">{approval?.can_approve ? 'This payout requires approval before payment.' : 'An authorized approver must approve this payout before payment.'}</Alert>}
+      {approval?.review_note && <Alert severity="info">Flagged card: {approval.review_note}</Alert>}
+      {approvalNeeded && !reconciliationRequired && <Alert severity="warning" action={!approval?.can_approve && <Button color="inherit" disabled={saving} onClick={()=>setApprovalRevision(v=>v+1)}>Refresh</Button>}>{approval?.can_approve ? 'This payout requires approval before payment.' : 'A manager must approve this payout before payment.'}</Alert>}
       {approvalNeeded && approval?.can_approve && !reconciliationRequired ? <Button disabled={saving || loading} onClick={async () => {
         setSaving(true); setError("");
         try {
-          await authorizeLootBuy(buy.id);
+          await authorizeLootBuy(buy.id, buy.updated_at || '');
           setApproval(null);
           const status = await fetchBuyApprovalStatus(buy.id).catch((cause) => {
             setApprovalError('Unable to check payout approval. Retry before preparing or completing payment.');
@@ -139,6 +141,7 @@ export default function LootPaymentDialog({ buy, actorLabel, onClose, onComplete
         {method !== 'cash' && <Button disabled={saving} onClick={() => { setHandoverConfirmed(false); setCashReturnConfirmed(false); setChecks((entries) => [...entries, { check_number: "", amount: "" }]); }}>Add check</Button>}
         </Stack>
         <Typography>Total entered: ${Number.isFinite(total) ? (total / 100).toFixed(2) : "0.00"}</Typography>
+        {mode === 'complete' && !reconciliationRequired && Number.isFinite(additionalCash) && additionalCash > 0 && <Alert severity="warning">Confirming pickup will withdraw an additional ${additionalCash.toFixed(2)} from the safe and create a new cash log entry linked to this buy. Existing cash log entries will be kept.</Alert>}
         {mode === 'prepare' ? <Typography variant="body2" color="text.secondary">Confirm after placing the cash/check in the buy bag. Partial preparation stays in Needs Cash / Check.</Typography> : <FormControlLabel control={<Checkbox checked={handoverConfirmed} onChange={(event) => setHandoverConfirmed(event.target.checked)} />} label="The customer accepted the final offer, received payment, and we retained the purchased cards." />}
       </>}
     </Stack></DialogContent>

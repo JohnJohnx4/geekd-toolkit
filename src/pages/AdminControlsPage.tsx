@@ -59,13 +59,25 @@ const blankNewUserForm = {
   isActive: true,
 };
 
+const validBulkRate = (value: string) => !value || (/^(?:\d{1,7}(?:\.\d{1,2})?|\.\d{1,2})$/.test(value) && Number(value)>0);
+
+function BulkRateField({value, onChange}: {value:string; onChange:(value:string)=>void}) {
+  const valid = validBulkRate(value);
+  return <TextField label="Bulk rate ($ per 1,000 cards)" value={value} fullWidth
+    slotProps={{htmlInput:{inputMode:'decimal'}}} error={!valid}
+    helperText={valid ? 'Leave blank to hide the shortcut.' : 'Enter a positive dollar amount with up to two decimal places.'}
+    onChange={event => onChange(event.target.value)} />;
+}
+
 type NewCategoryForm = {
+  bulkRate: string;
   name: string;
   isActive: boolean;
   isBuying: boolean;
 };
 
 const blankNewCategoryForm = {
+  bulkRate: "",
   name: "",
   isActive: true,
   isBuying: false,
@@ -128,6 +140,7 @@ export default function AdminControlsPage() {
   const [newCategoryDialogOpen, setNewCategoryDialogOpen] = useState(false);
   const [creatingCategory, setCreatingCategory] = useState(false);
   const [editingCategoryId, setEditingCategoryId] = useState<string | null>(null);
+  const [editingBulkRate, setEditingBulkRate] = useState("");
   const [editingCategoryName, setEditingCategoryName] = useState("");
   const [editingCategoryLogoFile, setEditingCategoryLogoFile] =
     useState<File | null>(null);
@@ -315,6 +328,7 @@ export default function AdminControlsPage() {
 
   const startEditingBuyCategory = (category: LootBuyCategoryRecord) => {
     setEditingCategoryId(category.id);
+    setEditingBulkRate(String(category.bulk_rate_per_1000 ?? ''));
     setEditingCategoryName(category.name);
     setEditingCategoryLogoFile(null);
     setError("");
@@ -336,6 +350,7 @@ export default function AdminControlsPage() {
   };
 
   const saveBuyCategory = async (category: LootBuyCategoryRecord) => {
+    if (!validBulkRate(editingBulkRate)) return;
     const nextName = editingCategoryName.trim();
 
     if (!nextName) {
@@ -350,6 +365,7 @@ export default function AdminControlsPage() {
     try {
       let updatedCategory = await updateLootBuyCategory(category.id, {
         name: nextName,
+        bulk_rate_per_1000: Number(editingBulkRate) || null,
       });
 
       if (editingCategoryLogoFile) {
@@ -376,6 +392,7 @@ export default function AdminControlsPage() {
   };
 
   const createBuyCategory = async () => {
+    if (!validBulkRate(newCategoryForm.bulkRate)) return;
     if (!newCategoryForm.name.trim()) {
       setError("TCG name is required.");
       return;
@@ -392,6 +409,7 @@ export default function AdminControlsPage() {
       );
       let createdCategory = await createLootBuyCategory({
         name: newCategoryForm.name,
+        bulk_rate_per_1000: Number(newCategoryForm.bulkRate) || null,
         is_active: newCategoryForm.isActive,
         is_buying: newCategoryForm.isActive && newCategoryForm.isBuying,
         sort_order: maxSortOrder + 10,
@@ -871,6 +889,7 @@ export default function AdminControlsPage() {
                             autoFocus
                             fullWidth
                           />
+                          <BulkRateField value={editingBulkRate} onChange={setEditingBulkRate} />
                           <Stack
                             direction={{ xs: "column", sm: "row" }}
                             spacing={1}
@@ -932,6 +951,7 @@ export default function AdminControlsPage() {
                           label={`Order ${category.sort_order}`}
                           variant="outlined"
                         />
+                        {category.bulk_rate_per_1000 && <Chip size="small" variant="outlined" label={"$"+category.bulk_rate_per_1000+' / 1,000'} />}
                         {category.logo_path ? (
                           <Chip
                             size="small"
@@ -1088,6 +1108,7 @@ export default function AdminControlsPage() {
                 autoFocus
                 fullWidth
               />
+              <BulkRateField value={newCategoryForm.bulkRate} onChange={bulkRate => setNewCategoryForm(prev => ({...prev,bulkRate}))} />
               <Stack
                 direction={{ xs: "column", sm: "row" }}
                 spacing={1}

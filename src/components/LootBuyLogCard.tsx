@@ -9,6 +9,7 @@ import { BuyParticipants } from './BuyParticipants';
 import { BuyIntakeSummary } from './BuyIntakeSummary';
 import type { LootBuyLogRecord } from "../pages/reservationSupabase";
 import { getBuyStage } from "../utils/buyStages";
+import { formatPhone } from "../utils/buyFormatting";
 import type { BuyContactSummary } from '../services/supabase/buyWorkflow';
 
 const money = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" });
@@ -61,15 +62,16 @@ export function LootBuyLogCard({ row, status, staffNames, showOffer, updatingCon
       <LootBuyPhotos transactionId={row.id} legacyPhotos={row.photo_urls} compact banner />
       <Box sx={{ px: 1, py: 0.75, flex: 1 }}>
         {priority && <Typography sx={{ fontSize: 12, fontWeight: 700, color: `${priority}.main`, mb: 1 }}>{priority === 'error' ? 'Severe priority' : 'Priority'}</Typography>}
-        {stage === 'ready_for_pickup' && <Typography sx={{ fontSize: 12, color: 'text.secondary', mb: 1 }}>{contactSummary ? `${contactSummary.outcome === 'answered' ? 'Answered' : contactSummary.outcome === 'left_message' ? 'Message left' : 'No answer'} · ${new Date(contactSummary.last_contact_at).toLocaleString()} · ${contactSummary.staff_label}` : row.contact_status === 'contacted_awaiting_pickup' ? 'Contacted · time not recorded' : 'Needs contact'}</Typography>}
+        {stage === 'ready_for_pickup' && <Typography sx={{ fontSize: 12, color: 'text.secondary', mb: 1 }}>{contactSummary ? `${({in_person:'In person',answered:'Answered',left_message:'Message left',no_answer:'No answer'})[contactSummary.outcome]} · ${new Date(contactSummary.last_contact_at).toLocaleString()} · ${contactSummary.staff_label}` : row.contact_status === 'contacted_awaiting_pickup' ? 'Contacted · time not recorded' : 'Needs contact'}</Typography>}
         <Stack direction="row" gap={0.5} flexWrap="wrap" sx={{ minHeight: 20, mb: 0.75 }}>
-          {games.map((game) => <Box component="span" key={game} sx={{ px: 0.75, py: 0.25, borderRadius: 0, bgcolor: "action.hover", color: "secondary.main", fontSize: 11, lineHeight: 1.5 }}>{game}</Box>)}
+          {games.map((game) => <Box component="span" key={game} sx={{ px: 0.75, py: 0.25, borderRadius: 0.5, bgcolor: "secondary.light", color: "secondary.dark", fontSize: 12, lineHeight: 1.5 }}>{game}</Box>)}
         </Stack>
         <Box sx={{ display: "grid", gridTemplateColumns: showOffer ? "1fr 1fr" : "1fr", gap: 1, pb: 0.75, mb: 0.75, borderBottom: "1px solid", borderColor: "divider" }}>
           <Box><Typography sx={{ fontSize: 10, color: "text.secondary" }}>VALUE</Typography><Typography sx={{ fontSize: 14, fontWeight: 700 }}>{money.format(Number(row.total_appraised_value) || 0)}</Typography></Box>
           {showOffer && <Box><Typography sx={{ fontSize: 10, color: "text.secondary" }}>OFFER</Typography><Typography sx={{ fontSize: 14, fontWeight: 700, color: "success.main" }}>{money.format(Number(row.total_cash_offer) || 0)}</Typography></Box>}
         </Box>
-        <Typography sx={{ fontSize: 12, color: "text.secondary" }}>{row.customer_phone || "No phone recorded"}</Typography>
+        <Typography sx={{ fontSize: 13, color: "text.secondary" }}>{formatPhone(row.customer_phone)}</Typography>
+        {row.card_review_note && <Typography sx={{fontSize:12,color:'warning.main',overflowWrap:'anywhere'}}>Flagged card: {row.card_review_note}</Typography>}
         <BuyIntakeSummary buy={row} />
         <Typography sx={{ fontSize: 12, color: "text.secondary", mt: 0.25, overflowWrap: "anywhere" }}>By {staffNames || "Not recorded"}</Typography>
         {working && <BuyParticipants buyId={row.id} revision={row} />}

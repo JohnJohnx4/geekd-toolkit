@@ -1,7 +1,7 @@
 import { encodeFilter, getHeaders, normalizePhoneNumber, requestJson } from './client';
 import type { BuyWorkflowAction, LootBuyLogRecord, LootBuyTransactionRecord, LootStaffProfileRecord } from './types';
 import { createLootActivityEvent } from './activity';
-import { createOrUpdateLootCustomer } from './customers';
+
 
 export const fetchLootBuyLog = async () => {
   const rows = new Map<string, LootBuyLogRecord>();
@@ -228,69 +228,30 @@ export const notifyLootBuyCustomerPlaceholder = async (
 };
 
 export const createLootBuyEntry = async (entry: {
-  number_of_items?: number | null;
-  container?: string | null;
+  request_id: string;
+  submission_id?: string;
+  start_now: boolean;
+  number_of_items: number | null;
+  container: string | null;
   customer_name: string;
-  customer_phone?: string | null;
-  customer_id_number?: string | null;
-  date: string;
+  customer_phone: string;
+  customer_id_number: string | null;
   buy_type: string;
-  buy_items?: Array<{ category_id: string; format: "singles" | "sealed" }>;
-  staff_profile_id?: string | null;
-  notes?: string | null;
-  is_in_progress?: boolean;
+  buy_items: Array<{ category_id: string; format: "singles" | "sealed" }>;
+  notes: string;
 }) => {
-  const customer = await createOrUpdateLootCustomer({
-    name: entry.customer_name,
-    phone: entry.customer_phone || null,
-    government_id_number: entry.customer_id_number || null,
+  const { request_id, ...details } = entry;
+  const id = await requestJson<string>('rpc/accept_counter_buy', {
+    method: 'POST',
+    body: JSON.stringify({ p_request_id: request_id, p_entry: details }),
   });
-
-  const rows = await requestJson<LootBuyTransactionRecord[]>(
-    "loot_buy_transactions",
-    {
-      method: "POST",
-      headers: getHeaders("return=representation"),
-      body: JSON.stringify({
-        customer_id: customer.id,
-        transaction_date: entry.date,
-        buy_type: entry.buy_type.trim(),
-        number_of_items: entry.number_of_items ?? null,
-        container: entry.container?.trim() || null,
-        ...(entry.buy_items ? { buy_items: entry.buy_items } : {}),
-        notes: entry.notes?.trim() || null,
-        is_in_progress: Boolean(entry.is_in_progress),
-        intake_completed_at: new Date().toISOString(),
-      }),
-    }
-  );
-  const transaction = rows[0];
-
-  if (transaction && entry.staff_profile_id) {
-    await requestJson(
-      "loot_buy_transaction_staff",
-      {
-        method: "POST",
-        headers: getHeaders(),
-        body: JSON.stringify({
-          transaction_id: transaction.id,
-          staff_id: entry.staff_profile_id,
-          role: "accepted_by",
-          sort_order: 0,
-        }),
-      }
-    );
-  }
-
-  return {
-    ...transaction,
-    customer,
-  };
+  return { id };
 };
 
 export const updateLootBuyTransactionWithEvent = async (
   current: LootBuyLogRecord,
   input: {
+    bulk_lots?: LootBuyLogRecord['bulk_lots'];
     number_of_items?: number | null;
     container?: string | null;
     customer_name: string;
@@ -309,6 +270,8 @@ export const updateLootBuyTransactionWithEvent = async (
     customer_decision: LootBuyTransactionRecord["customer_decision"];
     edit_reason: string;
     complete_pricing?: boolean;
+    highest_card_price?: number | null;
+    manager_checked?: boolean;
     actor_label: string | null;
   }
 ) => {
@@ -322,6 +285,10 @@ export const updateLootBuyTransactionWithEvent = async (
       p_buy_type: input.buy_type,
       ...('number_of_items' in input || 'container' in input ? {
         p_intake_details: {
+          bulk_lots: input.bulk_lots,
+          ...(current.updated_at ? { expected_updated_at: current.updated_at } : {}),
+          highest_card_price: input.highest_card_price,
+          manager_checked: input.manager_checked,
           ...('number_of_items' in input ? { number_of_items: input.number_of_items } : {}),
           ...('container' in input ? { container: input.container?.trim() || null } : {}),
         }

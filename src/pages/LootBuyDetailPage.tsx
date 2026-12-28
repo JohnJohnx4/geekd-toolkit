@@ -8,10 +8,10 @@ import { BuyEditDialog } from './LootBuyLogPage';
 export default function LootBuyDetailPage() {
   const { buyId } = useParams({ strict: false });
   const { from } = useSearch({ strict: false });
-  return buyId ? <BuyDetail key={buyId} buyId={buyId} fromCashLog={from === 'cash-log'} /> : <Alert severity="error">No buy was selected.</Alert>;
+  return buyId ? <BuyDetail key={buyId} buyId={buyId} from={from} /> : <Alert severity="error">No buy was selected.</Alert>;
 }
 
-function BuyDetail({ buyId, fromCashLog }: { buyId: string; fromCashLog: boolean }) {
+function BuyDetail({ buyId, from }: { buyId: string; from?: string }) {
   const navigate = useNavigate();
   const { profile } = useEmployeeAuth();
   const [row, setRow] = useState<LootBuyLogRecord | null>(null);
@@ -29,7 +29,8 @@ function BuyDetail({ buyId, fromCashLog }: { buyId: string; fromCashLog: boolean
   }, [buyId]);
   useEffect(() => { void load(); }, [load]);
   const close = () => {
-    if (fromCashLog) void navigate({ to: '/loot-tracker/SafeCashLog/Buy/$buyId', params: { buyId } });
+    if (from === 'dashboard') void navigate({ to: '/loot-tracker' });
+    else if (from === 'cash-log') void navigate({ to: '/loot-tracker/SafeCashLog/Buy/$buyId', params: { buyId } });
     else void navigate({ to: '/loot-tracker/BuyLog' });
   };
   if (loading || error || !row) return <Container sx={{ py: 3 }}><Stack spacing={2}>

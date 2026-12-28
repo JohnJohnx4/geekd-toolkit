@@ -23,7 +23,7 @@ export function isBuyPaymentValid(input: {
   const checkCents = [...existing, ...checks].reduce((sum, entry) => sum + cents(entry.amount), 0);
   const total = cents(cash) + checkCents;
   const approvalValid = approval && (input.adjustPayout
-    ? approval.can_adjust && (total <= cents(approval.threshold) || approval.can_approve)
+    ? approval.can_adjust && ((!approval.review_note && total < cents(approval.threshold)) || approval.can_approve)
     : !(approval.required && !approval.approved));
   return Boolean(approvalValid)
     && !reconciliationRequired && paymentsLoaded && cash.trim() !== ''

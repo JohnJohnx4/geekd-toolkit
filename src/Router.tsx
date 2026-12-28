@@ -20,6 +20,7 @@ import CardShowDealDeskPage from "./pages/CardShowDealDeskPage";
 import "./pages/passwordCallback";
 import AdminControlsPage from "./pages/AdminControlsPage";
 import LootNewBuyEntryPage from "./pages/LootNewBuyEntryPage";
+import SellerTabletPage from "./pages/SellerTabletPage";
 import OnTheSpotEntryPage from './pages/OnTheSpotEntryPage';
 import LootBuyLogPage from "./pages/LootBuyLogPage";
 import LootBuyDetailPage from './pages/LootBuyDetailPage';
@@ -223,8 +224,13 @@ const lootBuyCashLogRoute = createRoute({
 const lootBuyDetailRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/loot-tracker/BuyLog/Entry/$buyId',
-  validateSearch: (search: Record<string, unknown>): { from?: 'cash-log' } => ({ from: search.from === 'cash-log' ? 'cash-log' : undefined }),
+  validateSearch: (search: Record<string, unknown>): { from?: 'cash-log' | 'dashboard' } => ({ from: search.from === 'cash-log' || search.from === 'dashboard' ? search.from : undefined }),
   component: LootBuyDetailPage,
+});
+const lootBuyCashEntryRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/loot-tracker/SafeCashLog/Buy/$buyId/Entry/$entryId',
+  component: LinkedBuyCashLogPage,
 });
 
 const lootActivityLogRoute = createRoute({
@@ -245,6 +251,7 @@ const lootLegacyRedirectRoute = createRoute({
 const lootOnTheSpotRoute = createRoute({ getParentRoute: () => rootRoute, path: '/loot-tracker/OnTheSpot', component: OnTheSpotEntryPage });
 
 const routeTree = rootRoute.addChildren([
+  createRoute({ getParentRoute: () => rootRoute, path: '/sell', component: SellerTabletPage }),
   lootOnTheSpotRoute,
   dashboardRoute,
   optionsRoute,
@@ -276,6 +283,7 @@ const routeTree = rootRoute.addChildren([
   lootAwaitingPickupRoute,
   lootSafeCashLogRoute,
   lootBuyCashLogRoute,
+  lootBuyCashEntryRoute,
   lootBuyDetailRoute,
   lootActivityLogRoute,
   lootLegacyRedirectRoute,

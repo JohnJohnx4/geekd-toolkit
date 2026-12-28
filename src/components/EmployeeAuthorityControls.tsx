@@ -24,13 +24,13 @@ export default function EmployeeAuthorityControls() {
   return <Stack spacing={2}>
     {error ? <Alert severity="error">{error}</Alert> : null}
     {message ? <Alert severity="success">{message}</Alert> : null}
-    {!allowed ? <Alert severity="info">Super Admin authority is required to change these settings.</Alert> : null}
+    {!allowed ? <Alert severity="info">Only Super Admins can change trade thresholds and role permissions.</Alert> : null}
     <Typography variant="h2">Approval thresholds</Typography>
     {rules.map((rule, index) => <Paper key={rule.action} sx={{ p: 2 }}><Stack direction={{ xs: "column", sm: "row" }} spacing={2}>
-      <TextField label={rule.action === "buy_payout" ? "Buy final payout threshold" : "Trade approval threshold"} type="number" value={rule.threshold} disabled={!allowed || busy} slotProps={{ htmlInput: { min: 0, step: "0.01" } }} onChange={(event) => setRules((rows) => rows.map((row, i) => i === index ? { ...row, threshold: Number(event.target.value) } : row))} />
-      <Button disabled={!allowed || busy || !Number.isFinite(rule.threshold) || rule.threshold < 0} onClick={() => save(() => updateEmployeeApprovalThreshold(rule.action, rule.threshold))}>Save threshold</Button>
+      <TextField label={rule.action === "buy_card" ? "Individual card market price" : rule.action === "buy_payout" ? "Buy final payout threshold" : "Trade approval threshold"} type="number" value={rule.threshold} disabled={(rule.action === "employee_trade" && !allowed) || busy} slotProps={{ htmlInput: { min: 0, step: "0.01" } }} onChange={(event) => setRules((rows) => rows.map((row, i) => i === index ? { ...row, threshold: Number(event.target.value) } : row))} />
+      <Button disabled={(rule.action === "employee_trade" && !allowed) || busy || !Number.isFinite(rule.threshold) || rule.threshold < 0} onClick={() => save(() => updateEmployeeApprovalThreshold(rule.action, rule.threshold))}>Save threshold</Button>
     </Stack></Paper>)}
-    <Typography variant="body2">Approval is required above the threshold. Trades will use this policy when the trade workflow is implemented.</Typography>
+    <Typography variant="body2">Manager approval is required when either buy threshold is met or exceeded.</Typography>
     <Typography variant="h2">Role permissions</Typography>
     {roles.map((role, index) => <Paper key={role.role} sx={{ p: 2 }}><Stack spacing={1}>
       <Typography fontWeight={700}>{role.label}</Typography>

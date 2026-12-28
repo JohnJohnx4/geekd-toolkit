@@ -10,8 +10,9 @@ export function BuyContactDialog({ buyId, customerName, onClose, onSaved }: { bu
     <DialogTitle>Contact {customerName}</DialogTitle>
     <DialogContent><Stack spacing={2} sx={{ pt: 2 }}>
       {error && <Alert severity="error">{error}</Alert>}
-      <Typography>Confirm the result of your pickup call.</Typography>
+      <Typography>How did you contact the customer?</Typography>
       <RadioGroup value={outcome} onChange={event => setOutcome(event.target.value as BuyContactOutcome)} aria-label="Contact outcome">
+        <FormControlLabel disabled={busy} value="in_person" control={<Radio />} label="Discussed the offer in person" />
         <FormControlLabel disabled={busy} value="answered" control={<Radio />} label="Customer answered" />
         <FormControlLabel disabled={busy} value="left_message" control={<Radio />} label="Left a message" />
         <FormControlLabel disabled={busy} value="no_answer" control={<Radio />} label="No answer; no message left" />

@@ -34,6 +34,13 @@ export const formatPhone = (value: string | null) => {
 
 export const cleanPhone = (value: string) => value.replace(/\D/g, "").slice(0, 10);
 
+export const formatPhoneInput = (value: string) => {
+  const digits = cleanPhone(value.replace(/^\+?1(?=\D*\d(?:\D*\d){9}$)/, ''));
+  if (digits.length <= 3) return digits;
+  if (digits.length <= 6) return `(${digits.slice(0, 3)}) ${digits.slice(3)}`;
+  return `(${digits.slice(0, 3)}) ${digits.slice(3, 6)}-${digits.slice(6)}`;
+};
+
 export const getContactLabel = (status: LootBuyLogRecord["contact_status"]) => {
   switch (status) {
     case "contacted_awaiting_pickup":

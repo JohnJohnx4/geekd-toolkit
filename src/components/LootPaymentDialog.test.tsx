@@ -7,6 +7,30 @@ const mocks = vi.hoisted(() => ({ summary: vi.fn(), prepare: vi.fn(), complete: 
 vi.mock('../pages/reservationSupabase', () => ({ fetchBuyPaymentSummary: mocks.summary, prepareBuyPayment: mocks.prepare, completeLootBuyPaymentPlan: mocks.complete, fetchBuyApprovalStatus: mocks.approval, authorizeLootBuy: mocks.authorize, saveAdjustedBuyPayment: mocks.adjust }));
 const buy = { id: 'buy', customer_name: 'Seller', total_cash_offer: 100 } as LootBuyLogRecord;
 describe('payment preparation and collection', () => {
+  it('explains the additional cash entry before an increased pickup is confirmed', async () => {
+    mocks.summary.mockResolvedValue({ cash_amount: 100, checks: [] });
+    render(<LootPaymentDialog buy={buy} actorLabel="Sup" onClose={vi.fn()} onComplete={vi.fn()} />);
+    const user = userEvent.setup();
+    const cash = await screen.findByLabelText('Cash amount');
+    expect(screen.queryByText(/create a new cash log entry/)).not.toBeInTheDocument();
+    await user.clear(cash); await user.paste('125');
+    expect(screen.getByText('Confirming pickup will withdraw an additional $25.00 from the safe and create a new cash log entry linked to this buy. Existing cash log entries will be kept.')).toBeInTheDocument();
+    expect(mocks.adjust).not.toHaveBeenCalled();
+    const finish = screen.getByRole('button', { name: 'Confirm payment and complete' });
+    expect(finish).toBeDisabled();
+    await user.click(screen.getByRole('checkbox', { name: /The customer accepted/ }));
+    await user.click(finish);
+    await waitFor(() => expect(mocks.adjust).toHaveBeenCalledWith('buy',125,[],100,100,false,true,'Sup'));
+  });
+  it('updates the additional cash notice and hides it when the increase is removed', async () => {
+    mocks.summary.mockResolvedValue({ cash_amount: 100, checks: [] });
+    render(<LootPaymentDialog buy={buy} actorLabel="Sup" onClose={vi.fn()} onComplete={vi.fn()} />);
+    const user = userEvent.setup(); const cash = await screen.findByLabelText('Cash amount');
+    await user.clear(cash); await user.paste('110.50');
+    expect(screen.getByText(/withdraw an additional \$10.50/)).toBeInTheDocument();
+    await user.clear(cash); await user.paste('100');
+    expect(screen.queryByText(/create a new cash log entry/)).not.toBeInTheDocument();
+  });
   it.each([
     ['prepare','down',100], ['prepare','up',101], ['complete','down',100], ['complete','up',101],
   ] as const)('rounds cash during %s %s without a second dialog', async (mode, direction, amount) => {
@@ -90,7 +114,7 @@ describe('payment preparation and collection', () => {
     expect(screen.getByRole('button', { name: 'Pull cash and save payment' })).toBeDisabled();
     await user.click(approve);
     await screen.findByText('Payout approved.');
-    expect(mocks.authorize).toHaveBeenCalledWith('buy');
+    expect(mocks.authorize).toHaveBeenCalledWith('buy', '');
     expect(screen.queryByRole('button', { name: /^Approve / })).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Pull cash and save payment' })).toBeEnabled();
   });
@@ -113,7 +137,7 @@ describe('payment preparation and collection', () => {
   it('explains required approval without showing a button to an unauthorized employee', async () => {
     mocks.approval.mockResolvedValue({ threshold: 1000, required: true, approved: false, can_approve: false });
     render(<LootPaymentDialog buy={{ ...buy, total_cash_offer: 1250 }} mode="prepare" actorLabel="Sup" onClose={vi.fn()} onComplete={vi.fn()} />);
-    expect(await screen.findByText('An authorized approver must approve this payout before payment.')).toBeInTheDocument();
+    expect(await screen.findByText('A manager must approve this payout before payment.')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /^Approve / })).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Save prepared payment' })).toBeDisabled();
   });

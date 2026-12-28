@@ -6,13 +6,31 @@ import { BuyOfferFields, type BuyOfferValues } from "./BuyOfferFields";
 
 function Form({ initial = { singlesMarket: "100", singlesOffer: "60", bulkMarket: "50", bulkOffer: "10" } }: { initial?: BuyOfferValues }) {
   const [values, setValues] = useState(initial);
-  return <BuyOfferFields values={values} onChange={setValues} />;
+  return <BuyOfferFields values={values} onChange={setValues} rates={[{id:'pokemon',name:'Pokemon',bulk_rate_per_1000:20}]} />;
 }
 
 describe("separate singles and bulk offers", () => {
+  it('totals separate per-card lots and applies presets only to their own row', async () => {
+    const user = userEvent.setup();
+    render(<Form initial={{singlesMarket:'',singlesOffer:'',bulkMarket:'',bulkOffer:''}} />);
+    expect(screen.getByRole('button',{name:'Per card'})).toHaveAttribute('aria-pressed','true');
+    await user.type(screen.getByLabelText('Bulk card count'),'100');
+    await user.type(screen.getByLabelText('Bulk price per card'),'0.10');
+    await user.click(screen.getByRole('button',{name:'Add bulk lot'}));
+    const second = within(screen.getByRole('group',{name:'Bulk lot 2'}));
+    await user.type(second.getByLabelText('Bulk card count'),'2000');
+    await user.type(second.getByLabelText('Bulk price per card'),'0.05');
+    expect(screen.getByLabelText('Bulk cash offer')).toHaveValue(110);
+    await user.click(second.getByRole('button',{name:/Pokemon/}));
+    expect(second.getByLabelText('Bulk price per card')).toHaveValue(0.02);
+    expect(screen.getByLabelText('Bulk cash offer')).toHaveValue(50);
+    await user.click(second.getByRole('button',{name:'Remove lot 2'}));
+    expect(screen.getByLabelText('Bulk cash offer')).toHaveValue(10);
+  });
   it('defaults unpriced categories to 60% and applies that rate when a market value is entered', async () => {
     const user = userEvent.setup(); render(<Form initial={{ singlesMarket: '', singlesOffer: '', bulkMarket: '', bulkOffer: '' }} />);
     expect(screen.getByLabelText('Singles offer percentage')).toHaveValue(60);
+    await user.click(screen.getByRole('button',{name:'Percentage'}));
     expect(screen.getByLabelText('Bulk offer percentage')).toHaveValue(60);
     await user.click(screen.getByLabelText('Singles market value')); await user.paste('100');
     expect(screen.getByLabelText('Singles cash offer')).toHaveValue(60);
@@ -106,6 +124,7 @@ describe("separate singles and bulk offers", () => {
     const user = userEvent.setup();
     render(<Form initial={{ singlesMarket: "", singlesOffer: "", bulkMarket: "", bulkOffer: "" }} />);
     expect(screen.getByText("0.00%")).toBeInTheDocument();
+    await user.click(screen.getByRole('button',{name:'Percentage'}));
     await user.clear(screen.getByLabelText("Bulk offer percentage"));
     await user.type(screen.getByLabelText("Bulk offer percentage"), "10");
     await user.type(screen.getByLabelText("Bulk market value"), "33.33");

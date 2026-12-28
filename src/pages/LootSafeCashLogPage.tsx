@@ -113,11 +113,11 @@ function StatCard({
 }
 
 export function LinkedBuyCashLogPage() {
-  const { buyId } = useParams({ strict: false });
-  return <LootSafeCashLogPage buyId={buyId} />;
+  const { buyId, entryId } = useParams({ strict: false });
+  return <LootSafeCashLogPage buyId={buyId} entryId={entryId} />;
 }
 
-export default function LootSafeCashLogPage({ buyId }: { buyId?: string }) {
+export default function LootSafeCashLogPage({ buyId, entryId }: { buyId?: string; entryId?: string }) {
   const navigate = useNavigate();
   const [entries, setEntries] = useState<LootSafeCashEntryRecord[]>([]);
   const [loading, setLoading] = useState(true);
@@ -133,7 +133,7 @@ export default function LootSafeCashLogPage({ buyId }: { buyId?: string }) {
     setLoading(true);
     setError(null);
     try {
-      const result = await fetchLootSafeCashEntries(buyId);
+      const result = await (entryId ? fetchLootSafeCashEntries(buyId, entryId) : fetchLootSafeCashEntries(buyId));
       if (version === loadVersion.current) setEntries(result);
     } catch (loadError) {
       if (version !== loadVersion.current) return;
@@ -146,7 +146,7 @@ export default function LootSafeCashLogPage({ buyId }: { buyId?: string }) {
     } finally {
       if (version === loadVersion.current) setLoading(false);
     }
-  }, [buyId]);
+  }, [buyId, entryId]);
 
   useEffect(() => {
     loadEntries();
@@ -241,6 +241,7 @@ export default function LootSafeCashLogPage({ buyId }: { buyId?: string }) {
                 </Box>
               </Stack>
               {buyId ? <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1}>
+                {entryId && <Button variant="outlined" onClick={() => navigate({ to: '/loot-tracker/SafeCashLog/Buy/$buyId', params: { buyId } })}>All Cash Entries for This Buy</Button>}
                 <Button variant="outlined" onClick={() => navigate({ to: '/loot-tracker/SafeCashLog' })}>All Cash Entries</Button>
                 <Button variant="contained" onClick={() => openBuy(buyId)}>Open Buy</Button>
               </Stack> : <Button variant="contained" startIcon={<AddIcon />} onClick={openForm}>
@@ -292,7 +293,7 @@ export default function LootSafeCashLogPage({ buyId }: { buyId?: string }) {
               </Stack>
             ) : entries.length === 0 ? (
               <Box sx={{ p: 3 }}>
-                <Typography color="text.secondary">{buyId ? 'No cash entries linked to this buy yet.' : 'No cash entries yet.'}</Typography>
+                <Typography color="text.secondary">{entryId ? 'This cash entry was not found for this buy.' : buyId ? 'No cash entries linked to this buy yet.' : 'No cash entries yet.'}</Typography>
               </Box>
             ) : (
               <TableContainer>

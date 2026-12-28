@@ -132,24 +132,26 @@ export const updateReservationsPassword = async (
   };
 };
 
-export const refreshReservationsSession = async (refreshToken: string) => {
-  const response = await requestAuthJson<SupabaseAuthResponse>(
+// The layout and active page may both restore the same rotating refresh token.
+const pendingRefresh = new Map<string, Promise<ReservationAuthSession>>();
+export const refreshReservationsSession = (refreshToken: string) => {
+  const existing = pendingRefresh.get(refreshToken);
+  if (existing) return existing;
+  const pending = requestAuthJson<SupabaseAuthResponse>(
     "token?grant_type=refresh_token",
     {
       method: "POST",
       body: JSON.stringify({ refresh_token: refreshToken }),
     }
-  );
-  const session = normalizeAuthSession(response);
-  setReservationsAccessToken(session.access_token);
-
-  return session;
+  ).then(normalizeAuthSession).finally(() => pendingRefresh.delete(refreshToken));
+  pendingRefresh.set(refreshToken, pending);
+  return pending;
 };
 
 export const signOutReservationsUser = async (accessToken: string) => {
   if (!supabaseUrl || !publishableKey) return;
 
-  await fetch(`${supabaseUrl}/auth/v1/logout`, {
+  await fetch(`${supabaseUrl}/auth/v1/logout?scope=local`, {
     method: "POST",
     headers: {
       apikey: publishableKey,

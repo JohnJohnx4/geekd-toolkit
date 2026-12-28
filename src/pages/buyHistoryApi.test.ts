@@ -10,6 +10,13 @@ describe("buy history API filters", () => {
     fetchMock.mockReset().mockResolvedValue({ ok: true, status: 200, text: async () => "[]" });
   });
   afterEach(() => { vi.unstubAllEnvs(); vi.unstubAllGlobals(); });
+  it('scopes an individual cash log entry to both its ID and its buy', async () => {
+    const { fetchLootSafeCashEntries } = await import('./reservationSupabase');
+    await fetchLootSafeCashEntries('buy-id', 'entry-id');
+    const query = new URL(fetchMock.mock.calls[0][0]).searchParams;
+    expect(query.get('buy_transaction_id')).toBe('eq.buy-id');
+    expect(query.get('id')).toBe('eq.entry-id');
+  });
   it("filters linked cash entries on the server and leaves the global log unfiltered", async () => {
     const { fetchLootSafeCashEntries } = await import("./reservationSupabase");
     await fetchLootSafeCashEntries("buy-id");

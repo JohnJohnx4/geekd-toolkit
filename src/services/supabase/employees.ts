@@ -24,7 +24,7 @@ export const mergeEmployeeProfile = (
 ): ReservationProfileRecord | null => {
   if (!reservationProfile && !staffProfile) return null;
 
-  const isAdmin = Boolean(reservationProfile?.is_admin && (staffProfile?.is_active ?? true));
+  const isAdmin = Boolean(reservationProfile?.is_admin && staffProfile?.is_active);
   const createdAt =
     reservationProfile?.created_at ?? staffProfile?.created_at ?? new Date().toISOString();
   const updatedAt =
@@ -37,8 +37,8 @@ export const mergeEmployeeProfile = (
     contact: reservationProfile?.contact ?? null,
     is_admin: isAdmin,
     staff_profile_id: staffProfile?.id ?? null,
-    role: staffProfile?.role ?? getDefaultEmployeeRole(isAdmin),
-    is_active: staffProfile?.is_active ?? true,
+    role: staffProfile?.role ?? 'guest',
+    is_active: staffProfile?.is_active ?? false,
     created_at: createdAt,
     updated_at: updatedAt,
   };

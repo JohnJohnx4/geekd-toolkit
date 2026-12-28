@@ -1,7 +1,7 @@
 import { getHeaders, requestJson } from './client';
 
 export type BuyWorkflowSettings = { warning_days: number; severe_days: number; follow_up_days: number };
-export type BuyContactOutcome = 'answered' | 'left_message' | 'no_answer';
+export type BuyContactOutcome = 'answered' | 'left_message' | 'no_answer' | 'in_person';
 export type BuyContactSummary = { buy_transaction_id: string; last_contact_at: string; outcome: BuyContactOutcome; staff_label: string };
 export const defaultBuyWorkflowSettings: BuyWorkflowSettings = { warning_days: 2, severe_days: 5, follow_up_days: 5 };
 export async function fetchBuyWorkflowSettings() {
@@ -23,6 +23,8 @@ export type CompletedBuyEntry = {
   customer_name: string; customer_phone: string; customer_id_number?: string;
   transaction_date: string; container?: string; notes?: string; buy_type: string;
   buy_items: Array<{ category_id: string; format: 'singles' | 'sealed' }>;
+  highest_card_price?: number | null;
+  bulk_lots?: import('../../utils/bulkPricing').BulkLot[] | null;
   appraised_value: number; cash_offer: number; bulk_appraised_value: number; bulk_cash_offer: number; confirmed: boolean;
 };
 export const createCompletedBuy = (requestId: string, entry: CompletedBuyEntry, cash: number, checks: Array<{ check_number: string; amount: number }>) => requestJson<string>('rpc/create_completed_loot_buy', {

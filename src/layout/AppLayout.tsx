@@ -15,28 +15,29 @@ import {
   Typography,
 } from "@mui/material";
 
-import GeekLogo from "../assets/GEEKD-Logo-Primary.png";
+import DarkLogo from "../assets/GEEKD-Logo.png";
+import ChevronRightIcon from "@mui/icons-material/ChevronRight";
 import MenuIcon from "@mui/icons-material/Menu";
 import CloseIcon from "@mui/icons-material/Close";
-import HomeIcon from "@mui/icons-material/Home";
-import PrizingIcon from "@mui/icons-material/EmojiEvents";
+import HomeIcon from "@mui/icons-material/HomeOutlined";
+import PrizingIcon from "@mui/icons-material/EmojiEventsOutlined";
 import SellOutlinedIcon from "@mui/icons-material/SellOutlined";
-import MoneyIcon from "@mui/icons-material/Money";
-import AutoFixHighIcon from "@mui/icons-material/AutoFixHigh";
-import TimerIcon from "@mui/icons-material/Timer";
-import EventAvailableIcon from "@mui/icons-material/EventAvailable";
-import ArticleIcon from "@mui/icons-material/Article";
-import PersonIcon from "@mui/icons-material/Person";
-import EventNoteIcon from "@mui/icons-material/EventNote";
-import InventoryIcon from "@mui/icons-material/Inventory2";
-import AddCircleIcon from "@mui/icons-material/AddCircle";
+import MoneyIcon from "@mui/icons-material/MoneyOutlined";
+import AutoFixHighIcon from "@mui/icons-material/AutoFixHighOutlined";
+import TimerIcon from "@mui/icons-material/TimerOutlined";
+import EventAvailableIcon from "@mui/icons-material/EventAvailableOutlined";
+import ArticleIcon from "@mui/icons-material/ArticleOutlined";
+import PersonIcon from "@mui/icons-material/PersonOutlined";
+import EventNoteIcon from "@mui/icons-material/EventNoteOutlined";
+import InventoryIcon from "@mui/icons-material/Inventory2Outlined";
+import AddCircleIcon from "@mui/icons-material/AddCircleOutlined";
 import ListAltIcon from "@mui/icons-material/ListAlt";
-import GroupsIcon from "@mui/icons-material/Groups";
-import AccountBalanceIcon from "@mui/icons-material/AccountBalance";
+import GroupsIcon from "@mui/icons-material/GroupsOutlined";
+import AccountBalanceIcon from "@mui/icons-material/AccountBalanceOutlined";
 import HistoryIcon from "@mui/icons-material/History";
-import LocalShippingIcon from "@mui/icons-material/LocalShipping";
-import AssignmentIndIcon from "@mui/icons-material/AssignmentInd";
-import AdminPanelSettingsIcon from "@mui/icons-material/AdminPanelSettings";
+import LocalShippingIcon from "@mui/icons-material/LocalShippingOutlined";
+import AssignmentIndIcon from "@mui/icons-material/AssignmentIndOutlined";
+import AdminPanelSettingsIcon from "@mui/icons-material/AdminPanelSettingsOutlined";
 import LogoutIcon from "@mui/icons-material/Logout";
 import { EMPLOYEE_ROLE_OPTIONS } from "../pages/reservationSupabase";
 import UnifiedLoginPanel from "../components/UnifiedLoginPanel";
@@ -73,7 +74,7 @@ const toolkitItems: NavItem[] = [
 const lootItems: NavItem[] = [
   { label: "Loot Dashboard", path: "/loot-tracker", icon: InventoryIcon, end: true },
   { label: "New Buy Entry", path: "/loot-tracker/NewBuyEntry", icon: AddCircleIcon },
-  { label: "On-the-Spot Entry", path: "/loot-tracker/OnTheSpot", icon: MoneyIcon },
+  { label: "Record a paid buy", path: "/loot-tracker/OnTheSpot", icon: MoneyIcon },
     { label: "Not Started", path: "/loot-tracker/BuyLog/NotStarted", icon: ListAltIcon },
     { label: "In Progress", path: "/loot-tracker/BuyLog/InProgress", icon: AssignmentIndIcon, relatedPaths: ["/loot-tracker/WorkInProgress"] },
     { label: "Needs Cash / Check", path: "/loot-tracker/BuyLog/NeedsPayment", icon: AccountBalanceIcon },
@@ -215,20 +216,22 @@ export default function AppLayout() {
           display: "flex",
           alignItems: "center",
           gap: 1.5,
-          px: 2,
-          py: 1.25,
+          px: 1.75,
+          minHeight: 44,
+          py: 0.5,
           border: "1px solid",
           borderColor: "transparent",
           borderRadius: 1,
-          bgcolor: active ? "#eef0f6" : "transparent",
-          color: active ? "primary.main" : "text.secondary",
+          bgcolor: active ? "#1a274a" : "transparent",
+          color: active ? "#fff" : "#c4cde3",
+          boxShadow: active ? "inset 3px 0 #46E83D" : "none",
           cursor: "pointer",
           font: "inherit",
           textAlign: "left",
           transition: "background 140ms ease, color 140ms ease",
           "&:hover": {
-            bgcolor: active ? "#e3e7ef" : "#f7f8fb",
-            color: active ? "primary.main" : "text.primary",
+            bgcolor: active ? "#233255" : "#121c3c",
+            color: "#fff",
           },
           "&:focus-visible": {
             outline: "2px solid",
@@ -237,7 +240,7 @@ export default function AppLayout() {
           },
         }}
       >
-        <ListItemIcon sx={{ minWidth: 0, color: "inherit" }}>
+        <ListItemIcon sx={{ minWidth: 0, color: active ? "secondary.main" : "#9eabca" }}>
           <Icon fontSize="small" />
         </ListItemIcon>
         <ListItemText
@@ -255,7 +258,8 @@ export default function AppLayout() {
 
   const visibleLootItems = isBuyIntakeOnly
     ? lootItems.filter((item) => buyIntakeAllowedLootPaths.has(item.path))
-    : lootItems;
+    : lootItems.filter(item => item.path !== '/loot-tracker/OnTheSpot' ||
+      ['card_supervisor','manager','super_admin'].includes(profile?.role || ''));
   const currentPage = [...toolkitItems, ...lootItems]
     .filter(isActive)
     .sort((left, right) => right.path.length - left.path.length)[0]?.label || "Geek'd Toolkit";
@@ -265,20 +269,21 @@ export default function AppLayout() {
     { label: "Lead Tools", items: toolkitItems.filter((item) => item.path === "/cash-calculator") },
     { label: "Event Tools", items: ["/timer-controller", "/event-registration", "/prizing"].flatMap((path) => toolkitItems.filter((item) => item.path === path)) },
     { label: "Card Supervisor Tools", items: [...visibleLootItems, ...toolkitItems.filter((item) => item.path === "/card-show-deal-desk")] },
-    { label: "Account", items: toolkitItems.filter((item) => ["/account", "/admin-controls"].includes(item.path)) },
+    { label: "Account", items: toolkitItems.filter((item) => item.path === '/account' || (profile?.is_admin && item.path === '/admin-controls')) },
   ].filter((group) => !isBuyIntakeOnly || group.label === "Card Supervisor Tools")
     .map((group) => ({ ...group, items: isBuyIntakeOnly ? visibleLootItems : group.items }));
 
   const sidebar = (
     <Box
       sx={{
-        width: SIDEBAR_WIDTH,
+        width: "100%",
         height: "100%",
-        bgcolor: "background.paper",
-        color: "text.primary",
+        bgcolor: "primary.main",
+        color: "#fff",
         display: "flex",
         flexDirection: "column",
-        borderRight: "1px solid #e7e9f0",
+        "& nav": { scrollbarColor: "#344065 transparent" },
+        "& :focus-visible": { outlineColor: "secondary.main" },
       }}
     >
       <Box
@@ -287,22 +292,22 @@ export default function AppLayout() {
         onClick={() => handleNavigation("/")}
         aria-label="Go to dashboard"
         sx={{
-          p: 2.5,
+          px: 3, height: 64, display: "flex", alignItems: "center",
           flexShrink: 0,
           border: 0,
           bgcolor: "transparent",
           cursor: "pointer",
           lineHeight: 0,
-          borderBottom: "1px solid #e7e9f0",
+          borderBottom: "1px solid #20294a",
         }}
       >
-        <img src={GeekLogo} alt="GEEK'd" style={{ width: 98 }} />
+        <img src={DarkLogo} alt="GEEK'd" style={{ width: 96 }} />
       </Box>
 
       <Box component="nav" aria-label="Main navigation" sx={{ flex: 1, minHeight: 0, overflowY: "auto", px: 1.5, py: 2 }}>
         {navigationGroups.map((group, index) => (
           <Box key={group.label || "dashboard"} data-nav-group={group.label || 'dashboard'}>
-            {index > 0 ? <Divider sx={{ borderColor: "divider", my: 2 }} /> : null}
+            {index > 0 ? <Divider sx={{ borderColor: "#20294a", my: 1.5 }} /> : null}
             {group.label ? (
             <Typography
               component="h2"
@@ -316,11 +321,11 @@ export default function AppLayout() {
                 fontFamily: "inherit",
                 px: 2,
                 py: 1,
-                color: "text.secondary",
-                fontSize: 11,
-                fontWeight: 800,
+                color: "#a0abc8",
+                fontSize: 12,
+                fontWeight: 600,
                 letterSpacing: 0,
-                textTransform: "uppercase",
+                textTransform: "none",
               }}
             >
               <Box component="span" sx={{ display: "flex", alignItems: "center", gap: 1 }}>
@@ -336,13 +341,13 @@ export default function AppLayout() {
               </Box>
             </Typography>
             ) : null}
-            <Stack id={`nav-section-${index}`} aria-labelledby={group.label ? `nav-heading-${index}` : undefined} spacing={0.5}>{group.items.map(renderNavItem)}</Stack>
+            <Stack id={`nav-section-${index}`} aria-labelledby={group.label ? `nav-heading-${index}` : undefined} spacing={0.25}>{group.items.map(renderNavItem)}</Stack>
           </Box>
         ))}
       </Box>
 
       {authSession ? (
-        <Box sx={{ borderTop: "1px solid #e7e9f0", p: 1.5, flexShrink: 0 }}>
+        <Box sx={{ borderTop: "1px solid #20294a", p: 1.5, flexShrink: 0 }}>
           <Box
             component="button"
             type="button"
@@ -356,15 +361,15 @@ export default function AppLayout() {
               px: 1.5,
               py: 1.25,
               border: 0,
-              borderRadius: 2,
+              borderRadius: 1,
               bgcolor: accountMenuOpen
-                ? "#f1f3f7"
+                ? "#192345"
                 : "transparent",
-              color: "text.primary",
+              color: "#e3e8f5",
               cursor: "pointer",
               font: "inherit",
               textAlign: "left",
-              "&:hover": { bgcolor: "#f1f3f7" },
+              "&:hover": { bgcolor: "#192345" },
               "&:focus-visible": {
                 outline: "2px solid",
                 outlineColor: "secondary.main",
@@ -372,7 +377,7 @@ export default function AppLayout() {
               },
             }}
           >
-            <PersonIcon fontSize="small" sx={{ color: 'text.secondary' }} />
+            <PersonIcon fontSize="small" sx={{ color: '#b3bed9' }} />
             <Typography sx={{ fontSize: 13, fontWeight: 500 }}>Account options</Typography>
           </Box>
 
@@ -385,11 +390,11 @@ export default function AppLayout() {
               sx={{
                 mt: 1,
                 justifyContent: "flex-start",
-                color: "text.primary",
-                borderColor: "divider",
+                color: "#e3e8f5",
+                borderColor: "#394362",
                 "&:hover": {
-                  borderColor: "primary.main",
-                  bgcolor: "#f1f3f7",
+                  borderColor: "#8e9bbe",
+                  bgcolor: "#192345",
                 },
               }}
               variant="outlined"
@@ -404,7 +409,7 @@ export default function AppLayout() {
 
   const loginScreen = (
     <Box sx={{ minHeight: "100vh", bgcolor: "background.default" }}>
-      <Container maxWidth="sm" sx={{ py: { xs: 4, md: 8 } }}>
+      <Container maxWidth="sm" sx={{ minHeight:"100dvh", display:"grid", alignContent:"center", py:4 }}>
         <UnifiedLoginPanel />
       </Container>
     </Box>
@@ -427,7 +432,7 @@ export default function AppLayout() {
           <Paper sx={{ p: 3 }}>
             <Stack direction="row" spacing={2} alignItems="center">
               <CircularProgress size={24} />
-              <Typography>Checking employee login...</Typography>
+              <Typography>Checking sign-in...</Typography>
             </Stack>
           </Paper>
         </Container>
@@ -435,6 +440,15 @@ export default function AppLayout() {
     );
   }
 
+  if (location.pathname === '/sell') {
+    if (!authSession) return <Outlet />;
+    return <Container maxWidth="sm" sx={{ py: 6 }}><Stack spacing={2}>
+      <Typography variant="h1">Customer tablet</Typography>
+      <Typography>Sign out before handing this device to a customer.</Typography>
+      <Button variant="contained" disabled={authLoading} onClick={handleLogout}>Sign out on this device</Button>
+      <Button onClick={() => navigate({ to: '/' })}>Go back</Button>
+    </Stack></Container>;
+  }
   if (!authSession) {
     return loginScreen;
   }
@@ -471,14 +485,15 @@ export default function AppLayout() {
           position: "sticky",
           top: 0,
           zIndex: 1200,
-          height: 72,
+          height: 64,
           alignItems: "center",
           justifyContent: "space-between",
           px: { xs: 2, lg: 4 },
           ml: { xs: 0, lg: `${SIDEBAR_WIDTH}px` },
-          bgcolor: "background.paper",
-          color: "text.primary",
-          borderBottom: "1px solid #e7e9f0",
+          bgcolor: { xs:"primary.main", lg:"background.paper" },
+          color: { xs:"#fff", lg:"text.primary" },
+          borderBottom: "1px solid",
+          borderColor: { xs:"primary.main", lg:"divider" },
         }}
       >
         <Box
@@ -488,18 +503,22 @@ export default function AppLayout() {
           sx={{ p: 0, border: 0, bgcolor: "transparent", lineHeight: 0, display: { xs: "block", lg: "none" } }}
           aria-label="Go to dashboard"
         >
-          <img src={GeekLogo} alt="GEEK'd" style={{ width: 76 }} />
+          <img src={DarkLogo} alt="GEEK'd" style={{ width: 76 }} />
         </Box>
-        <Typography sx={{ display: { xs: "none", lg: "block" }, fontSize: 14, color: "text.secondary" }}>Workspace / <Box component="span" sx={{ color: "text.primary", fontWeight: 600 }}>{currentPage}</Box></Typography>
+        <Stack direction="row" alignItems="center" spacing={1} sx={{ display: { xs:"none",lg:"flex" } }}>
+          <Typography color="text.secondary" variant="body2">{navigationGroups.find(group=>group.items.some(isActive))?.label || 'Toolkit'}</Typography>
+          <ChevronRightIcon sx={{color:'text.disabled',fontSize:16}} />
+          <Typography variant="body2" fontWeight={600}>{currentPage}</Typography>
+        </Stack>
         <Box sx={{ display: "flex", alignItems: "center", gap: 1, minWidth: 0, ml: "auto" }}>
-          <Button onClick={() => handleNavigation('/account')} sx={{ gap: 1.25, color: 'text.primary', minWidth: 0, px: 1 }} aria-label="Open account">
-            <Avatar sx={{ width: 32, height: 32, fontSize: 12, bgcolor: '#eef0f6', color: 'primary.main' }}>{(profile?.display_name || 'E').slice(0, 1).toUpperCase()}</Avatar>
+          <Button onClick={() => handleNavigation('/account')} sx={{ gap: 1.25, color: 'inherit', minWidth: 0, px: 1 }} aria-label="Open account">
+            <Avatar sx={{ width: 32, height: 32, fontSize: 12, bgcolor: 'secondary.light', color: 'secondary.dark', fontWeight: 700 }}>{(profile?.display_name || 'E').slice(0, 1).toUpperCase()}</Avatar>
             <Box sx={{ textAlign: 'left', minWidth: 0, maxWidth: { xs: 130, sm: 240 } }}>
               <Typography noWrap sx={{ fontSize: 13, fontWeight: 600 }}>{profile?.display_name || 'Employee'}</Typography>
-              <Typography noWrap sx={{ fontSize: 11, color: 'text.secondary' }}>{profileRoleLabel}</Typography>
+              <Typography noWrap sx={{ fontSize: 12, color: { xs:'#c4cde3',lg:'text.secondary' } }}>{profileRoleLabel}</Typography>
             </Box>
           </Button>
-        <IconButton aria-label="Open navigation" onClick={() => setSidebarOpen(true)} sx={{ display: { xs: "inline-flex", lg: "none" }, color: "text.secondary" }}>
+        <IconButton aria-label="Open navigation" onClick={() => setSidebarOpen(true)} sx={{ display: { xs: "inline-flex", lg: "none" }, color: "inherit" }}>
           <MenuIcon />
         </IconButton>
         </Box>
@@ -534,8 +553,8 @@ export default function AppLayout() {
               position: "absolute",
               top: 10,
               left: `min(${SIDEBAR_WIDTH + 8}px, calc(86vw + 8px))`,
-              color: "text.primary",
-              bgcolor: "rgba(0,0,0,0.35)",
+              color: "#fff",
+              bgcolor: "primary.main",
               "&:hover": { bgcolor: "rgba(0,0,0,0.5)" },
             }}
             aria-label="Close navigation"
@@ -548,7 +567,7 @@ export default function AppLayout() {
       <Box
         component="main"
         sx={{
-          minHeight: "calc(100dvh - 72px)",
+          minHeight: "calc(100dvh - 64px)",
           ml: { xs: 0, lg: `${SIDEBAR_WIDTH}px` },
         }}
       >
