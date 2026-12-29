@@ -50,8 +50,6 @@ export {
   fetchLootSafeCashEntries,
   fetchLootCashEntryForBuy,
   linkLootBuyCashEntry,
-  createLootSafeCashEntry,
-  deleteLootSafeCashEntry,
   fetchBuyPaymentSummary,
   prepareBuyPayment,
   saveAdjustedBuyPayment,
@@ -97,8 +95,8 @@ export {
   createReservationsSession,
   fetchReservationsAuthUser,
   signInReservationsUser,
-  sendUnifiedLoginCode,
-  verifyUnifiedLoginCode,
+  beginGoogleLogin,
+  finishGoogleLogin,
   verifyReservationsPassword,
   sendReservationsPasswordReset,
   updateReservationsPassword,
@@ -117,6 +115,7 @@ export {
 } from '../services/supabase/customers';
 
 export {
+  archiveLootBuyCategory,
   fetchLootBuyCategories,
   fetchActiveLootBuyCategories,
   createLootBuyCategory,

@@ -182,19 +182,45 @@ and card returns visible until reconciled. Reopening a completed buy preserves p
 history and blocks repayment until funds are returned, or an unchanged-payout correction
 is explicitly finalized without a new payment. Reasons and employee identities are audited.
 
+## Cash Ledger
+
+In **Cash Calculator**, Leads and managers can record one opening count and
+one closing count per business date for the three tills. Opening checks each
+till against the most recent close and requires notes on discrepancies.
+Closing leaves $300 in bills plus the counted loose change in each till. The
+excess is recorded in **Register log** as a safe drop pending bank deposit.
+Safe drops are still Register Cash; only the manager's bank deposit posts
+a Register Cash withdrawal. Include a bank deposit reference when recording it.
+
+The Safe Cash Log tracks Register, Buy and Show cash, plus the value of coin
+rolls in the safe. Use an Opening balance entry to record cash not already
+represented in the ledger. Existing safe entries carry forward as Buy Cash.
+Balances are expected amounts, not physical cash counts. Business dates run
+from 6:00 a.m. to 6:00 a.m. Eastern; entries after midnight stay with the
+prior business date until the cutoff.
+
+For shows, record a bank withdrawal into Show Cash, log cash sales or expenses,
+then record the money returned to the bank as a withdrawal from Show Cash.
+Use the notes to identify the show or till. Moves between tracked sources,
+including coin rolls sent to the register, post both sides together.
+
 ## Customer Accounts
 
-Customers and employees share the sign-in screen. Existing employees may use a password;
-email-code sign-in can also create a customer account without granting an employee role.
+Customers and employees share the sign-in screen. Use email and password or Continue with Google.
+Google sign-in does not grant employee access; tools still require an active staff profile.
 After the customer verifies their email, an employee confirms identity and links that email
 from the Customers edit drawer. Account links cannot be reassigned through the portal.
 The portal returns only linked buy history and anonymous queue statistics, excluding internal notes and ID data.
 Queue positions are current; median turnaround is historical and shown only with at least five recent samples.
 
-Local email codes appear in the local mail viewer at `http://127.0.0.1:54324`.
-For hosted deployment, configure SMTP and copy `supabase/templates/login-code.html` to
-the Supabase Auth confirmation and magic-link email templates. Database migrations do not configure hosted email delivery.
-Phone OTP sign-in is not implemented yet and requires a configured SMS provider.
+For hosted Google sign-in, enable Google in Supabase Auth, enter the Google OAuth client
+ID and secret, register the Supabase Auth callback in Google Cloud, and allow
+`https://<app-host>/loot-tracker/customer` under Supabase Auth redirect URLs.
+For local testing, enable `[auth.external.google]` in `supabase/config.toml`, provide
+`SUPABASE_AUTH_EXTERNAL_GOOGLE_CLIENT_ID` and `SUPABASE_AUTH_EXTERNAL_GOOGLE_SECRET`
+to the local Supabase CLI, then restart Supabase. Register the local Supabase
+`/auth/v1/callback` URL on the Google OAuth client. Keep the secret server-side.
+Use localhost or HTTPS for the app callback.
 
 ## Role Authority
 

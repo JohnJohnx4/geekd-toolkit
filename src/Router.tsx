@@ -9,7 +9,7 @@ import AppLayout from "./layout/AppLayout";
 import OptionsPage from "./pages/OptionsPage";
 import StaircasePrizingCalculator from "./pages/PrizingCalculator";
 import LandingPage from "./pages/LandingPage";
-import CashCalculator from "./pages/CashCalculator";
+import CashCalculator from "./pages/RegisterCashPage";
 import SetSymbolsPage from "./pages/SetSymbolsPage";
 import TimerControllerPage from "./pages/TimerControllerPage";
 import ReservationsPage from "./pages/ReservationsPage";

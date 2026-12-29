@@ -34,6 +34,7 @@ import {
   createReservationEmployeeAccount,
   createLootBuyCategory,
   EMPLOYEE_ROLE_OPTIONS,
+  archiveLootBuyCategory,
   fetchLootBuyCategories,
   fetchReservationProfiles,
   getPublicStorageUrl,
@@ -129,6 +130,8 @@ export default function AdminControlsPage() {
   const [profilesLoading, setProfilesLoading] = useState(false);
   const [newUserForm, setNewUserForm] = useState(blankNewUserForm);
   const [creatingUser, setCreatingUser] = useState(false);
+  const [deleteCategory, setDeleteCategory] = useState<LootBuyCategoryRecord | null>(null);
+  const [deletingCategory, setDeletingCategory] = useState(false);
   const [buyCategories, setBuyCategories] = useState<LootBuyCategoryRecord[]>([]);
   const [categoriesLoading, setCategoriesLoading] = useState(false);
   const [adminTab, setAdminTab] = useState(0);
@@ -182,7 +185,7 @@ export default function AdminControlsPage() {
 
     try {
       const rows = await fetchLootBuyCategories();
-      setBuyCategories(rows);
+      setBuyCategories(rows.filter(row => !row.archived_at));
     } catch (err) {
       setError(
         err instanceof Error
@@ -294,6 +297,23 @@ export default function AdminControlsPage() {
       setError(
         err instanceof Error ? err.message : "Unable to update profile access."
       );
+    }
+  };
+
+  const confirmDeleteCategory = async () => {
+    if (!deleteCategory || deletingCategory) return;
+    setDeletingCategory(true);
+    setError("");
+    setMessage("");
+    try {
+      await archiveLootBuyCategory(deleteCategory.id);
+      setBuyCategories(rows => rows.filter(row => row.id !== deleteCategory.id));
+      setMessage(deleteCategory.name + " was deleted from the catalog.");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Unable to delete this TCG.");
+    } finally {
+      setDeletingCategory(false);
+      setDeleteCategory(null);
     }
   };
 
@@ -999,6 +1019,7 @@ export default function AdminControlsPage() {
                             Edit
                           </Button>
                         )}
+                        {!isEditing && category.slug !== "sealed-product" && <Button size="small" color="error" onClick={() => setDeleteCategory(category)} aria-label={"Delete " + category.name}>Delete</Button>}
                       </Stack>
 
                       <Stack direction="row" spacing={0.75}>
@@ -1078,6 +1099,14 @@ export default function AdminControlsPage() {
         </Paper>
         ) : null}
 
+        <Dialog open={!!deleteCategory} onClose={() => { if (!deletingCategory) setDeleteCategory(null); }}>
+          <DialogTitle>Delete {deleteCategory?.name}?</DialogTitle>
+          <DialogContent>It will no longer appear for new buys. Existing buys will keep their game information.</DialogContent>
+          <DialogActions>
+            <Button disabled={deletingCategory} onClick={() => setDeleteCategory(null)}>Cancel</Button>
+            <Button color="error" variant="contained" disabled={deletingCategory} onClick={() => void confirmDeleteCategory()}>Delete TCG</Button>
+          </DialogActions>
+        </Dialog>
         <Dialog
           open={newCategoryDialogOpen}
           onClose={closeNewCategoryDialog}

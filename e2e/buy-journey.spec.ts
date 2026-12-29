@@ -9,7 +9,6 @@ let game: string;
 
 async function login(page: Page, actor: Actor, customer = false) {
   await page.goto('/');
-  await page.getByRole('button', { name: 'Use a password', exact: true }).click();
   await page.getByRole('textbox', { name: /^Email/ }).fill(actor.email);
   await page.getByLabel(/^Password/).fill(actor.password);
   await page.getByRole('button', { name: 'Sign in', exact: true }).click();
@@ -33,6 +32,45 @@ test.beforeAll(async () => {
 });
 
 test.afterAll(async () => { await fixtures.cleanup(); });
+
+test('mobile register wizard keeps touch counts and review controls usable', async ({browser})=>{
+  const actor = await fixtures.actor('manager');
+  const page = await browser.newPage({baseURL:'http://127.0.0.1:5174',viewport:{width:360,height:760},hasTouch:true,isMobile:true});
+  try {
+    await localOnly(page.context());
+    await page.route('**/rpc/register_cash_workspace',route=>route.fulfill({json:{
+      day:'2026-07-07',previous_close:null,sessions:[],pending:[],can_deposit:true,
+    }}));
+    await login(page,actor);
+    await page.goto('/cash-calculator');
+    await page.getByRole('tab',{name:'Closing'}).tap();
+    const plus=page.getByRole('button',{name:'Add $100.00',exact:true});
+    await plus.tap();
+    const bounds=await plus.boundingBox();
+    expect(bounds?.width).toBeGreaterThanOrEqual(44);
+    expect(bounds?.height).toBeGreaterThanOrEqual(44);
+    await expect(page.getByRole('textbox',{name:'$100.00',exact:true})).toHaveValue('1');
+    await expect(page.locator('body')).toHaveJSProperty('scrollWidth',360);
+    await expect(page.getByRole('button',{name:'Next till'})).toBeInViewport();
+    await page.screenshot({path:test.info().outputPath('mobile-register-count.png')});
+    await page.reload();
+    await page.getByRole('tab',{name:'Closing'}).tap();
+    await expect(page.getByRole('textbox',{name:'$100.00',exact:true})).toHaveValue('1');
+    const hundreds=page.getByRole('textbox',{name:'$100.00',exact:true});
+    await hundreds.fill('4');
+    await page.getByRole('button',{name:'Next till'}).tap();
+    await expect(page.getByRole('heading',{name:'Count till 2 of 3'})).toBeVisible();
+    await hundreds.fill('4');
+    await page.getByRole('button',{name:'Next till'}).tap();
+    await hundreds.fill('4');
+    await page.getByRole('button',{name:'Review counts'}).tap();
+    await expect(page.getByRole('heading',{name:'Review Safe Deposit'})).toBeVisible();
+    await expect(page.getByText('Keep in till',{exact:true})).toHaveCount(3);
+    await expect(page.getByText('Total Safe Deposit',{exact:true}).locator('..')).toContainText('$300.00');
+    await expect(page.locator('body')).toHaveJSProperty('scrollWidth',360);
+    await page.screenshot({path:test.info().outputPath('mobile-safe-deposit-review.png'),fullPage:true});
+  } finally { await page.close(); }
+});
 
 const scenarios = [
   { seller: 'new', payout: 300, method: 'Cash' },

@@ -80,6 +80,7 @@ export type LootStaffProfileRecord = {
 };
 
 export type LootBuyCategoryRecord = {
+  archived_at?: string | null;
   bulk_rate_per_1000?: number | null;
   id: string;
   name: string;
@@ -299,6 +300,10 @@ export type LootCheckEntryRecord = {
 };
 
 export type LootSafeCashEntryRecord = {
+  cash_source?: 'register' | 'buy' | 'show' | 'coins';
+  transfer_id?: string | null;
+  coin_denomination?: number | null;
+  coin_rolls?: number | null;
   id: string;
   buy_transaction_id: string | null;
   staff_id: string | null;

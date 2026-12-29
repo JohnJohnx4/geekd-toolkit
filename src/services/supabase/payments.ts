@@ -49,42 +49,6 @@ export const linkLootBuyCashEntry = (buyId: string, cashEntryId: string) =>
     body: JSON.stringify({ p_transaction_id: buyId, p_cash_entry_id: cashEntryId }),
   });
 
-export const createLootSafeCashEntry = async (entry: {
-  entry_at: string;
-  direction: LootSafeCashEntryRecord["direction"];
-  amount: number;
-  reason: string;
-  notes?: string | null;
-  staff_label?: string | null;
-  buy_transaction_id?: string | null;
-}) => {
-  const rows = await requestJson<LootSafeCashEntryRecord[]>(
-    "loot_safe_cash_entries",
-    {
-      method: "POST",
-      headers: getHeaders("return=representation"),
-      body: JSON.stringify({
-        entry_at: entry.entry_at,
-        direction: entry.direction,
-        amount: entry.amount,
-        reason: entry.reason.trim(),
-        notes: entry.notes?.trim() || null,
-        staff_label: entry.staff_label?.trim() || null,
-        buy_transaction_id: entry.buy_transaction_id || null,
-      }),
-    }
-  );
-
-  return rows[0];
-};
-
-export const deleteLootSafeCashEntry = async (id: string) => {
-  await requestJson<void>(`loot_safe_cash_entries?id=eq.${encodeFilter(id)}`, {
-    method: "DELETE",
-    headers: getHeaders(),
-  });
-};
-
 export const fetchBuyPaymentSummary = (id: string) => requestJson<BuyPaymentSummary>('rpc/loot_buy_payment_summary', {
   method: 'POST', headers: getHeaders(), body: JSON.stringify({ p_transaction_id: id }),
 });

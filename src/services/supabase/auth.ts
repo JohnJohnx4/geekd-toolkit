@@ -63,16 +63,26 @@ export const signInReservationsUser = async (
   return session;
 };
 
-export const sendUnifiedLoginCode = (email: string) => requestAuthJson("otp", {
-  method: "POST", body: JSON.stringify({ email: email.trim(), create_user: true }),
-});
+const googleVerifierKey = 'geekd.google.pkce';
 
-export const verifyUnifiedLoginCode = async (email: string, token: string) => {
-  const response = await requestAuthJson<SupabaseAuthResponse>("verify", {
-    method: "POST", body: JSON.stringify({ email: email.trim(), token: token.trim(), type: "email" }),
-  });
-  return normalizeAuthSession(response);
-};
+export async function beginGoogleLogin() {
+  if (!supabaseUrl || !window.crypto.subtle) throw new Error('Google sign-in requires HTTPS or localhost.');
+  const verifier = Array.from(crypto.getRandomValues(new Uint8Array(32)), byte => byte.toString(16).padStart(2,'0')).join('');
+  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier));
+  const challenge = btoa(String.fromCharCode(...new Uint8Array(digest))).replaceAll('+','-').replaceAll('/','_').replace(/=+$/,'');
+  sessionStorage.setItem(googleVerifierKey, verifier);
+  const query = new URLSearchParams({provider:'google',redirect_to:window.location.origin+'/loot-tracker/customer',code_challenge:challenge,code_challenge_method:'s256'});
+  window.location.assign(supabaseUrl+'/auth/v1/authorize?'+query);
+}
+
+export async function finishGoogleLogin(code: string) {
+  const verifier = sessionStorage.getItem(googleVerifierKey);
+  sessionStorage.removeItem(googleVerifierKey);
+  if (!verifier) throw new Error('Start Google sign-in again in this tab.');
+  return normalizeAuthSession(await requestAuthJson<SupabaseAuthResponse>('token?grant_type=pkce', {
+    method:'POST', body:JSON.stringify({auth_code:code,code_verifier:verifier}),
+  }));
+}
 
 export const verifyReservationsPassword = async (
   email: string,

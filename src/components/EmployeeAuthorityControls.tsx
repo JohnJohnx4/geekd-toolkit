@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Alert, Button, Paper, Stack, Switch, FormControlLabel, Typography } from "@mui/material";
+import { Alert, Button, InputAdornment, Paper, Stack, Switch, FormControlLabel, Typography } from "@mui/material";
 import TextField from "./NumericTextField";
 import { fetchEmployeeApprovalRules, fetchEmployeeRolePermissions, hasEmployeePermission, updateEmployeeApprovalThreshold, updateEmployeeRolePermissions, type EmployeeApprovalRule, type EmployeeRolePermission } from "../pages/reservationSupabase";
 
@@ -27,7 +27,7 @@ export default function EmployeeAuthorityControls() {
     {!allowed ? <Alert severity="info">Only Super Admins can change trade thresholds and role permissions.</Alert> : null}
     <Typography variant="h2">Approval thresholds</Typography>
     {rules.map((rule, index) => <Paper key={rule.action} sx={{ p: 2 }}><Stack direction={{ xs: "column", sm: "row" }} spacing={2}>
-      <TextField label={rule.action === "buy_card" ? "Individual card market price" : rule.action === "buy_payout" ? "Buy final payout threshold" : "Trade approval threshold"} type="number" value={rule.threshold} disabled={(rule.action === "employee_trade" && !allowed) || busy} slotProps={{ htmlInput: { min: 0, step: "0.01" } }} onChange={(event) => setRules((rows) => rows.map((row, i) => i === index ? { ...row, threshold: Number(event.target.value) } : row))} />
+      <TextField label={rule.action === "buy_card" ? "Individual card market price" : rule.action === "buy_payout" ? "Buy final payout threshold" : "Trade approval threshold"} type="number" value={rule.threshold} disabled={(rule.action === "employee_trade" && !allowed) || busy} slotProps={{ input: { startAdornment: <InputAdornment position="start">$</InputAdornment> }, htmlInput: { min: 0, step: "0.01" } }} onChange={(event) => setRules((rows) => rows.map((row, i) => i === index ? { ...row, threshold: Number(event.target.value) } : row))} />
       <Button disabled={(rule.action === "employee_trade" && !allowed) || busy || !Number.isFinite(rule.threshold) || rule.threshold < 0} onClick={() => save(() => updateEmployeeApprovalThreshold(rule.action, rule.threshold))}>Save threshold</Button>
     </Stack></Paper>)}
     <Typography variant="body2">Manager approval is required when either buy threshold is met or exceeded.</Typography>

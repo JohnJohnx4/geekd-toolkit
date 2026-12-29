@@ -8,7 +8,7 @@ import {
   sendReservationsPasswordReset,
   setReservationsAccessToken,
   signInReservationsUser,
-  verifyUnifiedLoginCode,
+  finishGoogleLogin,
   signOutReservationsUser,
   type ReservationAuthSession,
   type ReservationProfileRecord,
@@ -347,8 +347,8 @@ export const useEmployeeAuth = () => {
   };
 
   return {
-    loginWithCode: async (email: string, code: string) => {
-      const session = await verifyUnifiedLoginCode(email, code);
+    loginWithGoogle: async (code: string) => {
+      const session = await finishGoogleLogin(code);
       persistSession(session);
       await loadProfile(session);
       return session;

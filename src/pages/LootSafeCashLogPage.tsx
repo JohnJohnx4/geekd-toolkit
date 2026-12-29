@@ -1,115 +1,63 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useState } from 'react';
 import { useNavigate, useParams } from '@tanstack/react-router';
 import {
-  Alert,
-  Box,
-  Button,
-  CircularProgress,
-  Container,
-  Dialog,
-  DialogActions,
-  DialogContent,
-  DialogTitle,
-  MenuItem,
-  Paper,
-  Stack,
-  Table,
-  TableBody,
-  TableCell,
-  TableContainer,
-  TableHead,
-  TableRow,
-  Typography,
-} from "@mui/material";
-import TextField from "../components/NumericTextField";
-import AccountBalanceIcon from "@mui/icons-material/AccountBalance";
-import AddIcon from "@mui/icons-material/Add";
-import TrendingUpIcon from "@mui/icons-material/TrendingUp";
-import TrendingDownIcon from "@mui/icons-material/TrendingDown";
-import DeleteIcon from "@mui/icons-material/Delete";
+  Alert, Box, Button, Chip, CircularProgress, Container, MenuItem, Paper, Stack, Table, TableBody,
+  TableCell, TableContainer, TableHead, TableRow, TextField, Typography,
+} from '@mui/material';
+import { CashMovementDialog, coinRollValues } from '../components/CashMovementDialog';
+import CashCountDialog from '../components/CashCountDialog';
+import { cashSources, fetchCashCounts, fetchCashDay, type CashCount, type CashDay, type CashLogEntry, type CashSource, type CashTotals } from '../services/supabase/cashLedger';
+import { counterError } from '../services/supabase/counter';
+import { formatMoney } from '../utils/buyFormatting';
+import { fetchLootSafeCashEntries, type LootSafeCashEntryRecord } from './reservationSupabase';
 
-import {
-  createLootSafeCashEntry,
-  deleteLootSafeCashEntry,
-  fetchLootSafeCashEntries,
-  type LootSafeCashEntryRecord,
-} from "./reservationSupabase";
-
-const reasonOptions = ["Buy", "Deposit", "Change", "Bank Deposit", "Other"];
-
-const moneyFormatter = new Intl.NumberFormat("en-US", {
-  style: "currency",
-  currency: "USD",
+const sourceKeys = Object.keys(cashSources) as CashSource[];
+const emptyTotals: CashTotals = { opening: 0, closing: 0, deposits: 0, withdrawals: 0 };
+const storeTime = new Intl.DateTimeFormat('en-US', {
+  timeZone: 'America/New_York', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit',
 });
+const showTime = (value: string) => storeTime.format(new Date(value));
 
-const dateTimeFormatter = new Intl.DateTimeFormat("en-US", {
-  month: "short",
-  day: "numeric",
-  year: "numeric",
-  hour: "numeric",
-  minute: "2-digit",
-});
+function SavedCount({count}: {count?: CashCount}) {
+  if (!count) return <Typography variant="body2" color="text.secondary">Not counted</Typography>;
+  const difference = Math.round((Number(count.counted_amount)-Number(count.expected_amount))*100)/100;
+  return <>
+    <Typography variant="body2">{formatMoney(count.counted_amount)} <Typography component="span" variant="caption"
+      color={difference ? 'warning.main' : 'text.secondary'}>{difference ? formatMoney(difference)+' difference' : 'Matches'}</Typography></Typography>
+    <Typography variant="caption" color="text.secondary">{count.staff_label} / {showTime(count.counted_at)}</Typography>
+  </>;
+}
 
-const toNumber = (value: number | string | null | undefined) =>
-  Number(value ?? 0) || 0;
-
-const formatMoney = (value: number | string | null | undefined) =>
-  moneyFormatter.format(toNumber(value));
-
-const createLocalDateTime = () => {
-  const date = new Date();
-  date.setMinutes(date.getMinutes() - date.getTimezoneOffset());
-  return date.toISOString().slice(0, 16);
-};
-
-const blankForm = {
-  entryAt: createLocalDateTime(),
-  direction: "in" as LootSafeCashEntryRecord["direction"],
-  amount: "",
-  reason: "Buy",
-  otherReason: "",
-  notes: "",
-};
-
-function StatCard({
-  title,
-  value,
-  tone,
-  icon: Icon,
-}: {
-  title: string;
-  value: string;
-  tone: "success" | "error" | "primary";
-  icon: typeof AccountBalanceIcon;
-}) {
-  const color =
-    tone === "success" ? "success.main" : tone === "error" ? "error.main" : "primary.main";
-
-  return (
-    <Paper sx={{ p: 2.5 }}>
-      <Stack direction="row" spacing={1.5} alignItems="center">
-        <Box
-          sx={{
-            width: 42,
-            height: 42,
-            borderRadius: 2,
-            bgcolor: `${color}14`,
-            color,
-            display: "grid",
-            placeItems: "center",
-          }}
-        >
-          <Icon />
-        </Box>
-        <Box>
-          <Typography variant="h2">{value}</Typography>
-          <Typography color="text.secondary" fontSize={12} fontWeight={800}>
-            {title}
-          </Typography>
-        </Box>
-      </Stack>
-    </Paper>
-  );
+function CashEntries({ entries, empty }: { entries: CashLogEntry[]; empty: string }) {
+  const navigate = useNavigate();
+  if (!entries.length) return <Typography color="text.secondary">{empty}</Typography>;
+  return <TableContainer component={Paper} variant="outlined">
+    <Table size="small" aria-label="Cash movements" sx={{ minWidth: 720 }}>
+      <TableHead><TableRow>
+        {['Date / time (ET)', 'Source', 'Movement', 'Employee', 'Cash in', 'Cash out'].map((column, index) =>
+          <TableCell key={column} align={index >= 4 ? 'right' : 'left'}>{column}</TableCell>)}
+      </TableRow></TableHead>
+      <TableBody>{entries.map(entry => {
+        const source = entry.cash_source ?? 'buy';
+        return <TableRow key={entry.id+':'+entry.direction}>
+          <TableCell sx={{ whiteSpace: 'nowrap' }}>{showTime(entry.entry_at)}</TableCell>
+          <TableCell>{cashSources[source]}</TableCell>
+          <TableCell sx={{ minWidth: 150, overflowWrap: 'anywhere' }}>
+            <Typography variant="body2" fontWeight={600}>{entry.reason}</Typography>
+            {entry.direction==='internal' && <Typography variant="body2">{formatMoney(entry.amount)} moved from tills to safe</Typography>}
+            {entry.coin_rolls && <Typography variant="body2">{entry.coin_rolls} rolls ({entry.coin_denomination}c coins)</Typography>}
+            {entry.notes && <Typography variant="body2" color="text.secondary">{entry.notes}</Typography>}
+            {entry.buy_transaction_id && <Button size="small" aria-label={'Open buy '+entry.buy_transaction_id} onClick={() =>
+              void navigate({ to: '/loot-tracker/BuyLog/Entry/$buyId', params: { buyId: entry.buy_transaction_id! }, search: { from: 'cash-log' } })
+            }>Open Buy</Button>}
+          </TableCell>
+          <TableCell>{entry.staff_label || 'Not recorded'}</TableCell>
+          <TableCell align="right">{entry.direction === 'in' ? formatMoney(entry.amount) : '-'}</TableCell>
+          <TableCell align="right">{entry.direction === 'out' ? formatMoney(entry.amount) : '-'}</TableCell>
+        </TableRow>;
+      })}</TableBody>
+    </Table>
+  </TableContainer>;
 }
 
 export function LinkedBuyCashLogPage() {
@@ -117,344 +65,171 @@ export function LinkedBuyCashLogPage() {
   return <LootSafeCashLogPage buyId={buyId} entryId={entryId} />;
 }
 
-export default function LootSafeCashLogPage({ buyId, entryId }: { buyId?: string; entryId?: string }) {
+function LinkedCashEntries({ buyId, entryId }: { buyId: string; entryId?: string }) {
   const navigate = useNavigate();
-  const [entries, setEntries] = useState<LootSafeCashEntryRecord[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-  const [formOpen, setFormOpen] = useState(false);
-  const [form, setForm] = useState(blankForm);
-  const [saving, setSaving] = useState(false);
-  const [deletingId, setDeletingId] = useState<string | null>(null);
-  const loadVersion = useRef(0);
-
-  const loadEntries = useCallback(async () => {
-    const version = ++loadVersion.current;
-    setLoading(true);
-    setError(null);
-    try {
-      const result = await (entryId ? fetchLootSafeCashEntries(buyId, entryId) : fetchLootSafeCashEntries(buyId));
-      if (version === loadVersion.current) setEntries(result);
-    } catch (loadError) {
-      if (version !== loadVersion.current) return;
-      setEntries([]);
-      setError(
-        loadError instanceof Error
-          ? loadError.message
-          : "Unable to load safe cash entries."
-      );
-    } finally {
-      if (version === loadVersion.current) setLoading(false);
-    }
-  }, [buyId, entryId]);
-
+  const [entries, setEntries] = useState<LootSafeCashEntryRecord[] | null>(null);
+  const [error, setError] = useState('');
+  const [version, setVersion] = useState(0);
   useEffect(() => {
-    loadEntries();
-  }, [loadEntries]);
-  const openBuy = (id: string) => navigate({ to: '/loot-tracker/BuyLog/Entry/$buyId', params: { buyId: id }, search: { from: 'cash-log' } });
+    let active = true;
+    setEntries(null);
+    setError('');
+    (entryId ? fetchLootSafeCashEntries(buyId, entryId) : fetchLootSafeCashEntries(buyId))
+      .then(rows => { if (active) setEntries(rows); })
+      .catch(cause => { if (active) setError(counterError(cause, 'Unable to load buy cash entries.')); });
+    return () => { active = false; };
+  }, [buyId, entryId, version]);
+  return <Stack spacing={2}>
+    <Typography variant="h1">Buy cash log</Typography>
+    <Stack direction="row" useFlexGap flexWrap="wrap" gap={1}>
+      {entryId && <Button variant="outlined" onClick={() => void navigate({ to: '/loot-tracker/SafeCashLog/Buy/$buyId', params: { buyId } })}>All Cash Entries for This Buy</Button>}
+      <Button variant="outlined" onClick={() => void navigate({ to: '/loot-tracker/SafeCashLog' })}>Cash log</Button>
+      <Button variant="contained" onClick={() => void navigate({ to: '/loot-tracker/BuyLog/Entry/$buyId', params: { buyId }, search: { from: 'cash-log' } })}>Open Buy</Button>
+    </Stack>
+    {error ? <Alert severity="error" action={<Button onClick={() => setVersion(n => n + 1)}>Retry</Button>}>{error}</Alert>
+      : entries ? <CashEntries entries={entries} empty={entryId ? 'This cash entry was not found for this buy.' : 'No cash entries linked to this buy yet.'} />
+      : <CircularProgress size={24} aria-label="Loading buy cash entries" />}
+  </Stack>;
+}
 
-  const totals = useMemo(() => {
-    const totalIn = entries
-      .filter((entry) => entry.direction === "in")
-      .reduce((total, entry) => total + toNumber(entry.amount), 0);
-    const totalOut = entries
-      .filter((entry) => entry.direction === "out")
-      .reduce((total, entry) => total + toNumber(entry.amount), 0);
-
-    return { totalIn, totalOut, net: totalIn - totalOut };
-  }, [entries]);
-
-  const finalReason =
-    form.reason === "Other" ? form.otherReason.trim() || "Other" : form.reason;
-  const canSave =
-    form.entryAt &&
-    form.direction &&
-    toNumber(form.amount) > 0 &&
-    finalReason.trim().length > 0;
-
-  const openForm = () => {
-    setForm({ ...blankForm, entryAt: createLocalDateTime() });
-    setFormOpen(true);
-  };
-
-  const handleSave = async () => {
-    if (!canSave) return;
-
-    setSaving(true);
-    setError(null);
-    try {
-      await createLootSafeCashEntry({
-        entry_at: new Date(form.entryAt).toISOString(),
-        direction: form.direction,
-        amount: toNumber(form.amount),
-        reason: finalReason,
-        notes: form.notes,
-      });
-      setFormOpen(false);
-      await loadEntries();
-    } catch (saveError) {
-      setError(
-        saveError instanceof Error
-          ? saveError.message
-          : "Unable to save safe cash entry."
-      );
-    } finally {
-      setSaving(false);
-    }
-  };
-
-  const handleDelete = async (entry: LootSafeCashEntryRecord) => {
-    setDeletingId(entry.id);
-    setError(null);
-    try {
-      await deleteLootSafeCashEntry(entry.id);
-      await loadEntries();
-    } catch (deleteError) {
-      setError(
-        deleteError instanceof Error
-          ? deleteError.message
-          : "Unable to delete safe cash entry."
-      );
-    } finally {
-      setDeletingId(null);
-    }
-  };
-
-  return (
-    <Box sx={{ minHeight: "100vh", bgcolor: "background.default" }}>
-      <Container maxWidth="xl" sx={{ py: { xs: 2.5, md: 4 } }}>
-        <Stack spacing={3}>
-          <Box sx={{ pb: 1 }}>
-            <Stack
-              direction={{ xs: "column", sm: "row" }}
-              spacing={2}
-              alignItems={{ xs: "stretch", sm: "center" }}
-              justifyContent="space-between"
-            >
-              <Stack direction="row" spacing={1.5} alignItems="center">
-                <AccountBalanceIcon color="primary" sx={{ fontSize: 36 }} />
-                <Box>
-                  <Typography variant="h1">Safe Cash Log</Typography>
-                  <Typography color="text.secondary">
-                    {buyId ? 'Cash movements linked to this buy, including withdrawals and returns.' : 'Track cash movements in and out of the safe.'}
-                  </Typography>
-                </Box>
-              </Stack>
-              {buyId ? <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1}>
-                {entryId && <Button variant="outlined" onClick={() => navigate({ to: '/loot-tracker/SafeCashLog/Buy/$buyId', params: { buyId } })}>All Cash Entries for This Buy</Button>}
-                <Button variant="outlined" onClick={() => navigate({ to: '/loot-tracker/SafeCashLog' })}>All Cash Entries</Button>
-                <Button variant="contained" onClick={() => openBuy(buyId)}>Open Buy</Button>
-              </Stack> : <Button variant="contained" startIcon={<AddIcon />} onClick={openForm}>
-                New Entry
-              </Button>}
-            </Stack>
-          </Box>
-
-          {error ? <Alert severity="error" action={<Button color="inherit" size="small" onClick={() => void loadEntries()}>Retry</Button>}>{error}</Alert> : null}
-
-          <Box
-            sx={{
-              display: "grid",
-              gridTemplateColumns: { xs: "1fr", md: "repeat(3, 1fr)" },
-              gap: 2,
-            }}
-          >
-            <StatCard
-              title="Total Cash In"
-              value={formatMoney(totals.totalIn)}
-              tone="success"
-              icon={TrendingUpIcon}
-            />
-            <StatCard
-              title="Total Cash Out"
-              value={formatMoney(totals.totalOut)}
-              tone="error"
-              icon={TrendingDownIcon}
-            />
-            <StatCard
-              title={totals.net >= 0 ? "Net In" : "Net Out"}
-              value={formatMoney(Math.abs(totals.net))}
-              tone="primary"
-              icon={AccountBalanceIcon}
-            />
-          </Box>
-
-          <Paper sx={{ overflow: "hidden" }}>
-            <Box sx={{ p: 2.5 }}>
-              <Typography variant="h2">Log Entries</Typography>
-              <Typography color="text.secondary">
-                Latest safe cash movements.
-              </Typography>
-            </Box>
-            {loading ? (
-              <Stack direction="row" spacing={2} alignItems="center" sx={{ p: 3 }}>
-                <CircularProgress size={24} />
-                <Typography>Loading safe cash log...</Typography>
-              </Stack>
-            ) : entries.length === 0 ? (
-              <Box sx={{ p: 3 }}>
-                <Typography color="text.secondary">{entryId ? 'This cash entry was not found for this buy.' : buyId ? 'No cash entries linked to this buy yet.' : 'No cash entries yet.'}</Typography>
-              </Box>
-            ) : (
-              <TableContainer>
-                <Table
-                  size="small"
-                  sx={{
-                    minWidth: 840,
-                    "& th": {
-                      py: 1,
-                      fontSize: 12,
-                      fontWeight: 800,
-                      color: "text.secondary",
-                      textTransform: "uppercase",
-                    },
-                    "& td": {
-                      py: 1,
-                      fontSize: 13,
-                    },
-                  }}
-                >
-                  <TableHead>
-                    <TableRow>
-                      <TableCell>Date</TableCell>
-                      <TableCell>Reason</TableCell>
-                      <TableCell>Buy</TableCell>
-                      <TableCell>Notes</TableCell>
-                      <TableCell align="right">Cash In</TableCell>
-                      <TableCell align="right">Cash Out</TableCell>
-                      <TableCell align="right">Actions</TableCell>
-                    </TableRow>
-                  </TableHead>
-                  <TableBody>
-                    {entries.map((entry) => (
-                      <TableRow key={entry.id} hover>
-                        <TableCell>
-                          {dateTimeFormatter.format(new Date(entry.entry_at))}
-                        </TableCell>
-                        <TableCell sx={{ fontWeight: 700 }}>{entry.reason}</TableCell>
-                        <TableCell>{entry.buy_transaction_id ? <Button size="small" onClick={() => openBuy(entry.buy_transaction_id!)} aria-label={`Open buy ${entry.buy_transaction_id}`} sx={{ fontSize: 12 }}>Open Buy</Button> : <Typography variant="caption" color="text.secondary">Not linked</Typography>}</TableCell>
-                        <TableCell sx={{ color: entry.notes ? "text.primary" : "text.secondary" }}>
-                          {entry.notes || "No notes"}
-                        </TableCell>
-                        <TableCell align="right" sx={{ color: "success.main", fontWeight: 700 }}>
-                          {entry.direction === "in" ? formatMoney(entry.amount) : "-"}
-                        </TableCell>
-                        <TableCell align="right" sx={{ color: "error.main", fontWeight: 700 }}>
-                          {entry.direction === "out" ? formatMoney(entry.amount) : "-"}
-                        </TableCell>
-                        <TableCell align="right">
-                          {!entry.buy_transaction_id ? <Button
-                            color="error"
-                            size="small"
-                            startIcon={<DeleteIcon />}
-                            onClick={() => handleDelete(entry)}
-                            disabled={deletingId === entry.id}
-                            sx={{ fontSize: 12 }}
-                          >
-                            Delete
-                          </Button> : <Typography variant="caption" color="text.secondary">Linked payment</Typography>}
-                        </TableCell>
-                      </TableRow>
-                    ))}
-                  </TableBody>
-                </Table>
-              </TableContainer>
-            )}
-          </Paper>
+function DailyCashLedger() {
+  const [selectedDay, setSelectedDay] = useState<string | null>(null);
+  const [report, setReport] = useState<CashDay | null>(null);
+  const [counts,setCounts] = useState<CashCount[]>([]);
+  const [countsError,setCountsError] = useState('');
+  const [countSource,setCountSource] = useState<CashSource | null>(null);
+  const [source, setSource] = useState<Exclude<CashSource,'coins'>>('register');
+  const [filter, setFilter] = useState<CashSource | 'all'>('all');
+  const [movement, setMovement] = useState<{ source: CashSource; mode: 'deposit' | 'withdraw' | 'transfer' } | null>(null);
+  const [error, setError] = useState('');
+  const [loading, setLoading] = useState(true);
+  const [version, setVersion] = useState(0);
+  useEffect(() => {
+    let active = true;
+    setLoading(true);
+    setError('');
+    setCountsError('');
+    void fetchCashDay(selectedDay).then(async next => {
+      if (!active) return;
+      setReport(next);
+      try {
+        const saved = await fetchCashCounts(next.day);
+        if (active) setCounts(saved);
+      } catch (cause) {
+        if (active) { setCounts([]); setCountsError(counterError(cause,'Unable to load physical cash counts.')); }
+      }
+    })
+      .catch(cause => { if (active) setError(counterError(cause, 'Unable to load the cash log.')); })
+      .finally(() => { if (active) setLoading(false); });
+    return () => { active = false; };
+  }, [selectedDay, version]);
+  const refresh = () => setVersion(n => n + 1);
+  const changeDay = (next: string | null) => { setSelectedDay(next); setReport(null); setCounts([]); };
+  const totals = (key: CashSource) => report?.totals[key] ?? emptyTotals;
+  const total = (field: 'opening' | 'closing') => sourceKeys.reduce((sum, key) => sum + Math.round(Number(totals(key)[field])*100),0)/100;
+  const isCurrent = report?.day === report?.current_day;
+  return <Stack spacing={3}>
+    <Stack direction={{ xs: 'column', md: 'row' }} justifyContent="space-between" alignItems={{ md: 'center' }} gap={2}>
+      <Typography variant="h1">Safe Cash Log</Typography>
+      <Stack direction="row" useFlexGap flexWrap="wrap" alignItems="center" gap={1}>
+        <TextField size="small" label="Business date" type="date" value={selectedDay ?? report?.current_day ?? ''}
+          disabled={loading} slotProps={{ inputLabel: { shrink: true }, htmlInput: { max: report?.current_day } }}
+          onChange={event => changeDay(event.target.value || null)} />
+        <Button onClick={() => selectedDay ? changeDay(null) : refresh()} disabled={loading}>Current day</Button>
+        <Button onClick={refresh} disabled={loading}>Refresh</Button>
+      </Stack>
+    </Stack>
+    {error && <Alert severity="error">{error}</Alert>}
+    {loading && <CircularProgress size={24} aria-label="Loading cash log" />}
+    {report && <>
+      <Box component="section" aria-label="Daily cash balances">
+        <Stack direction="row" useFlexGap flexWrap="wrap" justifyContent="space-between" alignItems="center" gap={1} mb={1}>
+          <Typography variant="h2">Daily balances</Typography>
+          <Typography variant="body2" color="text.secondary">{showTime(report.opens_at)} - {showTime(report.closes_at)} ET</Typography>
         </Stack>
-      </Container>
+        <TableContainer component={Paper} variant="outlined">
+          <Table size="small" aria-label="Daily cash balances" sx={{ minWidth: 525 }}>
+            <TableHead><TableRow>{['Source','Starting','In','Out',isCurrent ? 'Current' : 'Ending'].map((label, i) =>
+              <TableCell key={label} align={i ? 'right' : 'left'}>{label}</TableCell>)}</TableRow></TableHead>
+            <TableBody>
+              {sourceKeys.map(key => <TableRow key={key}>
+                <TableCell component="th" scope="row">{cashSources[key]}</TableCell>
+                {(['opening','deposits','withdrawals','closing'] as const).map(field =>
+                  <TableCell key={field} align="right">{formatMoney(totals(key)[field])}</TableCell>)}
+              </TableRow>)}
+              <TableRow sx={{ '& > *': { fontWeight: 700 } }}>
+                <TableCell component="th" scope="row">All cash</TableCell>
+                <TableCell align="right">{formatMoney(total('opening'))}</TableCell>
+                <TableCell colSpan={2} />
+                <TableCell align="right">{formatMoney(total('closing'))}</TableCell>
+              </TableRow>
+            </TableBody>
+          </Table>
+        </TableContainer>
+        <Typography variant="caption" color="text.secondary">Expected balances from recorded movements. Transfers do not change all-cash totals.</Typography>
+        {sourceKeys.some(key => Number(totals(key).closing) < 0) && <Alert severity="warning" sx={{ mt: 1 }}>A source has a negative balance. Verify its opening cash and recorded movements.</Alert>}
+      </Box>
+      <Stack component="section" aria-label="Physical cash counts" spacing={1}>
+        <Typography variant="h2">Physical cash counts</Typography>
+        {countsError && <Alert severity="error">{countsError}</Alert>}
+        <TableContainer component={Paper} variant="outlined">
+          <Table size="small" aria-label="Physical cash counts" sx={{minWidth:500}}>
+            <TableHead><TableRow>
+              <TableCell>Source</TableCell><TableCell>Opening count</TableCell><TableCell>Closing count</TableCell>
+              {isCurrent && <TableCell align="right">Action</TableCell>}
+            </TableRow></TableHead>
+            <TableBody>{sourceKeys.map(key=><TableRow key={key}>
+              <TableCell component="th" scope="row">{cashSources[key]}</TableCell>
+              <TableCell><SavedCount count={counts.find(count=>count.cash_source===key && count.phase==='opening')} /></TableCell>
+              <TableCell><SavedCount count={counts.find(count=>count.cash_source===key && count.phase==='closing')} /></TableCell>
+              {isCurrent && <TableCell align="right"><Button variant="outlined" size="small" disabled={loading}
+                aria-label={'Count '+cashSources[key].toLowerCase()} onClick={()=>setCountSource(key)}>Count</Button></TableCell>}
+            </TableRow>)}</TableBody>
+          </Table>
+        </TableContainer>
+      </Stack>
+      {isCurrent && <Stack direction="row" useFlexGap flexWrap="wrap" gap={1} alignItems="center">
+        <TextField select label="Cash source" size="small" value={source} sx={{ minWidth: 160 }}
+          onChange={event => setSource(event.target.value as typeof source)}>
+          {sourceKeys.filter(key => key !== 'coins').map(key => <MenuItem key={key} value={key}>{cashSources[key]}</MenuItem>)}
+        </TextField>
+        <Button variant="contained" disabled={loading} onClick={() => setMovement({source,mode:'deposit'})}>Deposit cash</Button>
+        <Button variant="outlined" disabled={loading} onClick={() => setMovement({source,mode:'withdraw'})}>Withdraw cash</Button>
+        <Button variant="outlined" disabled={loading} onClick={() => setMovement({source,mode:'transfer'})}>Transfer cash</Button>
+      </Stack>}
+      <Stack component="section" aria-label="Coin rolls" spacing={1.5}>
+        <Typography variant="h2">Coin rolls</Typography>
+        <Stack direction="row" useFlexGap flexWrap="wrap" gap={1}>
+          {Object.entries(coinRollValues).map(([coin]) => <Chip variant="outlined" key={coin} label={coin+'c: '+(report.rolls[coin] ?? 0)+' rolls'} />)}
+        </Stack>
+        {isCurrent && <Stack direction="row" useFlexGap flexWrap="wrap" gap={1}>
+          <Button variant="outlined" disabled={loading} onClick={() => setMovement({source:'coins',mode:'deposit'})}>Add coin rolls</Button>
+          <Button variant="outlined" disabled={loading || !Object.values(report.rolls).some(count => Number(count) > 0)}
+            onClick={() => setMovement({source:'coins',mode:'withdraw'})}>Send rolls to register</Button>
+        </Stack>}
+      </Stack>
+      <Stack spacing={1.5}>
+        <Stack direction="row" useFlexGap flexWrap="wrap" justifyContent="space-between" alignItems="center" gap={1}>
+          <Typography variant="h2">Movements</Typography>
+          <TextField select label="Filter movements" size="small" value={filter} sx={{ minWidth: 170 }}
+            onChange={event => setFilter(event.target.value as typeof filter)}>
+            <MenuItem value="all">All sources</MenuItem>
+            {sourceKeys.map(key => <MenuItem key={key} value={key}>{cashSources[key]}</MenuItem>)}
+          </TextField>
+        </Stack>
+        {report.has_more && <Alert severity="info">Showing the latest 200 movements. Daily balances include all entries.</Alert>}
+        <CashEntries entries={report.entries.filter(entry => filter === 'all' || entry.cash_source === filter)} empty="No cash movements for this selection." />
+      </Stack>
+    </>}
+    {movement && <CashMovementDialog {...movement} inventory={report?.rolls ?? {}}
+      onClose={() => setMovement(null)} onSaved={() => { setMovement(null); refresh(); }} />}
+    {countSource && report && <CashCountDialog source={countSource} day={report.day} totals={totals(countSource)}
+      onClose={()=>setCountSource(null)} onSaved={()=>{setCountSource(null);refresh();}} />}
+  </Stack>;
+}
 
-      <Dialog open={formOpen} onClose={() => setFormOpen(false)} maxWidth="sm" fullWidth>
-        <DialogTitle>New Safe Cash Entry</DialogTitle>
-        <DialogContent>
-          <Stack spacing={2} sx={{ pt: 1 }}>
-            <TextField
-              label="Date and time"
-              type="datetime-local"
-              value={form.entryAt}
-              onChange={(event) =>
-                setForm((previous) => ({ ...previous, entryAt: event.target.value }))
-              }
-              InputLabelProps={{ shrink: true }}
-              fullWidth
-            />
-            <TextField
-              select
-              label="Direction"
-              value={form.direction}
-              onChange={(event) =>
-                setForm((previous) => ({
-                  ...previous,
-                  direction: event.target
-                    .value as LootSafeCashEntryRecord["direction"],
-                }))
-              }
-              fullWidth
-            >
-              <MenuItem value="in">Cash In</MenuItem>
-              <MenuItem value="out">Cash Out</MenuItem>
-            </TextField>
-            <TextField
-              label="Amount"
-              type="number"
-              inputProps={{ inputMode: "decimal", step: "0.01", min: 0 }}
-              value={form.amount}
-              onChange={(event) =>
-                setForm((previous) => ({ ...previous, amount: event.target.value }))
-              }
-              fullWidth
-            />
-            <TextField
-              select
-              label="Reason"
-              value={form.reason}
-              onChange={(event) =>
-                setForm((previous) => ({
-                  ...previous,
-                  reason: event.target.value,
-                  otherReason: "",
-                }))
-              }
-              fullWidth
-            >
-              {reasonOptions.map((reason) => (
-                <MenuItem key={reason} value={reason}>
-                  {reason}
-                </MenuItem>
-              ))}
-            </TextField>
-            {form.reason === "Other" ? (
-              <TextField
-                label="Other reason"
-                value={form.otherReason}
-                onChange={(event) =>
-                  setForm((previous) => ({
-                    ...previous,
-                    otherReason: event.target.value,
-                  }))
-                }
-                fullWidth
-              />
-            ) : null}
-            <TextField
-              label="Notes"
-              value={form.notes}
-              onChange={(event) =>
-                setForm((previous) => ({ ...previous, notes: event.target.value }))
-              }
-              multiline
-              minRows={3}
-              fullWidth
-            />
-          </Stack>
-        </DialogContent>
-        <DialogActions>
-          <Button onClick={() => setFormOpen(false)}>Cancel</Button>
-          <Button variant="contained" onClick={handleSave} disabled={!canSave || saving}>
-            {saving ? "Saving..." : "Save Entry"}
-          </Button>
-        </DialogActions>
-      </Dialog>
-    </Box>
-  );
+export default function LootSafeCashLogPage({ buyId, entryId }: { buyId?: string; entryId?: string }) {
+  return <Container maxWidth="xl" sx={{ py: { xs: 2.5, md: 4 } }}>
+    {buyId ? <LinkedCashEntries buyId={buyId} entryId={entryId} /> : <DailyCashLedger />}
+  </Container>;
 }

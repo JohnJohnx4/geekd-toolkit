@@ -7,6 +7,11 @@ export const fetchLootBuyCategories = () =>
     "loot_buy_categories?select=*&order=sort_order.asc,name.asc"
   );
 
+export const archiveLootBuyCategory = (id: string) =>
+  requestJson<void>('rpc/archive_loot_buy_category', {
+    method:'POST', headers:getHeaders(), body:JSON.stringify({p_id:id}),
+  });
+
 export const fetchActiveLootBuyCategories = () =>
   requestJson<LootBuyCategoryRecord[]>(
     "loot_buy_categories?is_active=eq.true&is_buying=eq.true&slug=neq.sealed-product&select=*&order=sort_order.asc,name.asc"
