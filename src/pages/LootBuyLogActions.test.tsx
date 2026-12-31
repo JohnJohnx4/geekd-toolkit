@@ -1,4 +1,4 @@
-import { act, render, screen, waitFor } from "@testing-library/react";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import LootBuyLogPage from "./LootBuyLogPage";
@@ -14,6 +14,7 @@ vi.mock('../components/BuyParticipants', () => ({ BuyParticipants: () => null })
 vi.mock("./reservationSupabase", () => ({
   fetchLootBuyLog: mocks.fetch, fetchLootBuyLogRecord: mocks.fetchOne, assignLootBuyForPricing: mocks.start,
   fetchLootStaffProfiles: vi.fn().mockResolvedValue([]), fetchLootBuyCategories: vi.fn().mockResolvedValue([]),
+  fetchEmployeeApprovalRules: vi.fn().mockResolvedValue([{action:'buy_card',threshold:500},{action:'buy_payout',threshold:1000}]),
 }));
 const row = {
   id: "buy", customer_name: "Waiting Seller", customer_phone: "4075551234", buy_type: "Pokemon",
@@ -31,6 +32,26 @@ describe("buy stage entry points", () => {
     expect(mocks.fetchOne).toHaveBeenCalledWith('buy');
   });
   beforeEach(() => { vi.clearAllMocks(); sessionStorage.clear(); mocks.fetch.mockResolvedValue([row]); });
+  it("groups payment and contact work together, without losing the action for each buy", async () => {
+    const user = userEvent.setup();
+    const priced = { ...row, pricing_completed_at: '2026-12-08', total_appraised_value: 100 };
+    mocks.fetch.mockResolvedValue([
+      row, { ...priced,id:'payment',customer_name:'Payment Seller' },
+      { ...priced,id:'pickup',customer_name:'Pickup Seller',cash_ready:true },
+      { ...priced,id:'done',customer_name:'Done Seller',customer_decision:'accepted' },
+      { ...priced,id:'cancelled',customer_name:'Cancelled Seller',customer_decision:'declined' },
+    ]);
+    render(<LootBuyLogPage />);
+    const needs = await screen.findByRole('button',{name:/Needs Cash \/ Contact/});
+    expect(screen.getByRole('button',{name:/^Not Started/})).toBeVisible();
+    expect(screen.getByRole('button',{name:/^In Progress/})).toBeVisible();
+    await user.click(needs);
+    expect(within(screen.getByRole('article',{name:'Buy from Payment Seller'})).getByRole('button',{name:'Add Cash'})).toBeVisible();
+    expect(within(screen.getByRole('article',{name:'Buy from Pickup Seller'})).getByRole('button',{name:'Mark contacted'})).toBeVisible();
+    await user.click(screen.getByRole('button',{name:/^Done or Cancelled/}));
+    expect(within(screen.getByRole('article',{name:'Buy from Done Seller'})).getByText('Done')).toBeVisible();
+    expect(within(screen.getByRole('article',{name:'Buy from Cancelled Seller'})).getByText('Cancelled')).toBeVisible();
+  });
   it.each(["cards", "table"])("starts an unstarted buy before opening it (%s)", async (view) => {
     const user = userEvent.setup();
     let finish!: () => void;

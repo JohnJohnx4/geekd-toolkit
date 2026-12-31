@@ -37,7 +37,7 @@ import { LootBuyLogCard } from "../components/LootBuyLogCard";
 import LootPaymentDialog from "../components/LootPaymentDialog";
 import { useEmployeeAuth } from "../hooks/useEmployeeAuth";
 import { formatDate, formatMoney, formatPhone, getContactLabel, getDecisionLabel } from '../utils/buyFormatting';
-import { getBuyStage as getSectionId, buyLogSections as sections, type BuyLogSectionId } from "../utils/buyStages";
+import { getBuyStage as getSectionId, buyHistoryGroup, buyHistoryGroups as sections, buyStatusLabel, type BuyHistoryGroup, type BuyLogSectionId } from "../utils/buyStages";
 import {
   assignLootBuyForPricing,
   fetchLootBuyLog,
@@ -106,27 +106,24 @@ export default function LootBuyLogPage({ completedOnly = false, sectionId, reque
     if (!preferencesLoaded) return;
     try { sessionStorage.setItem(preferenceKey, JSON.stringify({ view, search, typeFilter, dateFrom, dateTo, timeFrom, timeTo })); } catch { /* Storage is optional. */ }
   }, [preferencesLoaded, preferenceKey, view, search, typeFilter, dateFrom, dateTo, timeFrom, timeTo]);
-  const visibleSections = sectionId ? sections.filter((section) => section.id === sectionId) : completedOnly ? sections.filter((section) => section.id === "completed") : sections;
+  const focusedGroup = sectionId ? buyHistoryGroup(sectionId) : completedOnly ? "completed" : undefined;
+  const visibleSections = focusedGroup ? sections.filter(section => section.id === focusedGroup) : sections;
   const { profile } = useEmployeeAuth();
   const [rows, setRows] = useState<LootBuyLogRecord[]>([]);
   const [startingId, setStartingId] = useState<string | null>(null);
-  const [sectionSorts, setSectionSorts] = useState<Record<BuyLogSectionId, BuyLogSort>>({
+  const [sectionSorts, setSectionSorts] = useState<Record<BuyHistoryGroup, BuyLogSort>>({
     in_progress: "oldest",
     needs_pricing: "newest",
-    ready_for_pickup: "oldest",
     needs_payment: "oldest",
     completed: "newest",
-    cancelled: "newest",
   });
   const [expandedSections, setExpandedSections] = useState<
-    Record<BuyLogSectionId, boolean>
+    Record<BuyHistoryGroup, boolean>
   >({
     in_progress: true,
     needs_pricing: true,
-    ready_for_pickup: sectionId === "ready_for_pickup",
-    needs_payment: sectionId === "needs_payment",
-    completed: completedOnly || sectionId === "completed",
-    cancelled: sectionId === 'cancelled',
+    needs_payment: focusedGroup === "needs_payment",
+    completed: focusedGroup === "completed",
   });
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -145,7 +142,7 @@ export default function LootBuyLogPage({ completedOnly = false, sectionId, reque
   const [pickupRow, setPickupRow] = useState<LootBuyLogRecord | null>(null);
   const isCardSupervisorView = profile?.role === "card_supervisor";
   const rowsBySection = useMemo(() => {
-    const grouped = new Map<BuyLogSectionId, LootBuyLogRecord[]>(
+    const grouped = new Map<BuyHistoryGroup, LootBuyLogRecord[]>(
       sections.map((section) => [section.id, []])
     );
 
@@ -160,11 +157,13 @@ export default function LootBuyLogPage({ completedOnly = false, sectionId, reque
       const submitted = new Date(row.submitted_at);
       const time = `${String(submitted.getHours()).padStart(2, "0")}:${String(submitted.getMinutes()).padStart(2, "0")}`;
       if ((timeFrom && time < timeFrom) || (timeTo && time > timeTo)) return;
-      grouped.get(getSectionId(row))?.push(row);
+      const stage = getSectionId(row);
+      if (sectionId && stage !== sectionId || completedOnly && stage !== "completed") return;
+      grouped.get(buyHistoryGroup(stage))?.push(row);
     });
 
     return grouped;
-  }, [rows, search, typeFilter, dateFrom, dateTo, timeFrom, timeTo]);
+  }, [rows, search, typeFilter, dateFrom, dateTo, timeFrom, timeTo, sectionId, completedOnly]);
 
   const loadRows = async () => {
     setQueueRevision(value => value + 1);
@@ -252,14 +251,18 @@ export default function LootBuyLogPage({ completedOnly = false, sectionId, reque
               <Stack direction="row" spacing={1.5} alignItems="center">
                 <ListAltIcon color="primary" sx={{ fontSize: 36 }} />
                 <Box>
-                  <Typography variant="h1">{sectionId ? sections.find((section) => section.id === sectionId)?.title : completedOnly ? "Completed" : "All Buys"}</Typography>
+                  <Typography variant="h1">Buy History</Typography>
                   <Typography color="text.secondary">
                     {completedOnly ? "Review completed purchases and transaction details." : "Review customer buys and prioritize the next pickup."}
                   </Typography>
                 </Box>
               </Stack>
 
-              <Chip label={`${visibleSections.reduce((count, section) => count + (rowsBySection.get(section.id)?.length ?? 0), 0)} buys`} color="primary" variant="outlined" />
+              <Stack direction="row" gap={1} useFlexGap flexWrap="wrap" alignItems="center">
+                <Chip label={`${visibleSections.reduce((count, section) => count + (rowsBySection.get(section.id)?.length ?? 0), 0)} buys`} color="primary" variant="outlined" />
+                <Button href="/loot-tracker/ActivityLog" size="small">Activity log</Button>
+                {focusedGroup && <Button href="/loot-tracker/BuyLog" size="small">All statuses</Button>}
+              </Stack>
             </Stack>
           </Box>
 
@@ -380,6 +383,7 @@ export default function LootBuyLogPage({ completedOnly = false, sectionId, reque
                               {option.label}
                             </MenuItem>
                           ))}
+                          {section.id === 'needs_payment' && <MenuItem value="pickup_ready">Pickup ready first</MenuItem>}
                         </TextField>
                       </Stack>
                     </AccordionSummary>
@@ -397,7 +401,7 @@ export default function LootBuyLogPage({ completedOnly = false, sectionId, reque
                             {groupFor(row) && (index === 0 || groupFor(sectionRows[index - 1])?.id !== groupFor(row)?.id) && <Typography component="h3" sx={{ gridColumn: '1 / -1', fontSize: 15, fontWeight: 700, pt: index ? 2 : 0.5, color: groupFor(row)?.severity ? `${groupFor(row)?.severity}.main` : 'text.primary' }}>{groupFor(row)?.label}</Typography>}
                             <LootBuyLogCard
                               row={row}
-                              status={section.title}
+                              status={buyStatusLabel(getSectionId(row))}
                               staffNames={row.accepted_by_staff_ids.map((id) => staff.find((person) => person.id === id)?.display_name || "Unknown staff").join(", ")}
                               showOffer={!isCardSupervisorView}
                               updatingContact={false}
@@ -408,8 +412,8 @@ export default function LootBuyLogPage({ completedOnly = false, sectionId, reque
                               onStart={() => void startBuy(row)}
                               starting={startingId === row.id}
                               startDisabled={Boolean(startingId)}
-                              onContact={section.id === 'ready_for_pickup' ? () => setContactRow(row) : undefined}
-                              onComplete={section.id === 'ready_for_pickup' && row.contact_status === 'contacted_awaiting_pickup' ? () => setPickupRow(row) : undefined}
+                              onContact={getSectionId(row) === 'ready_for_pickup' ? () => setContactRow(row) : undefined}
+                              onComplete={getSectionId(row) === 'ready_for_pickup' && row.contact_status === 'contacted_awaiting_pickup' ? () => setPickupRow(row) : undefined}
                             />
                             </Fragment>
                           ))}
@@ -466,6 +470,7 @@ export default function LootBuyLogPage({ completedOnly = false, sectionId, reque
                                       {row.customer_name || "Unknown customer"}
                                     </Typography>
                                     {getSectionId(row) === 'in_progress' && <BuyParticipants buyId={row.id} revision={row} />}
+                                    {section.id === 'completed' && <Typography variant="caption" color="text.secondary">{buyStatusLabel(getSectionId(row))}</Typography>}
                                   </TableCell>
                                   <TableCell>{formatPhone(row.customer_phone)}</TableCell>
                                   <TableCell>

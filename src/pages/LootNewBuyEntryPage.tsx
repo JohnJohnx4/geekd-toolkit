@@ -64,7 +64,7 @@ const initialForm: BuyEntryForm = {
   notes: "",
 };
 
-export default function LootNewBuyEntryPage() {
+export default function LootNewBuyEntryPage({ tabletOnly = false }: { tabletOnly?: boolean }) {
   const [submission, setSubmission] = useState<CounterSubmission | null>(null);
   const [requestId, setRequestId] = useState(intakeRequestId);
   const [itemCount, setItemCount] = useState('');
@@ -279,13 +279,13 @@ export default function LootNewBuyEntryPage() {
   };
 
   return (
-    <Box sx={{ minHeight: "100vh", bgcolor: "background.default" }}>
-      <Container maxWidth="md" sx={{ py: { xs: 2.5, md: 5 } }}>
+    <Box sx={{ minHeight: tabletOnly ? undefined : "100vh", bgcolor: "background.default" }}>
+      <Container maxWidth="md" disableGutters={tabletOnly} sx={{ py: tabletOnly ? 0 : { xs: 2.5, md: 5 } }}>
         <Stack spacing={3}>
-          <Stack direction="row" justifyContent="space-between" alignItems="center">
-            <Typography variant="h1">New Buy Entry</Typography>
+          {!tabletOnly && <Stack direction="row" justifyContent="space-between" alignItems="center">
+            <Typography variant="h1">New Buys</Typography>
             {!submitted && <Button onClick={() => setCancelOpen(true)} disabled={saving}>Cancel buy entry</Button>}
-          </Stack>
+          </Stack>}
           {!loading && !submitted && !reviewOpen && !submission && <Paper sx={{ px:{xs:2,sm:3},py:2 }}>
             <CounterInbox canPair={canPrice} disabled={lookupLoading || saving || !!createdBuyId || !!matchedCustomer || !!form.customerName || !!form.customerPhone || !!form.buyType.length}
               onReview={incoming=>void handleLookupCustomer(incoming)} />
@@ -324,7 +324,7 @@ export default function LootNewBuyEntryPage() {
                       setError(null);
                     }}
                   >
-                    Start another buy entry
+                    {tabletOnly ? "Back to tablet inbox" : "Start another buy entry"}
                   </Button>
                 </Stack>
               </Stack>
@@ -338,7 +338,7 @@ export default function LootNewBuyEntryPage() {
                 <Typography>Loading buy options...</Typography>
               </Stack>
             </Paper>
-          ) : !submitted ? (
+          ) : !submitted && !tabletOnly ? (
             <Paper sx={{ p: { xs: 2, md: 3 } }}>
               <Stack spacing={2.5}>
                 <Stack spacing={1}>

@@ -357,8 +357,9 @@ test('paired tablet to supervisor to manager: flagged card and high payout', asy
         await tablet.getByRole('button',{name:'Use a different number'}).click();
       };
       await checkOpenRequest();
-      await page.goto('/loot-tracker/NewBuyEntry');
-      const submission=page.getByText(name,{exact:true}).locator('../..');
+      await page.goto('/loot-tracker/OnTheSpot');
+      const inbox = page.getByRole('region',{name:'Tablet submissions'});
+      const submission=inbox.getByText(name,{exact:true}).locator('../..');
       await submission.getByRole('button',{name:'Review intake'}).click();
       await expect(page.getByRole('dialog').getByText(flagged?'Returning seller':'New seller')).toBeVisible();
       await page.getByLabel('Number of items').fill('8');

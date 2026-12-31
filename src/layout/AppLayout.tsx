@@ -31,12 +31,9 @@ import PersonIcon from "@mui/icons-material/PersonOutlined";
 import EventNoteIcon from "@mui/icons-material/EventNoteOutlined";
 import InventoryIcon from "@mui/icons-material/Inventory2Outlined";
 import AddCircleIcon from "@mui/icons-material/AddCircleOutlined";
-import ListAltIcon from "@mui/icons-material/ListAlt";
 import GroupsIcon from "@mui/icons-material/GroupsOutlined";
 import AccountBalanceIcon from "@mui/icons-material/AccountBalanceOutlined";
 import HistoryIcon from "@mui/icons-material/History";
-import LocalShippingIcon from "@mui/icons-material/LocalShippingOutlined";
-import AssignmentIndIcon from "@mui/icons-material/AssignmentIndOutlined";
 import AdminPanelSettingsIcon from "@mui/icons-material/AdminPanelSettingsOutlined";
 import LogoutIcon from "@mui/icons-material/Logout";
 import { EMPLOYEE_ROLE_OPTIONS } from "../pages/reservationSupabase";
@@ -72,24 +69,13 @@ const toolkitItems: NavItem[] = [
 ];
 
 const lootItems: NavItem[] = [
-  { label: "Loot Dashboard", path: "/loot-tracker", icon: InventoryIcon, end: true },
-  { label: "New Buy Entry", path: "/loot-tracker/NewBuyEntry", icon: AddCircleIcon },
-  { label: "Record a paid buy", path: "/loot-tracker/OnTheSpot", icon: MoneyIcon },
-    { label: "Not Started", path: "/loot-tracker/BuyLog/NotStarted", icon: ListAltIcon },
-    { label: "In Progress", path: "/loot-tracker/BuyLog/InProgress", icon: AssignmentIndIcon, relatedPaths: ["/loot-tracker/WorkInProgress"] },
-    { label: "Needs Cash / Check", path: "/loot-tracker/BuyLog/NeedsPayment", icon: AccountBalanceIcon },
-    { label: "Ready for Pickup", path: "/loot-tracker/BuyLog/ReadyForPickup", icon: LocalShippingIcon, relatedPaths: ["/loot-tracker/AwaitingPickup"] },
-    { label: "Completed", path: "/loot-tracker/CompletedBuys", icon: HistoryIcon },
-    { label: "Cancelled", path: "/loot-tracker/BuyLog/Cancelled", icon: HistoryIcon },
-    { label: "All Buys", path: "/loot-tracker/BuyLog", icon: ListAltIcon, end: true, relatedPaths: ["/loot-tracker/BuyLog/Entry"] },
+  { label: "Dashboard", path: "/loot-tracker", icon: InventoryIcon, end: true },
+  { label: "New Buys", path: "/loot-tracker/NewBuyEntry", icon: AddCircleIcon },
+  { label: "On the Spot", path: "/loot-tracker/OnTheSpot", icon: MoneyIcon },
+  { label: "Buy History", path: "/loot-tracker/BuyLog", icon: HistoryIcon, relatedPaths: ["/loot-tracker/WorkInProgress","/loot-tracker/AwaitingPickup","/loot-tracker/CompletedBuys","/loot-tracker/ActivityLog"] },
   { label: "Customers", path: "/loot-tracker/Customers", icon: GroupsIcon },
-  {
-    label: "Safe Cash Log",
-    path: "/loot-tracker/SafeCashLog",
-    icon: AccountBalanceIcon,
-  },
-  { label: "Activity Log", path: "/loot-tracker/ActivityLog", icon: HistoryIcon },
 ];
+const safeLogItem: NavItem = {label:"Safe Cash Log",path:"/loot-tracker/SafeCashLog",icon:AccountBalanceIcon};
 
 const buyIntakeAllowedLootPaths = new Set([
   "/loot-tracker/customer",
@@ -260,15 +246,15 @@ export default function AppLayout() {
     ? lootItems.filter((item) => buyIntakeAllowedLootPaths.has(item.path))
     : lootItems.filter(item => item.path !== '/loot-tracker/OnTheSpot' ||
       ['card_supervisor','manager','super_admin'].includes(profile?.role || ''));
-  const currentPage = [...toolkitItems, ...lootItems]
+  const currentPage = [...toolkitItems, ...lootItems, safeLogItem]
     .filter(isActive)
     .sort((left, right) => right.path.length - left.path.length)[0]?.label || "Geek'd Toolkit";
   const navigationGroups = [
     { label: "", items: toolkitItems.filter((item) => item.path === "/") },
     { label: "Employee Tools", items: ["/reservations", "/info-hub", "/set-symbols"].flatMap((path) => toolkitItems.filter((item) => item.path === path)) },
-    { label: "Lead Tools", items: toolkitItems.filter((item) => item.path === "/cash-calculator") },
-    { label: "Event Tools", items: ["/timer-controller", "/event-registration", "/prizing"].flatMap((path) => toolkitItems.filter((item) => item.path === path)) },
-    { label: "Card Supervisor Tools", items: [...visibleLootItems, ...toolkitItems.filter((item) => item.path === "/card-show-deal-desk")] },
+    { label: "Lead Tools", items: [...toolkitItems.filter((item) => item.path === "/cash-calculator"),safeLogItem] },
+    { label: "Event Tools", items: ["/timer-controller", "/event-registration", "/prizing","/card-show-deal-desk"].flatMap((path) => toolkitItems.filter((item) => item.path === path)) },
+    { label: "Card Supervisor Tools", items: visibleLootItems },
     { label: "Account", items: toolkitItems.filter((item) => item.path === '/account' || (profile?.is_admin && item.path === '/admin-controls')) },
   ].filter((group) => !isBuyIntakeOnly || group.label === "Card Supervisor Tools")
     .map((group) => ({ ...group, items: isBuyIntakeOnly ? visibleLootItems : group.items }));

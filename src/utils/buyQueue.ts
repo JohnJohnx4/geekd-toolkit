@@ -15,6 +15,7 @@ export function getBuyQueueGroup(buy: LootBuyLogRecord, settings: BuyWorkflowSet
   if (stage === 'in_progress') return staffId && buy.priced_by_staff_ids?.includes(staffId)
     ? { id: 'mine', label: 'Your in-progress buys', priority: 0 }
     : { id: 'others', label: 'Other in-progress buys', priority: 1 };
+  if (stage === 'needs_payment') return { id: 'needs_payment', label: 'Prepare payment', priority: -1 };
   if (stage === 'ready_for_pickup') {
     if (contact?.outcome === 'no_answer' || !contact && buy.contact_status !== 'contacted_awaiting_pickup') return { id: 'needs_contact', label: 'Needs contact', priority: 0 };
     if (contact && now - new Date(contact.last_contact_at).getTime() > settings.follow_up_days * day) return { id: 'follow_up', label: `Follow up: contacted over ${settings.follow_up_days} days ago`, priority: 1, severity: 'warning' };
@@ -24,6 +25,10 @@ export function getBuyQueueGroup(buy: LootBuyLogRecord, settings: BuyWorkflowSet
 }
 export function sortBuyQueue(rows: LootBuyLogRecord[], direction: 'oldest' | 'newest' | 'pickup_ready', settings: BuyWorkflowSettings, contacts: Map<string, BuyContactSummary>, staffId?: string, now = Date.now()) {
   return [...rows].sort((a, b) => {
+    if (direction === 'pickup_ready') {
+      const pickupOrder = Number(getBuyStage(b)==='ready_for_pickup')-Number(getBuyStage(a)==='ready_for_pickup');
+      if (pickupOrder) return pickupOrder;
+    }
     const priority = (getBuyQueueGroup(a, settings, contacts.get(a.id), staffId, now)?.priority || 0) - (getBuyQueueGroup(b, settings, contacts.get(b.id), staffId, now)?.priority || 0);
     if (priority) return priority;
     const time = (buy: LootBuyLogRecord) => { const value = Date.parse(buy.submitted_at || buy.transaction_date); return Number.isFinite(value) ? value : 0; };

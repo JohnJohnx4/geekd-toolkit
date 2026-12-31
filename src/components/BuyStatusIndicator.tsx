@@ -1,19 +1,12 @@
 import { Box, Stack, Typography } from '@mui/material';
 import type { ReactNode } from 'react';
-import { buyLogSections, type BuyLogSectionId } from '../utils/buyStages';
+import { buyHistoryGroups as checkpoints, buyHistoryGroup, buyLogSections, buyStatusLabel, type BuyLogSectionId } from '../utils/buyStages';
 
-const checkpoints: Array<{ id: BuyLogSectionId | 'accepted'; label: string }> = [
-  { id: 'accepted', label: 'Buy Accepted' },
-  { id: 'in_progress', label: 'In Progress' },
-  { id: 'needs_payment', label: 'Needs Cash / Check' },
-  { id: 'ready_for_pickup', label: 'Ready for Pickup' },
-  { id: 'completed', label: 'Completed' },
-];
 
 export function BuyStatusIndicator({ stage, acceptedBy, actions }: { stage: BuyLogSectionId; acceptedBy?: string; actions?: ReactNode }) {
   const section = buyLogSections.find((item) => item.id === stage)!;
-  const visibleStage = stage === 'needs_pricing' ? 'accepted' : stage;
-  const title = visibleStage === 'accepted' ? 'Buy Accepted' : section.title;
+  const visibleStage = buyHistoryGroup(stage);
+  const title = buyStatusLabel(stage);
   const index = checkpoints.findIndex((item) => item.id === visibleStage);
   const cancelled = stage === 'cancelled';
   const color = cancelled ? 'error.main' : 'primary.main';
@@ -33,7 +26,7 @@ export function BuyStatusIndicator({ stage, acceptedBy, actions }: { stage: BuyL
       </Box>
       <Box component="ol" aria-label="Buy workflow" sx={{ display: 'grid', gridTemplateColumns: `repeat(${checkpoints.length}, minmax(0, 1fr))`, listStyle: 'none', p: 0, m: 0, mt: 1, gap: 0.5, '@container (max-width: 390px)':{display:'none'} }}>
         {checkpoints.map((checkpoint, step) => <Box component="li" key={checkpoint.id} aria-current={step === index ? 'step' : undefined} sx={{ fontSize: 11, textAlign: 'center', overflowWrap: 'anywhere', color: step === index ? color : 'text.secondary', fontWeight: step === index ? 700 : 400 }}>
-          {checkpoint.label}
+          {checkpoint.title}
         </Box>)}
       </Box>
       <Typography variant="body2" sx={{mt:1.5,overflowWrap:'anywhere'}}>Accepted by: {acceptedBy || 'Not recorded'}</Typography>
