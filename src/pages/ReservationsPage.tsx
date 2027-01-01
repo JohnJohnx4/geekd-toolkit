@@ -47,6 +47,11 @@ import { ThemeProvider } from "@mui/material/styles";
 import { appTheme as reservationsConsoleTheme } from "../appTheme";
 import geekdLogo from "../assets/GEEKD-Logo-Primary.png";
 import "./reservationsGame.css";
+import DeleteOutlineIcon from '@mui/icons-material/DeleteOutline';
+import CancelOutlinedIcon from '@mui/icons-material/CancelOutlined';
+import { ReservationQueueRelease } from '../components/ReservationQueueRelease';
+import { ReservationActionDialog } from '../components/ReservationActionDialogs';
+import { summarizeReservationProducts } from '../utils/reservationQueue';
 import { EMPLOYEE_AUTH_CHANGED, notifyEmployeeAuthChanged } from "../hooks/employeeAuthEvents";
 import { clearPasswordCallback, passwordCallback } from "./passwordCallback";
 
@@ -74,13 +79,11 @@ import {
   type ReservationProductStatus,
   type ReservationProfileRecord,
   type ReservationRecord,
-  type ReservationStatus,
   updateRelease,
   updateReleaseProduct,
   updateReservation,
   updateReservationProductStatus,
   updateReservationsPassword,
-  updateReservationStatus,
   upsertReservationProfile,
 } from "./reservationSupabase";
 import { TCG_OPTIONS } from "./timerControllerUtils";
@@ -88,7 +91,7 @@ import { TCG_OPTIONS } from "./timerControllerUtils";
 const AUTH_SESSION_KEY = "geekd.reservations.authSession";
 const PROFILE_REQUIRED_KEY = "geekd.reservations.profileRequired";
 const QUEUE_SORT_OPTIONS = {
-  set: "Group by set",
+  set: "Game / Release / Product",
   urgent: "Urgent first",
   release_desc: "Furthest away",
   release_asc: "Most recent",
@@ -180,17 +183,15 @@ const blankPasswordForm = {
   confirmPassword: "",
 };
 
-const statusLabels: Record<ReservationStatus, string> = {
+const statusLabels: Record<ReservationProductStatus | 'mixed' | 'empty', string> = {
   pending: "Pending",
   set_aside: "Set Aside",
   picked_up: "Picked Up",
   skipped: "Skipped",
   canceled: "Canceled",
-};
-
-const productStatusLabels: Record<ReservationProductStatus, string> = {
-  ...statusLabels,
   denied: "Denied",
+  mixed: "Mixed",
+  empty: "No products",
 };
 
 const formatReleaseDate = (value: string | null) => {
@@ -341,7 +342,7 @@ const formatRequestTime = (value: string) =>
     minute: "2-digit",
   });
 
-const getStatusColor = (status: ReservationProductStatus) => {
+const getStatusColor = (status: ReservationProductStatus | 'mixed' | 'empty') => {
   if (status === "pending") return "default";
   if (status === "set_aside") return "primary";
   if (status === "picked_up") return "success";
@@ -466,6 +467,10 @@ export default function ReservationsPage() {
   const [reservationForms, setReservationForms] = useState<
     Record<string, typeof blankReservationForm>
   >({});
+  const [showCanceledQueue, setShowCanceledQueue] = useState(false);
+  const [reservationAction, setReservationAction] = useState<{ action: 'cancel' | 'delete'; id: string; title: string } | null>(null);
+  const [reservationEditorError, setReservationEditorError] = useState('');
+  const [savingReservationEdit, setSavingReservationEdit] = useState(false);
   const [queueSort, setQueueSort] = useState<QueueSortOption>("set");
   const [editingReservationId, setEditingReservationId] = useState("");
   const [editingReservationForm, setEditingReservationForm] =
@@ -562,6 +567,8 @@ export default function ReservationsPage() {
       {}
     );
   }, [products, reservationProducts]);
+
+  const getReservationSummary = (id: string) => summarizeReservationProducts((productsByReservation[id] ?? []).map(product => product.reservationProductStatus));
 
   const isAdmin = Boolean(profile?.is_admin);
   const accountEmail = authSession?.user.email ?? profile?.contact ?? "";
@@ -1488,30 +1495,6 @@ export default function ReservationsPage() {
     }
   };
 
-  const changeReservationStatus = async (
-    reservation: ReservationRecord,
-    status: ReservationStatus
-  ) => {
-    if (!isAdmin) {
-      setError("Admin access is required to update reservations.");
-      return;
-    }
-
-    setError("");
-    setMessage("");
-
-    try {
-      const updated = await updateReservationStatus(reservation.id, status);
-      setReservations((prev) =>
-        prev.map((item) => (item.id === updated.id ? updated : item))
-      );
-    } catch (err) {
-      setError(
-        err instanceof Error ? err.message : "Unable to update reservation."
-      );
-    }
-  };
-
   const changeReservationProductStatus = async (
     reservationId: string,
     productId: string,
@@ -1544,6 +1527,7 @@ export default function ReservationsPage() {
           ? err.message
           : "Unable to update product request status."
       );
+      throw err;
     }
   };
 
@@ -1552,6 +1536,7 @@ export default function ReservationsPage() {
       (product) => product.id
     );
 
+    setReservationEditorError('');
     setEditingReservationId(reservation.id);
     setEditingReservationForm({
       notes: reservation.notes ?? "",
@@ -1562,6 +1547,7 @@ export default function ReservationsPage() {
   };
 
   const closeReservationEditor = () => {
+    setReservationEditorError('');
     setEditingReservationId("");
     setEditingReservationForm(blankReservationForm);
   };
@@ -1583,14 +1569,15 @@ export default function ReservationsPage() {
       (item) => item.id === editingReservationId
     );
 
-    if (!profile || !reservation) return;
+    if (!profile || !reservation || savingReservationEdit || getReservationSummary(reservation.id) === 'canceled') return;
 
     if (!editingReservationForm.productIds.length) {
-      setError("Select at least one product to request.");
+      setReservationEditorError("Select at least one product to request.");
       return;
     }
 
-    setError("");
+    setReservationEditorError("");
+    setSavingReservationEdit(true);
     setMessage("");
 
     try {
@@ -1604,9 +1591,11 @@ export default function ReservationsPage() {
       setMessage("Reservation request updated.");
       await loadData();
     } catch (err) {
-      setError(
+      setReservationEditorError(
         err instanceof Error ? err.message : "Unable to update reservation."
       );
+    } finally {
+      setSavingReservationEdit(false);
     }
   };
 
@@ -1737,7 +1726,7 @@ export default function ReservationsPage() {
               <Stack direction="row" spacing={1.5} alignItems="center">
                 <EventAvailableIcon color="primary" sx={{ fontSize: 36 }} />
                 <Box>
-                  <Typography variant="h1">Employee Reservations</Typography>
+                  <Typography variant="h1">Upcoming Release Reservations</Typography>
                   <Typography color="text.secondary">
                     Sign in to view and submit release requests.
                   </Typography>
@@ -1901,6 +1890,7 @@ export default function ReservationsPage() {
   const editingReservation = currentUserReservations.find(
     (reservation) => reservation.id === editingReservationId
   );
+  const editingSummary = editingReservation ? getReservationSummary(editingReservation.id) : 'empty';
   const editingRelease = editingReservation
     ? releases.find((release) => release.id === editingReservation.release_id)
     : undefined;
@@ -1929,7 +1919,7 @@ export default function ReservationsPage() {
             <Stack direction="row" spacing={1.5} alignItems="center">
               <EventAvailableIcon color="primary" sx={{ fontSize: 36 }} />
               <Box>
-                <Typography variant="h1">Employee Reservations</Typography>
+                <Typography variant="h1">Upcoming Release Reservations</Typography>
                 <Typography color="text.secondary">
                   Track employee requests for upcoming releases by request time.
                 </Typography>
@@ -2104,8 +2094,8 @@ export default function ReservationsPage() {
                                     {release?.title ?? "Release"}
                                   </Typography>
                                   <Chip
-                                    label={statusLabels[reservation.status]}
-                                    color={getStatusColor(reservation.status)}
+                                    label={statusLabels[getReservationSummary(reservation.id)]}
+                                    color={getStatusColor(getReservationSummary(reservation.id))}
                                     size="small"
                                     sx={{
                                       flexShrink: 0,
@@ -2651,12 +2641,14 @@ export default function ReservationsPage() {
                       <FormControl
                         size="small"
                         sx={{
-                          minWidth: { xs: 160, lg: "100%" },
+                          minWidth: 0,
+                          width: { xs: '100%', sm: 'auto', lg: '100%' },
                           ml: { xs: "auto", lg: 0 },
                         }}
                       >
-                        <InputLabel>Sort</InputLabel>
+                        <InputLabel id="reservation-queue-sort-label">Sort</InputLabel>
                         <Select
+                          labelId="reservation-queue-sort-label"
                           label="Sort"
                           value={queueSort}
                           onChange={(event) =>
@@ -2681,6 +2673,14 @@ export default function ReservationsPage() {
                       >
                         Refresh
                       </Button>
+                      <FormControlLabel control={<Checkbox checked={showCanceledQueue} onChange={event => setShowCanceledQueue(event.target.checked)} />} label="Show canceled" />
+                      {reservationQueueTocItems.length > 0 && <FormControl size="small" fullWidth sx={{ display: { xs: 'flex', lg: 'none' } }}>
+                        <InputLabel id="queue-jump-label" shrink>Jump to</InputLabel>
+                        <Select labelId="queue-jump-label" label="Jump to" value="" displayEmpty onChange={event => document.getElementById(event.target.value)?.scrollIntoView({ behavior: 'smooth', block: 'start' })}>
+                          <MenuItem value="" disabled>Choose a section</MenuItem>
+                          {reservationQueueTocItems.map(item => <MenuItem key={item.id} value={item.id}>{item.label}</MenuItem>)}
+                        </Select>
+                      </FormControl>}
                       {reservationQueueTocItems.length ? (
                         <Box
                           sx={{
@@ -2759,7 +2759,7 @@ export default function ReservationsPage() {
                     className="console-group"
                     key={group.key}
                     id={getQueueSectionId(group.key)}
-                    sx={{ scrollMarginTop: { xs: 16, lg: 96 } }}
+                    sx={{ scrollMarginTop: { xs: 80, lg: 96 } }}
                   >
                     <CardContent sx={{ p: { xs: 1.25, sm: 2 } }}>
                       <Stack spacing={{ xs: 1.25, md: 2 }}>
@@ -2780,388 +2780,13 @@ export default function ReservationsPage() {
                         ) : null}
 
                         <Stack spacing={{ xs: 1, md: 1.5 }}>
-                          {group.releases.map((release) => {
-                            const releaseReservations =
-                              reservationsByRelease[release.id] ?? [];
-                            const hasReservations =
-                              releaseReservations.length > 0;
-
-                            if (!hasReservations) {
-                              return (
-                                <Paper
-                                  className="console-empty-release"
-                                  key={release.id}
-                                  variant="outlined"
-                                  sx={{
-                                    px: { xs: 0.85, sm: 1 },
-                                    py: { xs: 0.35, sm: 0.45 },
-                                    bgcolor: "action.hover",
-                                    borderColor: "divider",
-                                    opacity: 0.72,
-                                  }}
-                                >
-                                  <Stack
-                                    direction="row"
-                                    spacing={1}
-                                    alignItems="center"
-                                    justifyContent="space-between"
-                                  >
-                                    <Stack
-                                      direction="row"
-                                      spacing={0.75}
-                                      alignItems="baseline"
-                                      sx={{ minWidth: 0 }}
-                                    >
-                                      <Typography
-                                        noWrap
-                                        sx={{
-                                          fontWeight: 800,
-                                          lineHeight: 1.2,
-                                          fontSize: {
-                                            xs: "0.82rem",
-                                            sm: "0.9rem",
-                                          },
-                                        }}
-                                      >
-                                        {release.title}
-                                      </Typography>
-                                      <Typography
-                                        color="text.secondary"
-                                        noWrap
-                                        sx={{
-                                          flex: "0 0 auto",
-                                          lineHeight: 1.2,
-                                          fontSize: {
-                                            xs: "0.7rem",
-                                            sm: "0.76rem",
-                                          },
-                                        }}
-                                      >
-                                        {formatReleaseDate(
-                                          release.release_date
-                                        )}
-                                      </Typography>
-                                    </Stack>
-                                    <Chip
-                                      label="0 reservations"
-                                      size="small"
-                                      variant="outlined"
-                                      sx={{
-                                        height: 20,
-                                        flex: "0 0 auto",
-                                        "& .MuiChip-label": {
-                                          px: 0.75,
-                                          fontSize: "0.68rem",
-                                        },
-                                      }}
-                                    />
-                                  </Stack>
-                                </Paper>
-                              );
-                            }
-
-                            return (
-                              <Paper
-                                className="console-queue-release"
-                                key={release.id}
-                                variant="outlined"
-                                sx={{ p: { xs: 1, sm: 1.5, md: 2 } }}
-                              >
-                                <Stack spacing={{ xs: 1, md: 1.5 }}>
-                                  <Stack
-                                    direction="row"
-                                    spacing={1}
-                                    alignItems="center"
-                                    justifyContent="space-between"
-                                  >
-                                    <Box sx={{ minWidth: 0 }}>
-                                      <Typography
-                                        variant="h5"
-                                        sx={{
-                                          fontSize: {
-                                            xs: "1rem",
-                                            sm: "1.25rem",
-                                          },
-                                        }}
-                                      >
-                                        {release.title}
-                                      </Typography>
-                                      <Typography
-                                        color="text.secondary"
-                                        sx={{ fontSize: { xs: "0.8rem", sm: "0.875rem" } }}
-                                      >
-                                        {formatReleaseDate(
-                                          release.release_date
-                                        )}
-                                      </Typography>
-                                    </Box>
-                                    <Chip
-                                      label={`${releaseReservations.length} reservations`}
-                                      size="small"
-                                      color="primary"
-                                      variant="filled"
-                                    />
-                                  </Stack>
-
-                                  <Stack spacing={{ xs: 0.75, md: 1.25 }}>
-                                    {releaseReservations.map(
-                                      (reservation, index) => (
-                                        <Paper
-                                          className="console-queue-entry"
-                                          key={reservation.id}
-                                          variant="outlined"
-                                          sx={{
-                                            p: { xs: 1, sm: 1.5, md: 2 },
-                                            bgcolor: "background.default",
-                                          }}
-                                        >
-                                          <Stack
-                                            direction={{
-                                              xs: "column",
-                                              md: "row",
-                                            }}
-                                            spacing={{ xs: 1, md: 1.5 }}
-                                            alignItems={{
-                                              xs: "stretch",
-                                              md: "center",
-                                            }}
-                                            justifyContent="space-between"
-                                          >
-                                            <Box>
-                                              <Stack
-                                                direction="row"
-                                                spacing={0.75}
-                                                alignItems="center"
-                                                flexWrap="wrap"
-                                              >
-                                                <Chip
-                                                  label={`#${index + 1}`}
-                                                  size="small"
-                                                />
-                                                <Typography
-                                                  variant="h6"
-                                                  sx={{
-                                                    fontWeight: 900,
-                                                    fontSize: {
-                                                      xs: "1rem",
-                                                      sm: "1.125rem",
-                                                    },
-                                                  }}
-                                                >
-                                                  {reservation.employee_name}
-                                                </Typography>
-                                                <Chip
-                                                  label={
-                                                    statusLabels[
-                                                      reservation.status
-                                                    ]
-                                                  }
-                                                  color={getStatusColor(
-                                                    reservation.status
-                                                  )}
-                                                  size="small"
-                                                />
-                                              </Stack>
-                                              <Typography
-                                                color="text.secondary"
-                                                sx={{
-                                                  fontSize: {
-                                                    xs: "0.78rem",
-                                                    sm: "0.875rem",
-                                                  },
-                                                }}
-                                              >
-                                                {formatRequestTime(
-                                                  reservation.created_at
-                                                )}
-                                                {reservation.employee_contact
-                                                  ? ` - ${reservation.employee_contact}`
-                                                  : ""}
-                                              </Typography>
-                                              <Stack
-                                                spacing={0.5}
-                                                sx={{ mt: 0.5 }}
-                                              >
-                                                {(
-                                                  productsByReservation[
-                                                    reservation.id
-                                                  ] ?? []
-                                                ).map((product) => {
-                                                  const releaseUrgency =
-                                                    getReleaseUrgency(
-                                                      product.release_date
-                                                    );
-
-                                                  return (
-                                                    <Paper
-                                                      className="console-queue-product"
-                                                      data-urgency={releaseUrgency?.priority}
-                                                      key={product.id}
-                                                      variant="outlined"
-                                                      sx={{
-                                                        p: { xs: 0.75, sm: 1 },
-                                                        bgcolor:
-                                                          releaseUrgency
-                                                            ?.bgcolor ??
-                                                          "background.paper",
-                                                        borderColor:
-                                                          releaseUrgency
-                                                            ?.borderColor ??
-                                                          "divider",
-                                                      }}
-                                                    >
-                                                      <Stack
-                                                        direction="row"
-                                                        spacing={0.75}
-                                                        alignItems="center"
-                                                        justifyContent="space-between"
-                                                      >
-                                                        <Stack
-                                                          direction="row"
-                                                          spacing={0.75}
-                                                          alignItems="center"
-                                                          flexWrap="wrap"
-                                                          sx={{ minWidth: 0 }}
-                                                        >
-                                                          <Typography
-                                                            sx={{
-                                                              fontWeight: 800,
-                                                              minWidth: 0,
-                                                              fontSize: {
-                                                                xs: "0.86rem",
-                                                                sm: "0.95rem",
-                                                              },
-                                                            }}
-                                                          >
-                                                            {formatProductLabel(
-                                                              product
-                                                            )}
-                                                            {product.quantity > 1 ? ` (×${product.quantity})` : null}
-                                                          </Typography>
-                                                          {releaseUrgency ? (
-                                                            <Chip
-                                                              label={
-                                                                releaseUrgency.label
-                                                              }
-                                                              color={
-                                                                releaseUrgency.color
-                                                              }
-                                                              size="small"
-                                                              sx={{
-                                                                height: 22,
-                                                                "& .MuiChip-label":
-                                                                  {
-                                                                    px: 0.8,
-                                                                    fontSize:
-                                                                      "0.72rem",
-                                                                  },
-                                                              }}
-                                                            />
-                                                          ) : null}
-                                                        </Stack>
-                                                        <FormControl
-                                                          size="small"
-                                                          sx={{
-                                                            minWidth: {
-                                                              xs: 126,
-                                                              sm: 160,
-                                                            },
-                                                          }}
-                                                        >
-                                                          <InputLabel>
-                                                            Status
-                                                          </InputLabel>
-                                                          <Select
-                                                            label="Status"
-                                                            value={
-                                                              product.reservationProductStatus
-                                                            }
-                                                            onChange={(event) =>
-                                                              changeReservationProductStatus(
-                                                                reservation.id,
-                                                                product.id,
-                                                                event.target
-                                                                  .value as ReservationProductStatus
-                                                              )
-                                                            }
-                                                          >
-                                                            {Object.entries(
-                                                              productStatusLabels
-                                                            ).map(
-                                                              ([
-                                                                value,
-                                                                label,
-                                                              ]) => (
-                                                                <MenuItem
-                                                                  key={value}
-                                                                  value={value}
-                                                                >
-                                                                  {label}
-                                                                </MenuItem>
-                                                              )
-                                                            )}
-                                                          </Select>
-                                                        </FormControl>
-                                                      </Stack>
-                                                    </Paper>
-                                                  );
-                                                })}
-                                              </Stack>
-                                              {reservation.notes ? (
-                                                <Typography
-                                                  sx={{
-                                                    mt: 0.5,
-                                                    fontSize: {
-                                                      xs: "0.86rem",
-                                                      sm: "0.95rem",
-                                                    },
-                                                  }}
-                                                >
-                                                  {reservation.notes}
-                                                </Typography>
-                                              ) : null}
-                                            </Box>
-
-                                            <FormControl
-                                              size="small"
-                                              sx={{
-                                                minWidth: { xs: "100%", md: 190 },
-                                              }}
-                                            >
-                                              <InputLabel>Status</InputLabel>
-                                              <Select
-                                                label="Status"
-                                                value={reservation.status}
-                                                onChange={(event) =>
-                                                  changeReservationStatus(
-                                                    reservation,
-                                                    event.target
-                                                      .value as ReservationStatus
-                                                  )
-                                                }
-                                              >
-                                                {Object.entries(
-                                                  statusLabels
-                                                ).map(([value, label]) => (
-                                                  <MenuItem
-                                                    key={value}
-                                                    value={value}
-                                                  >
-                                                    {label}
-                                                  </MenuItem>
-                                                ))}
-                                              </Select>
-                                            </FormControl>
-                                          </Stack>
-                                        </Paper>
-                                      )
-                                    )}
-
-                                  </Stack>
-                                </Stack>
-                              </Paper>
-                            );
-                          })}
+                          {group.releases.map(release => (
+                            <ReservationQueueRelease key={release.id} release={release}
+                              products={products.filter(product => product.release_id === release.id)}
+                              reservations={reservationsByRelease[release.id] ?? []} entries={reservationProducts}
+                              showCanceled={showCanceledQueue} formatDate={formatReleaseDate} formatTime={formatRequestTime}
+                              getUrgency={getReleaseUrgency} onProductStatus={changeReservationProductStatus} />
+                          ))}
                         </Stack>
                       </Stack>
                     </CardContent>
@@ -4069,6 +3694,8 @@ export default function ReservationsPage() {
             >
               {releaseBeingEdited.is_active ? "Archive" : "Reactivate"}
             </Button>
+            {!releaseBeingEdited.is_active && <Button color="error" startIcon={<DeleteOutlineIcon />} disabled={savingRelease}
+              onClick={() => setReservationAction({ action: 'delete', id: releaseBeingEdited.id, title: releaseBeingEdited.title })}>Delete archived release</Button>}
             <Button disabled={savingRelease} onClick={cancelEditingRelease}>Cancel</Button>
             <Button
               variant="contained"
@@ -4085,13 +3712,15 @@ export default function ReservationsPage() {
       <Dialog
         className="reservation-console-dialog"
         open={Boolean(editingReservation)}
-        onClose={closeReservationEditor}
+        onClose={() => { if (!savingReservationEdit) closeReservationEditor(); }}
         fullWidth
         maxWidth="sm"
       >
         <DialogTitle>Edit Reservation</DialogTitle>
         <DialogContent dividers>
           <Stack spacing={2}>
+            {reservationEditorError && <Alert severity="error">{reservationEditorError}</Alert>}
+            {editingSummary === 'canceled' && <Alert severity="info">This request is canceled.</Alert>}
             <Box>
               <Typography variant="h5">
                 {editingRelease?.title ?? "Release"}
@@ -4146,7 +3775,7 @@ export default function ReservationsPage() {
                   <FormControlLabel
                     key={product.id}
                     control={
-                      <Checkbox
+                      <Checkbox disabled={savingReservationEdit || editingSummary === 'canceled'}
                         checked={editingReservationForm.productIds.includes(
                           product.id
                         )}
@@ -4165,7 +3794,7 @@ export default function ReservationsPage() {
             </Box>
 
             <TextField
-              label="Notes"
+              label="Notes" disabled={savingReservationEdit || editingSummary === 'canceled'}
               value={editingReservationForm.notes}
               onChange={(event) =>
                 setEditingReservationForm((prev) => ({
@@ -4179,18 +3808,36 @@ export default function ReservationsPage() {
             />
           </Stack>
         </DialogContent>
-        <DialogActions>
-          <Button onClick={closeReservationEditor}>Cancel</Button>
+        <DialogActions sx={{ flexWrap: 'wrap', gap: 1 }}>
+          {editingReservation && !['canceled', 'picked_up', 'empty'].includes(editingSummary)
+            && !(productsByReservation[editingReservation.id] ?? []).some(product => product.reservationProductStatus === 'picked_up')
+            && <Button color="error" startIcon={<CancelOutlinedIcon />} disabled={savingReservationEdit} sx={{ mr: 'auto' }}
+              onClick={() => setReservationAction({ action: 'cancel', id: editingReservation.id, title: editingRelease?.title ?? 'Release' })}>Cancel request</Button>}
+          <Button disabled={savingReservationEdit} onClick={closeReservationEditor}>Close</Button>
           <Button
             variant="contained"
             startIcon={<SaveIcon />}
             onClick={saveEditingReservation}
-            disabled={!editingReservationForm.productIds.length}
+            disabled={savingReservationEdit || !editingReservationForm.productIds.length || editingSummary === 'canceled'}
           >
             Save Reservation
           </Button>
         </DialogActions>
       </Dialog>
+      {reservationAction && <ReservationActionDialog key={reservationAction.action + reservationAction.id} {...reservationAction}
+        onClose={() => setReservationAction(null)} onSaved={() => {
+          if (reservationAction.action === 'delete') {
+            cancelEditingRelease();
+            setReleases(previous => previous.filter(release => release.id !== reservationAction.id));
+            setMessage('Archived release deleted.');
+            void loadData(true);
+          } else {
+            closeReservationEditor();
+            setReservationProducts(previous => previous.map(product => product.reservation_id === reservationAction.id ? { ...product, status: 'canceled' } : product));
+            setMessage('Reservation request canceled.');
+          }
+          setReservationAction(null);
+        }} />}
     </Container>
     </ThemeProvider>
   );

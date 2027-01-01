@@ -20,14 +20,13 @@ export type ReleaseProductRecord = {
   created_at: string;
 };
 
-export type ReservationStatus =
+export type ReservationProductStatus =
   | "pending"
   | "set_aside"
   | "picked_up"
   | "skipped"
-  | "canceled";
-
-export type ReservationProductStatus = ReservationStatus | "denied";
+  | "canceled"
+  | "denied";
 
 export type ReservationRecord = {
   id: string;
@@ -36,7 +35,6 @@ export type ReservationRecord = {
   employee_name: string;
   employee_contact: string | null;
   notes: string | null;
-  status: ReservationStatus;
   created_at: string;
 };
 

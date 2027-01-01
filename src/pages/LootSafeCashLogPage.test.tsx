@@ -3,12 +3,14 @@ import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import LootSafeCashLogPage from './LootSafeCashLogPage';
 
-const mocks = vi.hoisted(() => ({ fetch: vi.fn(), navigate: vi.fn(), day: vi.fn(), record: vi.fn(), counts:vi.fn(), count:vi.fn() }));
+const mocks = vi.hoisted(() => ({ workspace:vi.fn(),deposit:vi.fn(),role:'manager',rolls:vi.fn(), history:vi.fn(), fetch: vi.fn(), navigate: vi.fn(), day: vi.fn(), record: vi.fn(), counts:vi.fn(), count:vi.fn() }));
+vi.mock('../services/supabase/registerCash',()=>({fetchRegisterWorkspace:mocks.workspace,depositRegisterBatch:mocks.deposit}));
+vi.mock('../hooks/useEmployeeAuth',()=>({useEmployeeAuth:()=>({profile:{role:mocks.role,display_name:'John Correia'}})}));
 vi.mock('@tanstack/react-router', () => ({ useNavigate: () => mocks.navigate }));
 vi.mock('./reservationSupabase', () => ({ fetchLootSafeCashEntries: mocks.fetch }));
 vi.mock('../services/supabase/cashLedger', async importOriginal => ({
   ...await importOriginal<typeof import('../services/supabase/cashLedger')>(),
-  fetchCashDay: mocks.day, recordCashMovement: mocks.record,
+  recordSafeRolls:mocks.rolls, fetchSafeHistory:mocks.history, fetchCashDay: mocks.day, recordCashMovement: mocks.record,
   fetchCashCounts:mocks.counts, recordCashCount:mocks.count,
 }));
 const entry = { id: 'cash', buy_transaction_id: 'buy-123', entry_at: '2026-12-09T12:00:00Z', amount: 100, direction: 'out', reason: 'Buy', notes: 'Prepared payment' };
@@ -28,8 +30,12 @@ describe('linked safe cash entries', () => {
   });
   beforeEach(() => {
     vi.clearAllMocks();
+    mocks.role='manager';
     mocks.fetch.mockResolvedValue([entry]);
     mocks.day.mockResolvedValue(report);
+    mocks.history.mockImplementation(async counts=>counts
+      ? {counts,rows:[],total:0,pending:1,pending_value:120}
+      : {counts,rows:report.entries,total:1,cash_in:0,cash_out:100,buys:1,buy_paid:100});
     mocks.record.mockResolvedValue(undefined);
     mocks.counts.mockResolvedValue([]);
     mocks.count.mockResolvedValue(undefined);
@@ -40,6 +46,23 @@ describe('linked safe cash entries', () => {
     expect(mocks.navigate).toHaveBeenCalledWith({ to: '/loot-tracker/BuyLog/Entry/$buyId', params: { buyId: 'buy-123' }, search: { from: 'cash-log' } });
     expect(screen.queryByRole('button', { name: 'Delete' })).not.toBeInTheDocument();
     expect(screen.getByText('Cashier')).toBeInTheDocument();
+  });
+  it('filters movements by business day and separates recounts from transactions',async()=>{
+    const user=userEvent.setup();
+    render(<LootSafeCashLogPage/>);
+    await screen.findByText('Cashier');
+    await user.click(screen.getByRole('button',{name:'Yesterday'}));
+    expect(mocks.history).toHaveBeenLastCalledWith(false,'2026-12-08','2026-12-08','','',0);
+    mocks.history.mockResolvedValue({counts:true,total:2,pending:3,pending_value:500,rows:[1,2].map(id=>({
+      id,staff_label:'Lead',cash_source:'buy',counted_at:entry.entry_at,phase:'opening',business_day:report.day,
+      counted_amount:98,expected_amount:100,notes:'Count '+id,quantities:{100:98},
+    }))});
+    await user.click(screen.getByRole('tab',{name:'Safe Counts'}));
+    expect(await screen.findByText('Count 2')).toBeInTheDocument();
+    expect(screen.getByText('Count 1')).toBeInTheDocument();
+    expect(screen.getAllByText('-$2.00')).toHaveLength(2);
+    expect(screen.queryByText('Cashier')).not.toBeInTheDocument();
+    expect(mocks.history).toHaveBeenLastCalledWith(true,'','','','',0);
   });
   it('loads only the selected buy and reloads when the selected buy changes', async () => {
     const { rerender } = render(<LootSafeCashLogPage buyId="buy-123" />);
@@ -59,9 +82,70 @@ describe('linked safe cash entries', () => {
     expect(within(row).getByText('$270.00')).toBeInTheDocument();
     expect(within(row).getByText('$170.00')).toBeInTheDocument();
   });
+  it('records a manual Buy Cash withdrawal directly and prevents both directions',async()=>{
+    const user=userEvent.setup();
+    render(<LootSafeCashLogPage/>);
+    await screen.findByText('Cashier');
+    await user.click(screen.getByRole('button',{name:'New Entry'}));
+    const form=within(screen.getByRole('dialog',{name:'New Cash Log Entry'}));
+    expect(form.getByLabelText('Employee name')).toHaveValue('John Correia');
+    expect(form.getByText('Save Entry')).toBeDisabled();
+    await user.type(form.getByLabelText('Cash out'),'20.50');
+    expect(form.getByLabelText('Cash in')).toBeDisabled();
+    await user.click(form.getByText('Save Entry'));
+    expect(mocks.record).toHaveBeenCalledWith(expect.objectContaining({from:'buy',to:'external',reason:'Buy',amount:20.5}));
+  });
+  it('totals mixed rolls and blocks outgoing stock shortages without posting a cash amount',async()=>{
+    const user=userEvent.setup();
+    render(<LootSafeCashLogPage/>);
+    await screen.findByText('Cashier');
+    await user.click(screen.getByRole('button',{name:'New Entry'}));
+    const form=within(screen.getByRole('dialog'));
+    await user.click(form.getByText('Register Deposits'));
+    await user.click(form.getByText('Coins'));
+    expect(form.queryByLabelText('Cash in')).not.toBeInTheDocument();
+    await user.click(form.getByLabelText('Add Quarters'));
+    await user.click(form.getByLabelText('Add Pennies'));
+    expect(form.getByLabelText('Pennies rolls')).toHaveValue('1');
+    await user.click(form.getByLabelText('Remove Pennies'));
+    await user.type(form.getByLabelText('Pennies rolls'),'3');
+    expect(form.getByText('4 rolls')).toBeInTheDocument();
+    expect(form.getByText('$11.50')).toBeInTheDocument();
+    expect(form.getByText('Save Entry')).toBeDisabled();
+    await user.click(form.getByText('Rolls In'));
+    await user.click(form.getByText('Save Entry'));
+    expect(mocks.rolls).toHaveBeenCalledWith(expect.any(String),true,{25:1,1:3},'');
+    expect(mocks.record).not.toHaveBeenCalled();
+  });
+  it('selects pending nights, totals them in cents and banks only checked deposits',async()=>{
+    mocks.workspace.mockResolvedValue({can_deposit:true,pending:[1,2].map(id=>({
+      id:String(id),business_day:'2026-12-0'+id,recorded_at:entry.entry_at,staff_label:'Lead '+id,safe_drop_cents:id*10025,
+    }))});
+    const user=userEvent.setup();
+    render(<LootSafeCashLogPage/>);
+    await screen.findByText('Cashier');
+    await user.click(screen.getByRole('button',{name:'Create New Bank Deposit'}));
+    const form=within(screen.getByRole('dialog',{name:'Bank Deposit'}));
+    expect(form.getByText('Record Deposit')).toBeDisabled();
+    await user.click(await form.findByText('Select all'));
+    expect(form.getByText('$300.75')).toBeInTheDocument();
+    await user.click(form.getByRole('checkbox',{name:/Lead 2/}));
+    expect(form.getByText('1 of 2 deposits selected')).toBeInTheDocument();
+    await user.type(form.getByLabelText('Note (optional)'),'Night run');
+    await user.click(form.getByText('Record Deposit'));
+    expect(mocks.deposit).toHaveBeenCalledWith(['1'],expect.stringContaining('Night run'));
+  });
+  it('does not expose bank posting to leads',async()=>{
+    mocks.role='lead';
+    render(<LootSafeCashLogPage/>);
+    await screen.findByText('Cashier');
+    expect(screen.queryByText('Create New Bank Deposit')).not.toBeInTheDocument();
+  });
   it('records a show bank deposit as money leaving show cash', async () => {
     const user = userEvent.setup();
     render(<LootSafeCashLogPage />);
+    await screen.findByText('Cashier');
+    await user.click(screen.getByRole('button',{name:'More cash actions'}));
     await user.click(await screen.findByRole('combobox', { name: 'Cash source' }));
     await user.click(screen.getByRole('option', { name: 'Show cash' }));
     await user.click(screen.getByRole('button', { name: 'Withdraw cash' }));
@@ -72,30 +156,36 @@ describe('linked safe cash entries', () => {
       from: 'show', to: 'external', amount: 100, reason: 'Deposit show cash at bank',
     })));
   });
-  it('counts bills and loose coins without posting a cash movement', async () => {
+  it('counts Buy Cash bills only without posting a cash movement', async () => {
     const user = userEvent.setup();
     render(<LootSafeCashLogPage />);
-    await user.click(await screen.findByRole('button',{name:'Count buy cash'}));
-    const dialog = within(screen.getByRole('dialog',{name:'Count buy cash'}));
+    await user.click(screen.getByRole('tab',{name:'Safe Counts'}));
+    await user.click(await screen.findByRole('button',{name:'Count Safe'}));
+    const dialog = within(screen.getByRole('dialog',{name:'Daily Safe Count'}));
     await user.type(dialog.getByLabelText('$20.00'),'7');
-    await user.type(dialog.getByLabelText('$0.25'),'2');
-    expect(dialog.getByText('$140.50')).toBeInTheDocument();
-    expect(dialog.getByText('-$9.50')).toBeInTheDocument();
-    await user.click(dialog.getByRole('button',{name:'Save count'}));
-    await waitFor(()=>expect(mocks.count).toHaveBeenCalledWith(expect.any(String),'2026-12-09','buy','closing',{'2000':7,'25':2}));
+    expect(dialog.queryByLabelText('$0.25')).not.toBeInTheDocument();
+    expect(dialog.getAllByText('$140.00')).toHaveLength(2);
+    expect(dialog.getByText('-$10.00')).toBeInTheDocument();
+    await user.type(dialog.getByLabelText('Notes'),'Short');
+    await user.click(dialog.getByRole('button',{name:'Save Count'}));
+    await waitFor(()=>expect(mocks.count).toHaveBeenCalledWith(expect.any(String),'2026-12-09','buy','closing',{'2000':7},'Short'));
     expect(mocks.record).not.toHaveBeenCalled();
   });
   it('uses the value per roll when counting the safe coin roll inventory', async () => {
     const user = userEvent.setup();
     render(<LootSafeCashLogPage />);
+    await user.click(screen.getByRole('tab',{name:'Safe Counts'}));
+    await user.click(await screen.findByRole('button',{name:'Other counts'}));
     await user.click(await screen.findByRole('button',{name:'Count safe coin rolls'}));
     const dialog = within(screen.getByRole('dialog',{name:'Count safe coin rolls'}));
     await user.type(dialog.getByLabelText('25c rolls'),'3');
-    expect(dialog.getByText('$30.00')).toBeInTheDocument();
+    expect(dialog.getAllByText('$30.00')).toHaveLength(2);
   });
   it('limits roll withdrawals to safe stock and sends them to the register', async () => {
     const user = userEvent.setup();
     render(<LootSafeCashLogPage />);
+    await screen.findByText('Cashier');
+    await user.click(screen.getByRole('button',{name:'More cash actions'}));
     await user.click(await screen.findByRole('button', { name: 'Send rolls to register' }));
     const dialog = screen.getByRole('dialog', { name: 'Send rolls to register' });
     const count = within(dialog).getByLabelText('Roll count');

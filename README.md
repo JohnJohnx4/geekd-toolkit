@@ -187,10 +187,13 @@ is explicitly finalized without a new payment. Reasons and employee identities a
 In **Cash Calculator**, Leads and managers can record one opening count and
 one closing count per business date for the three tills. Opening checks each
 till against the most recent close and requires notes on discrepancies.
-Closing leaves $300 in bills plus the counted loose change in each till. The
+Count Front Left, Front Right, then Bar. Opening also saves a separate Buy Cash
+count against the opening ledger balance. Closing keeps all loose coins and
+enough bills to leave $300.00 through $300.99 in each till. The
 excess is recorded in **Register log** as a safe drop pending bank deposit.
 Safe drops are still Register Cash; only the manager's bank deposit posts
-a Register Cash withdrawal. Include a bank deposit reference when recording it.
+a Register Cash withdrawal. Select multiple drops to post them together with
+one bank reference. Apply migration 20261221001900 before using this workflow.
 
 The Safe Cash Log tracks Register, Buy and Show cash, plus the value of coin
 rolls in the safe. Use an Opening balance entry to record cash not already

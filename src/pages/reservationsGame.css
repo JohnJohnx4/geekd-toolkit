@@ -2,7 +2,7 @@
 .reserve-screen > .MuiStack-root { gap: 24px; }
 .reserve-screen > .MuiStack-root > * { margin-top: 0; }
 .reserve-account.MuiPaper-root { padding: 0; background: transparent; box-shadow: none; border: 0; }
-.reserve-account > .MuiStack-root > .MuiStack-root:first-child { display: none; }
+.reserve-account h1 { font-size: 24px; line-height: 1.3; font-weight: 700; overflow-wrap: anywhere; }
 .reserve-account .MuiAlert-root { margin-bottom: 12px; }
 .reserve-game {
   display: grid;
@@ -145,4 +145,22 @@
 }
 @media (prefers-reduced-motion: reduce) {
   .reserve-game .reserve-category { transition: none; }
+}
+
+.queue-release { border-top: 1px solid #e7e9f0; }
+.queue-release-empty { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 12px; padding: 7px 0; border-bottom: 1px solid #eef0f5; }
+.queue-product { margin-bottom: 16px; border: 1px solid #e7e9f0; border-radius: 6px; overflow: hidden; }
+.queue-employee-row { display: grid; grid-template-columns: 22px minmax(0, 1fr) 132px; align-items: start; gap: 8px; padding: 10px; border-top: 1px solid #eef0f5; }
+.queue-position { padding-top: 12px; color: #656b82; font-size: 12px !important; }
+.queue-employee-details { min-width: 0; }
+.queue-employee-details > summary { min-height: 44px; display: flex; justify-content: space-between; align-items: center; gap: 4px; cursor: pointer; list-style: none; }
+.queue-employee-details > summary::-webkit-details-marker { display: none; }
+.queue-employee-details[open] > summary > svg { transform: rotate(90deg); }
+.queue-employee-details > summary:focus-visible { outline: 2px solid #00072A; outline-offset: 2px; }
+.queue-employee-row .MuiSelect-select { min-height: 20px; padding-top: 12px; padding-bottom: 12px; font-size: 13px; }
+@media (max-width: 599px) {
+  .queue-employee-row { grid-template-columns: 16px minmax(0, 1fr) 116px; gap: 6px; padding: 10px 8px; }
+  .reservation-queue .console-controls { position: static; }
+  .reservation-queue .console-controls .MuiFormControl-root { min-width: 0; }
+  .reservation-queue .console-controls .MuiChip-root { display: none; }
 }

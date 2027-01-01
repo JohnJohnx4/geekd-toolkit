@@ -2,7 +2,7 @@
 
 Generated from the latest passing Vitest JSON report. This lists every test case, including expanded parameterized cases. Database tests and real-browser journeys are documented separately in [Buy Test Coverage](buy-test-coverage.md).
 
-Verified: **200 passed; 0 failed; 0 skipped/pending**.
+Verified: **246 passed; 0 failed; 0 skipped/pending**.
 
 ## [src/appTheme.test.ts](../src/appTheme.test.ts)
 
@@ -17,6 +17,12 @@ Verified: **200 passed; 0 failed; 0 skipped/pending**.
 - buy activity history loads compact history only when opened and supports retry after failure (passed)
 - buy activity history refreshes after a saved action and ignores responses from a previous buy (passed)
 
+## [src/components/BuyCashLogLinks.test.tsx](../src/components/BuyCashLogLinks.test.tsx)
+
+- individual cash log links lists every withdrawal and return and opens its exact entry (passed)
+- individual cash log links prevents navigation while buy edits are unsaved (passed)
+- individual cash log links supports retry if ledger entries cannot be loaded (passed)
+
 ## [src/components/BuyContactDialog.test.tsx](../src/components/BuyContactDialog.test.tsx)
 
 - contact confirmation records the selected outcome: Customer answered (passed)
@@ -28,6 +34,7 @@ Verified: **200 passed; 0 failed; 0 skipped/pending**.
 
 ## [src/components/BuyOfferFields.test.tsx](../src/components/BuyOfferFields.test.tsx)
 
+- separate singles and bulk offers totals separate per-card lots and applies presets only to their own row (passed)
 - separate singles and bulk offers defaults unpriced categories to 60% and applies that rate when a market value is entered (passed)
 - separate singles and bulk offers applies all quick presets independently and highlights the selected percentage (passed)
 - separate singles and bulk offers adjusts each percentage by one point without changing the other category (passed)
@@ -100,6 +107,8 @@ Verified: **200 passed; 0 failed; 0 skipped/pending**.
 
 ## [src/components/LootPaymentDialog.test.tsx](../src/components/LootPaymentDialog.test.tsx)
 
+- payment preparation and collection explains the additional cash entry before an increased pickup is confirmed (passed)
+- payment preparation and collection updates the additional cash notice and hides it when the increase is removed (passed)
 - payment preparation and collection rounds cash during prepare down without a second dialog (passed)
 - payment preparation and collection rounds cash during prepare up without a second dialog (passed)
 - payment preparation and collection rounds cash during complete down without a second dialog (passed)
@@ -131,6 +140,22 @@ Verified: **200 passed; 0 failed; 0 skipped/pending**.
 - numeric placeholders and keypads preserves saved nonzero values and caller input constraints (passed)
 - numeric placeholders and keypads does not change text fields or multiline inputs (passed)
 
+## [src/components/ReservationActionDialogs.test.tsx](../src/components/ReservationActionDialogs.test.tsx)
+
+- reservation confirmation dialogs requires the exact word DELETE before permanently deleting an archived release (passed)
+- reservation confirmation dialogs keeps a request without calling the cancellation API (passed)
+- reservation confirmation dialogs cancels an employee request only after confirmation (passed)
+- reservation confirmation dialogs keeps errors in the modal and preserves the typed confirmation for retry (passed)
+- reservation confirmation dialogs locks submission and dismissal while saving (passed)
+
+## [src/components/ReservationQueueRelease.test.tsx](../src/components/ReservationQueueRelease.test.tsx)
+
+- mobile product-first queue release renders release, product, and employee headings with quantities, without repeating product names per employee (passed)
+- mobile product-first queue release updates one employee product status from an accessible control (passed)
+- mobile product-first queue release reveals email and notes but retains exactly one status control when expanded (passed)
+- mobile product-first queue release shows status-save errors at the affected employee row (passed)
+- mobile product-first queue release keeps empty releases thin and allows canceled products to be managed from the sole status control (passed)
+
 ## [src/forms/buyEditForm.test.ts](../src/forms/buyEditForm.test.ts)
 
 - buy edit form model normalizes harmless formatting when comparing forms (passed)
@@ -140,6 +165,7 @@ Verified: **200 passed; 0 failed; 0 skipped/pending**.
 
 ## [src/forms/buyPaymentForm.test.ts](../src/forms/buyPaymentForm.test.ts)
 
+- buy payment validation requires new approval on a flagged card even when the adjusted payout is below threshold (passed)
 - buy payment validation allows an inline payout reduction only with adjustment permission and physical return confirmation (passed)
 - buy payment validation rechecks authorization for the adjusted payout instead of reusing approval of the old amount (passed)
 - buy payment validation can round away the last cash cents while preserving a linked check (passed)
@@ -173,6 +199,7 @@ Verified: **200 passed; 0 failed; 0 skipped/pending**.
 
 ## [src/pages/buyHistoryApi.test.ts](../src/pages/buyHistoryApi.test.ts)
 
+- buy history API filters scopes an individual cash log entry to both its ID and its buy (passed)
 - buy history API filters filters linked cash entries on the server and leaves the global log unfiltered (passed)
 - buy history API filters includes the buy and general customer actions, but not other buys from the same customer (passed)
 - buy history API filters uses a direct buy filter when a customer is not provided (passed)
@@ -209,7 +236,8 @@ Verified: **200 passed; 0 failed; 0 skipped/pending**.
 ## [src/pages/LootCustomerPortalPage.test.tsx](../src/pages/LootCustomerPortalPage.test.tsx)
 
 - Unified customer portal shows the same email sign-in for customers and employees (passed)
-- Unified customer portal sends a code without exposing history before verification (passed)
+- Unified customer portal starts Google sign-in without exposing history (passed)
+- Unified customer portal completes a Google callback and routes an employee (passed)
 - Unified customer portal explains unlinked history and avoids an unsupported time estimate (passed)
 - Unified customer portal routes employee password login to employee tools (passed)
 - Unified customer portal hides previous portal data while refreshing (passed)
@@ -239,14 +267,27 @@ Verified: **200 passed; 0 failed; 0 skipped/pending**.
 
 ## [src/pages/LootSafeCashLogPage.test.tsx](../src/pages/LootSafeCashLogPage.test.tsx)
 
+- linked safe cash entries loads an individual entry scoped to its buy (passed)
 - linked safe cash entries opens the exact linked buy and does not offer deletion of linked payments (passed)
 - linked safe cash entries loads only the selected buy and reloads when the selected buy changes (passed)
-- linked safe cash entries retains deletion for standalone cash entries only (passed)
+- linked safe cash entries shows the expected opening and current totals across cash and coins (passed)
+- linked safe cash entries records a show bank deposit as money leaving show cash (passed)
+- linked safe cash entries counts bills and loose coins without posting a cash movement (passed)
+- linked safe cash entries uses the value per roll when counting the safe coin roll inventory (passed)
+- linked safe cash entries limits roll withdrawals to safe stock and sends them to the register (passed)
 
 ## [src/pages/OnTheSpotEntryPage.test.tsx](../src/pages/OnTheSpotEntryPage.test.tsx)
 
 - on-the-spot completed entries requires a matched payment and confirmation before saving through the atomic endpoint (passed)
 - on-the-spot completed entries does not expose completed-entry submission to ordinary employees (passed)
+
+## [src/pages/RegisterCashPage.test.tsx](../src/pages/RegisterCashPage.test.tsx)
+
+- Lead register wizard finds a $300 float only from bills actually present (passed)
+- Lead register wizard compares the opening count with the previous close and saves it (passed)
+- Lead register wizard holds $300 plus change in each till and confirms the remaining safe drop (passed)
+- Lead register wizard lets a manager record the bank reference for a pending safe drop (passed)
+- supports touch-sized increments, saves a draft, and clears only the selected till (passed)
 
 ## [src/services/supabase/buys.test.ts](../src/services/supabase/buys.test.ts)
 
@@ -257,6 +298,9 @@ Verified: **200 passed; 0 failed; 0 skipped/pending**.
 
 ## [src/services/supabase/client.test.ts](../src/services/supabase/client.test.ts)
 
+- shared Supabase transport does not grant an employee role from a reservations record alone (passed)
+- shared Supabase transport shares one rotating refresh request across active screens (passed)
+- shared Supabase transport loads customers past the old 500 record limit (passed)
 - shared Supabase transport uses the same live access token for requests across domain modules (passed)
 
 ## [src/services/supabase/photos.test.ts](../src/services/supabase/photos.test.ts)
@@ -267,6 +311,15 @@ Verified: **200 passed; 0 failed; 0 skipped/pending**.
 - private photo persistence and retries skips already attached photos rather than uploading or inserting twice (passed)
 - private photo persistence and retries can retry a database-record failure after the objects were uploaded (passed)
 - private photo persistence and retries uses expiring private signed URLs and rejects a signing failure (passed)
+
+## [src/services/supabase/reservations.test.ts](../src/services/supabase/reservations.test.ts)
+
+- reservation product quantities sends cancellation through the atomic ownership-checked endpoint (passed)
+- reservation product quantities passes typed confirmation to the archive-only deletion endpoint (passed)
+- reservation product quantities automatically requests two of each new Union Arena product for John (passed)
+- reservation product quantities keeps the default one-product requests for Linda and Nicole (passed)
+- reservation product quantities does not duplicate an automatic product that is already requested (passed)
+- reservation product quantities preserves existing quantity and status when editing a reservation (passed)
 
 ## [src/utils/buyItemCount.test.ts](../src/utils/buyItemCount.test.ts)
 
@@ -308,3 +361,14 @@ Verified: **200 passed; 0 failed; 0 skipped/pending**.
 - buy log stages keeps unstarted and actively priced buys separate (passed)
 - buy log stages waits for payment readiness even after the customer is contacted (passed)
 - buy log stages keeps finalized and declined buys in Completed regardless of stale workflow flags (passed)
+
+## [src/utils/reservationQueue.test.ts](../src/utils/reservationQueue.test.ts)
+
+- product-first reservation queue groups employees under each product instead of repeating products for each employee (passed)
+- product-first reservation queue uses product request timestamps for first-come ordering, not names or original release request time (passed)
+- product-first reservation queue excludes canceled products by default, retaining them when requested (passed)
+- product-first reservation queue ignores legacy request-level status when a product is still pending (passed)
+- product-first reservation queue derives summaries only from product statuses (passed)
+- product-first reservation queue sorts dated products first, then display order, without mutating the input (passed)
+- product-first reservation queue retains requests for archived products and defaults legacy quantities to one (passed)
+- product-first reservation queue ignores unrelated and unrequested products and keeps deterministic timestamp ties (passed)

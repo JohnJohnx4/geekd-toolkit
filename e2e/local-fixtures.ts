@@ -31,7 +31,7 @@ export class LocalFixtures {
     return response.json();
   }
 
-  async actor(role: 'staff' | 'card_supervisor' | 'manager' | 'owner' | 'guest'): Promise<Actor> {
+  async actor(role: 'staff' | 'lead' | 'card_supervisor' | 'manager' | 'owner' | 'guest'): Promise<Actor> {
     const email = `buy-e2e-${role}-${this.runId}@example.invalid`;
     const password = `E2e!${randomUUID()}`;
     const response = await this.api.post('/auth/v1/admin/users', { data: { email, password, email_confirm: true } });

@@ -14,6 +14,7 @@ vi.mock('../components/BuyParticipants', () => ({ BuyParticipants: () => null })
 vi.mock("./reservationSupabase", () => ({
   fetchLootBuyLog: mocks.fetch, fetchLootBuyLogRecord: mocks.fetchOne, assignLootBuyForPricing: mocks.start,
   fetchLootStaffProfiles: vi.fn().mockResolvedValue([]), fetchLootBuyCategories: vi.fn().mockResolvedValue([]),
+  fetchEmployeeApprovalRules: vi.fn().mockResolvedValue([{ action: 'buy_card', threshold: 100 }, { action: 'buy_payout', threshold: 1000 }]),
 }));
 const row = {
   id: "buy", customer_name: "Waiting Seller", customer_phone: "4075551234", buy_type: "Pokemon",

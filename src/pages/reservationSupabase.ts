@@ -3,7 +3,6 @@
 export type {
   ReleaseRecord,
   ReleaseProductRecord,
-  ReservationStatus,
   ReservationProductStatus,
   ReservationRecord,
   ReservationProductRecord,
@@ -160,7 +159,6 @@ export {
   createReservation,
   updateReservation,
   updateReservationProductStatus,
-  updateReservationStatus,
 } from '../services/supabase/reservations';
 
 export {

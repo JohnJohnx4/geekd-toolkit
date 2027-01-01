@@ -6,7 +6,7 @@ describe("shared workspace theme", () => {
   it("uses neutral light surfaces with a restrained accent", () => {
     expect(appTheme.palette.primary.main).toBe('#00072A');
     expect(appTheme.palette.secondary.main).toBe('#46e83d');
-    expect(appTheme.palette.background.default).toBe('#f5f6fa');
+    expect(appTheme.palette.background.default).toBe('#f5f7f9');
     expect(appTheme.palette.background.paper).toBe('#ffffff');
     expect(appTheme.shape.borderRadius).toBe(8);
   });

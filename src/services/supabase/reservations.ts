@@ -1,5 +1,13 @@
 import { encodeFilter, getHeaders, requestJson } from './client';
-import type { ReleaseInput, ReleaseProductCreateInput, ReleaseProductInput, ReleaseProductRecord, ReleaseRecord, ReservationInput, ReservationProductRecord, ReservationProductStatus, ReservationRecord, ReservationStatus } from './types';
+import type { ReleaseInput, ReleaseProductCreateInput, ReleaseProductInput, ReleaseProductRecord, ReleaseRecord, ReservationInput, ReservationProductRecord, ReservationProductStatus, ReservationRecord } from './types';
+
+export const cancelOwnReservation = (id: string) => requestJson<void>('rpc/cancel_own_reservation', {
+  method: 'POST', headers: getHeaders(), body: JSON.stringify({ p_reservation_id: id }),
+});
+
+export const deleteArchivedRelease = (id: string, confirmation: string) => requestJson<void>('rpc/delete_archived_release', {
+  method: 'POST', headers: getHeaders(), body: JSON.stringify({ p_release_id: id, p_confirmation: confirmation }),
+});
 
 export const fetchReleases = (includeInactive = false) => {
   const activeFilter = includeInactive ? "" : "&is_active=eq.true";
@@ -141,7 +149,6 @@ export const ensureAutomaticReservation = async (
         employee_name: name,
         employee_contact: null,
         notes: name === "Linda" ? "Automatically reserved for the owner." : "Automatic product reservation.",
-        status: "pending",
       }),
     });
 
@@ -243,8 +250,8 @@ export const updateReservation = async (
   const existingProducts = await requestJson<ReservationProductRecord[]>(
     `reservation_products?reservation_id=eq.${encodeFilter(id)}&select=*`
   );
-  const existingStatusByProductId = new Map(
-    existingProducts.map((product) => [product.product_id, product.status])
+  const existingByProductId = new Map(
+    existingProducts.map((product) => [product.product_id, product])
   );
 
   await requestJson<void>(
@@ -263,7 +270,9 @@ export const updateReservation = async (
         reservation.product_ids.map((productId) => ({
           reservation_id: id,
           product_id: productId,
-          status: existingStatusByProductId.get(productId) ?? "pending",
+          status: existingByProductId.get(productId)?.status ?? "pending",
+          quantity: existingByProductId.get(productId)?.quantity ?? 1,
+          ...(existingByProductId.get(productId)?.created_at ? { created_at: existingByProductId.get(productId)!.created_at } : {}),
         }))
       ),
     });
@@ -281,22 +290,6 @@ export const updateReservationProductStatus = async (
     `reservation_products?reservation_id=eq.${encodeFilter(
       reservationId
     )}&product_id=eq.${encodeFilter(productId)}`,
-    {
-      method: "PATCH",
-      headers: getHeaders("return=representation"),
-      body: JSON.stringify({ status }),
-    }
-  );
-
-  return rows[0];
-};
-
-export const updateReservationStatus = async (
-  id: string,
-  status: ReservationStatus
-) => {
-  const rows = await requestJson<ReservationRecord[]>(
-    `reservations?id=eq.${encodeFilter(id)}`,
     {
       method: "PATCH",
       headers: getHeaders("return=representation"),

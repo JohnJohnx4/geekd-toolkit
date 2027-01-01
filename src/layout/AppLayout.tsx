@@ -65,7 +65,7 @@ const toolkitItems: NavItem[] = [
   { label: "Prizing Calculator", path: "/prizing", icon: PrizingIcon },
   { label: "Set Symbols", path: "/set-symbols", icon: AutoFixHighIcon },
   { label: "Timer Controller", path: "/timer-controller", icon: TimerIcon },
-  { label: "Reservations", path: "/reservations", icon: EventAvailableIcon },
+  { label: "Upcoming Release Reservations", path: "/reservations", icon: EventAvailableIcon },
   { label: "Info Hub", path: "/info-hub", icon: ArticleIcon },
   { label: "Account", path: "/account", icon: PersonIcon },
   { label: "Admin Controls", path: "/admin-controls", icon: AdminPanelSettingsIcon },
@@ -266,7 +266,10 @@ export default function AppLayout() {
   const navigationGroups = [
     { label: "", items: toolkitItems.filter((item) => item.path === "/") },
     { label: "Employee Tools", items: ["/reservations", "/info-hub", "/set-symbols"].flatMap((path) => toolkitItems.filter((item) => item.path === path)) },
-    { label: "Lead Tools", items: toolkitItems.filter((item) => item.path === "/cash-calculator") },
+    { label: "Lead Tools", items: [
+      ...toolkitItems.filter((item) => item.path === "/cash-calculator"),
+      ...visibleLootItems.filter((item) => item.path === "/loot-tracker/SafeCashLog"),
+    ] },
     { label: "Event Tools", items: ["/timer-controller", "/event-registration", "/prizing"].flatMap((path) => toolkitItems.filter((item) => item.path === path)) },
     { label: "Card Supervisor Tools", items: [...visibleLootItems, ...toolkitItems.filter((item) => item.path === "/card-show-deal-desk")] },
     { label: "Account", items: toolkitItems.filter((item) => item.path === '/account' || (profile?.is_admin && item.path === '/admin-controls')) },

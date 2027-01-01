@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import AppLayout from './AppLayout';
 
-const mocks = vi.hoisted(() => ({ navigate: vi.fn(), pathname: '/', signedIn: false, employee: false }));
+const mocks = vi.hoisted(() => ({ navigate: vi.fn(), pathname: '/', signedIn: false, employee: false, role: 'card_supervisor' }));
 vi.mock('@tanstack/react-router', () => ({
   useNavigate: () => mocks.navigate,
   useLocation: () => ({ pathname: mocks.pathname }),
@@ -12,17 +12,28 @@ vi.mock('@tanstack/react-router', () => ({
 vi.mock('../components/UnifiedLoginPanel', () => ({ default: () => <div>Unified sign-in</div> }));
 vi.mock('../hooks/useEmployeeAuth', () => ({ useEmployeeAuth: () => ({
   authSession: mocks.signedIn ? { user: { id: 'user', email: 'user@example.test' } } : null,
-  profile: mocks.employee ? { is_active: true, role: 'card_supervisor', display_name: 'Employee' } : null,
+  profile: mocks.employee ? { is_active: true, role: mocks.role, display_name: 'Employee' } : null,
   loading: false, authLoading: false, logout: vi.fn(),
 }) }));
 
 describe('route-preserving access screens', () => {
   beforeEach(() => {
+    mocks.role = 'card_supervisor';
     vi.clearAllMocks(); mocks.pathname = '/'; mocks.signedIn = false; mocks.employee = false;
     vi.stubGlobal('requestAnimationFrame', vi.fn(() => 0));
     vi.stubGlobal('cancelAnimationFrame', vi.fn());
   });
   afterEach(() => vi.unstubAllGlobals());
+  it('lets a lead open the Safe Cash Log from Lead Tools while retaining the supervisor shortcut', async () => {
+    mocks.signedIn = true; mocks.employee = true; mocks.role = 'lead';
+    const { container } = render(<AppLayout />);
+    const links = Array.from(container.querySelectorAll('[data-nav-group] button'))
+      .filter(button => button.textContent === 'Safe Cash Log');
+    expect(links.map(link => link.closest('[data-nav-group]')?.getAttribute('data-nav-group')))
+      .toEqual(['Lead Tools', 'Card Supervisor Tools']);
+    await userEvent.setup().click(links[0]);
+    expect(mocks.navigate).toHaveBeenCalledWith({ to: '/loot-tracker/SafeCashLog' });
+  });
   it('opens the account from the app bar and keeps logout in account options', async () => {
     mocks.signedIn = true; mocks.employee = true;
     const user = userEvent.setup();
