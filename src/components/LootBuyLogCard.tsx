@@ -41,7 +41,7 @@ export function LootBuyLogCard({ row, status, staffNames, showOffer, updatingCon
   const submitted = new Date(row.submitted_at);
   const validDate = !Number.isNaN(submitted.getTime());
   const games = [...new Set((row.buy_type || "Unspecified").split(/,\s*/).map((label) => label.replace(/\s*-\s*(Singles|Sealed Product)$/i, "").trim()).filter(Boolean))];
-  const statusColor = status === "Completed" ? "#138362" : status === "Declined" ? "#c34052" : "#9b6617";
+  const statusColor = stage === "completed" ? "#138362" : stage === "cancelled" ? "#c34052" : "#9b6617";
 
   return (
     <Paper component="article" aria-label={`Buy from ${name}`} variant="outlined" sx={{ minWidth: 0, overflow: "hidden", borderRadius: 1, display: "flex", flexDirection: "column", borderColor: priority ? `${priority}.main` : "divider" }}>

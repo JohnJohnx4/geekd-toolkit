@@ -21,7 +21,7 @@ import "./pages/passwordCallback";
 import AdminControlsPage from "./pages/AdminControlsPage";
 import LootNewBuyEntryPage from "./pages/LootNewBuyEntryPage";
 import SellerTabletPage from "./pages/SellerTabletPage";
-import OnTheSpotEntryPage from './pages/OnTheSpotEntryPage';
+import OnTheSpotPage from './pages/OnTheSpotPage';
 import LootBuyLogPage from "./pages/LootBuyLogPage";
 import LootBuyDetailPage from './pages/LootBuyDetailPage';
 import LootCompletedBuysPage from "./pages/LootCompletedBuysPage";
@@ -248,7 +248,7 @@ const lootLegacyRedirectRoute = createRoute({
 // --------------------
 // Route tree
 // --------------------
-const lootOnTheSpotRoute = createRoute({ getParentRoute: () => rootRoute, path: '/loot-tracker/OnTheSpot', component: OnTheSpotEntryPage });
+const lootOnTheSpotRoute = createRoute({ getParentRoute: () => rootRoute, path: '/loot-tracker/OnTheSpot', component: OnTheSpotPage });
 
 const routeTree = rootRoute.addChildren([
   createRoute({ getParentRoute: () => rootRoute, path: '/sell', component: SellerTabletPage }),

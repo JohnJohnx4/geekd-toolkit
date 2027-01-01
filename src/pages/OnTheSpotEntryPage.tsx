@@ -14,7 +14,7 @@ import { buyTypeOptions } from '../utils/buyTypes';
 import { createCompletedBuy } from '../services/supabase/buyWorkflow';
 import { intakeRequestId } from '../utils/intakeRequestId';
 
-export default function OnTheSpotEntryPage() {
+export default function OnTheSpotEntryPage({embedded=false}: {embedded?:boolean}) {
   const navigate = useNavigate();
   const { profile } = useEmployeeAuth();
   const allowed = Boolean(profile?.is_active && ['card_supervisor','manager','super_admin'].includes(profile.role));
@@ -47,8 +47,8 @@ export default function OnTheSpotEntryPage() {
     && numeric(values.singlesMarket)+numeric(values.bulkMarket)>0 && payout>0 && payment===payout && numeric(cash)>=0
     && checks.every(check=>check.check_number.trim() && numeric(check.amount)>0) && new Set(checks.map(check=>check.check_number.trim())).size===checks.length;
   if (!allowed) return <Container sx={{py:4}}><Alert severity="warning">Card Supervisor access is required to record completed buys.</Alert></Container>;
-  return <Container maxWidth="md" sx={{py:4}}><Stack spacing={3}>
-    <Box><Typography variant="h1">Record a paid buy</Typography><Typography color="text.secondary">Only for purchases already paid outside the app. For a waiting customer, use New Buy Entry.</Typography></Box>
+  return <Container maxWidth="md" disableGutters={embedded} sx={{py:embedded ? 0 : 4}}><Stack spacing={3}>
+    <Box><Typography variant={embedded ? "h2" : "h1"}>Record a paid buy</Typography><Typography color="text.secondary">Only for purchases already paid outside the app.</Typography></Box>
     {error && <Alert severity="error">{error}</Alert>}
     <Paper sx={{p:{xs:2,sm:3}}}><Stack spacing={2}>
       <Typography variant="h2">Customer and buy</Typography>

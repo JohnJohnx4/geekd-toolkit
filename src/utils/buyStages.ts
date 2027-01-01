@@ -1,6 +1,26 @@
 import type { LootBuyLogRecord } from "../pages/reservationSupabase";
 
 export type BuyLogSectionId = "needs_pricing" | "in_progress" | "needs_payment" | "ready_for_pickup" | "completed" | "cancelled";
+export type BuyHistoryGroup = "needs_pricing" | "in_progress" | "needs_payment" | "completed";
+
+export const buyHistoryGroups: Array<{id: BuyHistoryGroup; title: string; description: string}> = [
+  {id:"needs_pricing",title:"Not Started",description:"Waiting for pricing to begin."},
+  {id:"in_progress",title:"In Progress",description:"Being counted or priced."},
+  {id:"needs_payment",title:"Needs Cash / Contact",description:"Prepare payment, contact the seller, or complete pickup."},
+  {id:"completed",title:"Done or Cancelled",description:"Completed or cancelled transactions."},
+];
+
+export function buyHistoryGroup(stage: BuyLogSectionId): BuyHistoryGroup {
+  if (stage === 'ready_for_pickup') return 'needs_payment';
+  if (stage === 'cancelled') return 'completed';
+  return stage;
+}
+
+export function buyStatusLabel(stage: BuyLogSectionId) {
+  if (stage === 'completed') return 'Done';
+  if (stage === 'cancelled') return 'Cancelled';
+  return buyHistoryGroups.find(group => group.id === buyHistoryGroup(stage))!.title;
+}
 
 export const buyLogSections: Array<{ id: BuyLogSectionId; title: string; description: string }> = [
   { id: "needs_pricing", title: "Not Started", description: "Submitted buys waiting for pricing to begin." },
