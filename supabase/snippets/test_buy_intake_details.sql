@@ -16,8 +16,8 @@ do $$
 declare seller uuid; buy uuid; saved public.loot_buy_transaction_summary%rowtype;
 begin
  insert into public.loot_customers(name) values('Intake detail test') returning id into seller;
- insert into public.loot_buy_transactions(customer_id,buy_type,number_of_items,container)
- values(seller,'Singles and sealed',7,'Binder and sealed box') returning id into buy;
+ insert into public.loot_buy_transactions(customer_id,buy_type,buy_items,number_of_items,container)
+ values(seller,'Pokemon - Singles', (select jsonb_build_array(jsonb_build_object('category_id', id, 'format', 'singles')) from public.loot_buy_categories where slug='pokemon'),7,'Binder and sealed box') returning id into buy;
  select * into saved from public.loot_buy_transaction_summary where id=buy;
  if saved.number_of_items<>7 or saved.container<>'Binder and sealed box' or saved.priced_card_count<>0 then raise exception 'Intake fields did not persist separately from priced count'; end if;
  perform pg_temp.save_intake(buy,'Intake detail test','{"number_of_items":12,"container":"Blue binder"}');

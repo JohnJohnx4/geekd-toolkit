@@ -5,8 +5,8 @@ import Refresh from '@mui/icons-material/Refresh';
 import { counterError, dismissSubmission, issueTabletCode, pendingSubmissions, type CounterSubmission } from '../services/supabase/counter';
 import { formatPhone } from '../utils/buyFormatting';
 
-export function CounterInbox({ onReview, canPair, disabled }: {
-  onReview: (submission: CounterSubmission) => void; canPair: boolean; disabled: boolean;
+export function CounterInbox({ onReview, canPair, disabled, active = true }: {
+  onReview: (submission: CounterSubmission) => void; canPair: boolean; disabled: boolean; active?: boolean;
 }) {
   const [rows,setRows] = useState<CounterSubmission[] | null>(null);
   const [revision,setRevision] = useState(0);
@@ -16,21 +16,22 @@ export function CounterInbox({ onReview, canPair, disabled }: {
   const [code,setCode] = useState('');
   const [dismiss,setDismiss] = useState<CounterSubmission | null>(null);
   useEffect(()=>{
-    let active=true;
+    if (!active) return;
+    let mounted=true;
     let timer: number;
     async function load(){
       try {
         const items = await pendingSubmissions();
-        if(active){ setRows(items); setLoadError(''); }
+        if(mounted){ setRows(items); setLoadError(''); }
       } catch {
-        if(active) setLoadError('Could not refresh tablet submissions.');
+        if(mounted) setLoadError('Could not refresh tablet submissions.');
       } finally {
-        if(active) timer=window.setTimeout(load,10000);
+        if(mounted) timer=window.setTimeout(load,10000);
       }
     }
     void load();
-    return ()=>{active=false; window.clearTimeout(timer);};
-  },[revision]);
+    return ()=>{mounted=false; window.clearTimeout(timer);};
+  },[active,revision]);
   async function run(task:()=>Promise<void>){
     setBusy(true); setError('');
     try { await task(); }
@@ -59,7 +60,7 @@ export function CounterInbox({ onReview, canPair, disabled }: {
         </Stack>
       </Stack>)}
     </Stack> : !loadError && <Typography color="text.secondary">{rows?'No sellers waiting for review.':'Checking for submissions...'}</Typography>}
-    <Dialog open={!!code} onClose={()=>setCode('')} maxWidth="xs" fullWidth>
+    <Dialog open={active && !!code} onClose={()=>setCode('')} maxWidth="xs" fullWidth>
       <DialogTitle>Connect customer tablet</DialogTitle>
       <DialogContent><Stack spacing={2} pt={2}>
         <Typography>Open <strong>/sell</strong> on the store tablet using the store's Toolkit address. Enter this code within 5 minutes.</Typography>
@@ -68,7 +69,7 @@ export function CounterInbox({ onReview, canPair, disabled }: {
       </Stack></DialogContent>
       <DialogActions><Button onClick={()=>setCode('')}>Done</Button></DialogActions>
     </Dialog>
-    <Dialog open={!!dismiss} onClose={()=>setDismiss(null)}>
+    <Dialog open={active && !!dismiss} onClose={()=>setDismiss(null)}>
       <DialogTitle>Dismiss {dismiss?.customer_name}'s request?</DialogTitle>
       <DialogContent sx={{pt:2}}>This removes it from the inbox without creating a buy.</DialogContent>
       <DialogActions><Button onClick={()=>setDismiss(null)}>Back</Button>

@@ -10,14 +10,14 @@ begin
     insert into public.loot_staff_profiles(user_id, display_name, role) values(employee, 'Pricing Test Employee', 'card_supervisor');
     perform set_config('request.jwt.claims', jsonb_build_object('sub', employee, 'role', 'authenticated')::text, true);
     insert into public.loot_customers(id, name) values(customer, 'Pricing fixture');
-    insert into public.loot_buy_transactions(id, customer_id, buy_type, is_in_progress) values(buy, customer, 'Pricing fixture', true);
-    perform public.update_loot_buy_transaction_with_event(buy, 'Pricing fixture', null, current_date, 'Pricing fixture',
+    insert into public.loot_buy_transactions(id, customer_id, buy_type,buy_items, is_in_progress) values(buy, customer, 'Pokemon - Singles', (select jsonb_build_array(jsonb_build_object('category_id', id, 'format', 'singles')) from public.loot_buy_categories where slug='pokemon'), true);
+    perform public.update_loot_buy_transaction_with_event(buy, 'Pricing fixture', null, current_date, 'Pokemon - Singles',
       100,60,50,10,'Draft saved',true,false,'not_contacted',null,'Progress saved',null);
     select * into state from public.loot_buy_transactions where id = buy;
     if state.pricing_completed_at is not null or not state.is_in_progress then
       raise exception 'Saving progress incorrectly completed pricing';
     end if;
-    perform public.update_loot_buy_transaction_with_event(buy, 'Pricing fixture', null, current_date, 'Pricing fixture',
+    perform public.update_loot_buy_transaction_with_event(buy, 'Pricing fixture', null, current_date, 'Pokemon - Singles',
       120,75,50,10,'Finished pricing',false,false,'not_contacted',null,'Pricing completed',null,null,true);
     select * into state from public.loot_buy_transactions where id = buy;
     if state.is_in_progress or state.pricing_completed_at is null or state.cash_ready or state.total_cash_offer <> 85 or state.total_appraised_value <> 170 then
@@ -27,7 +27,7 @@ begin
       raise exception 'Pricing completion employee was not recorded';
     end if;
     begin
-      perform public.update_loot_buy_transaction_with_event(buy, 'Changed incorrectly', null, current_date, 'Pricing fixture',
+      perform public.update_loot_buy_transaction_with_event(buy, 'Changed incorrectly', null, current_date, 'Pokemon - Singles',
         200,100,0,0,'Should fail',false,false,'not_contacted',null,'Pricing completed again',null,null,true);
       raise exception 'Repeated completion should be rejected';
     exception when raise_exception then

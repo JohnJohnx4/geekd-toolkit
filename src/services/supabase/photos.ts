@@ -56,15 +56,28 @@ export const fetchLootBuyPhotos = (transactionId: string) => requestJson<LootBuy
   `loot_buy_photos?transaction_id=eq.${encodeURIComponent(transactionId)}&select=id,transaction_id,image_path,thumbnail_path&order=created_at.asc,id.asc`
 );
 
-export const signLootBuyPhoto = async (path: string) => {
-  const response = await fetch(`${supabaseUrl}/storage/v1/object/sign/buy-transaction-images/${encodeStoragePath(path)}`, {
+const signed = new Map<string,{ url:string; until:number }>();
+let signingSession = '';
+export const signLootBuyPhoto = async (path: string, bucket = 'buy-transaction-images') => {
+  if (/^https?:\/\//i.test(path)) return path;
+  if (signingSession !== reservationsAccessToken) { signed.clear(); signingSession = reservationsAccessToken; }
+  const session = signingSession;
+  const key = bucket+'/'+path;
+  const cached = signed.get(key);
+  if (cached && cached.until>Date.now()) return cached.url;
+  const response = await fetch(`${supabaseUrl}/storage/v1/object/sign/${bucket}/${encodeStoragePath(path)}`, {
     method: 'POST',
     headers: getHeaders(),
-    body: JSON.stringify({ expiresIn: 3600 }),
+    body: JSON.stringify({ expiresIn: 300 }),
   });
   if (!response.ok) throw new Error('Unable to load the buy photo.');
   const result = await response.json() as { signedURL: string };
-  return `${supabaseUrl}/storage/v1${result.signedURL}`;
+  const url = `${supabaseUrl}/storage/v1${result.signedURL}`;
+  if (session===signingSession) {
+    if(signed.size>=500) signed.delete(signed.keys().next().value!);
+    signed.set(key,{url,until:Date.now()+240000});
+  }
+  return url;
 };
 
 export const saveLootBuyPhotos = async (transactionId: string, photos: import('../../utils/buyPhotos').PendingBuyPhoto[]) => {

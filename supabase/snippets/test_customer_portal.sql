@@ -8,16 +8,18 @@ set local role authenticated;
 select set_config('request.jwt.claim.role', 'authenticated', true);
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000203', true);
 do $$
-declare a uuid; b uuid; data jsonb;
+declare a uuid; b uuid; data jsonb; game uuid := (select id from public.loot_buy_categories where slug='pokemon');
 begin
  insert into public.loot_customers(name, notes, government_id_number) values('Seller A', 'PRIVATE NOTE', 'PRIVATE ID') returning id into a;
  insert into public.loot_customers(name) values('Seller B') returning id into b;
- insert into public.loot_buy_transactions(customer_id, buy_type, cash_offer) values(a, 'A cards', 10), (b, 'B cards', 20);
+ insert into public.loot_buy_transactions(customer_id, buy_type, buy_items, cash_offer) values
+   (a, 'Pokemon - Singles', jsonb_build_array(jsonb_build_object('category_id', game, 'format', 'singles')), 10),
+   (b, 'Pokemon - Sealed Product', jsonb_build_array(jsonb_build_object('category_id', game, 'format', 'sealed')), 20);
  perform public.link_loot_customer_account(a, 'portal-a@example.invalid');
  perform public.link_loot_customer_account(b, 'portal-b@example.invalid');
  perform set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000201', true);
  data := public.customer_buy_portal();
- if jsonb_array_length(data->'buys') <> 1 or data->'buys'->0->>'buy_type' <> 'A cards' then
+ if jsonb_array_length(data->'buys') <> 1 or data->'buys'->0->>'buy_type' <> 'Pokemon - Singles' then
    raise exception 'Customer isolation failed';
  end if;
  if data::text like '%PRIVATE%' or data::text like '%Seller B%' then raise exception 'Private data leaked'; end if;
@@ -28,7 +30,7 @@ begin
  exception when raise_exception then if sqlerrm <> 'Employee access is required.' then raise; end if; end;
  perform set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000202', true);
  data := public.customer_buy_portal();
- if jsonb_array_length(data->'buys') <> 1 or data->'buys'->0->>'buy_type' <> 'B cards' then raise exception 'Second customer isolation failed'; end if;
+ if jsonb_array_length(data->'buys') <> 1 or data->'buys'->0->>'buy_type' <> 'Pokemon - Sealed Product' then raise exception 'Second customer isolation failed'; end if;
 end;
 $$;
 rollback;

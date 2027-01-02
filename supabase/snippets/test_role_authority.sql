@@ -41,7 +41,7 @@ begin
  if public.is_reservation_admin() then raise exception 'Owner must not be admin'; end if;
  perform set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000101', true);
  insert into public.loot_customers(name) values ('Authority test') returning id into customer;
- insert into public.loot_buy_transactions(customer_id, buy_type, cash_offer) values(customer, 'Test', 1000) returning id into buy;
+ insert into public.loot_buy_transactions(customer_id, buy_type,buy_items, cash_offer) values(customer, 'Pokemon - Singles', (select jsonb_build_array(jsonb_build_object('category_id', id, 'format', 'singles')) from public.loot_buy_categories where slug='pokemon'), 1000) returning id into buy;
  perform pg_temp.price_buy(buy);
  perform public.complete_loot_buy_payment_plan(buy,1000,'[]','Manager');
  perform set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000104', true);
@@ -52,7 +52,7 @@ begin
    raise exception 'Guest payout succeeded';
  exception when raise_exception then if sqlerrm <> 'Employee access is required.' then raise; end if; end;
  perform set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000101', true);
- insert into public.loot_buy_transactions(customer_id, buy_type, cash_offer) values(customer, 'Test', 1001) returning id into buy;
+ insert into public.loot_buy_transactions(customer_id, buy_type,buy_items, cash_offer) values(customer, 'Pokemon - Singles', (select jsonb_build_array(jsonb_build_object('category_id', id, 'format', 'singles')) from public.loot_buy_categories where slug='pokemon'), 1001) returning id into buy;
  perform pg_temp.price_buy(buy);
  begin
    perform public.complete_loot_buy_payment_plan(buy,1001,'[]','Manager');

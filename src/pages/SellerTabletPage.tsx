@@ -16,7 +16,9 @@ export default function SellerTabletPage() {
   const [code, setCode] = useState('');
   const [games, setGames] = useState<TabletGame[] | null>(null);
   const [step, setStep] = useState(0);
-  const [name, setName] = useState('');
+  const [firstName, setFirstName] = useState('');
+  const [lastName, setLastName] = useState('');
+  const name = [firstName, lastName].map(part => part.trim().replace(/\s+/g, ' ')).filter(Boolean).join(' ');
   const [phone, setPhone] = useState('');
   const [seller, setSeller] = useState<TabletSeller | null>(null);
   const [selection, setSelection] = useState<string[]>([]);
@@ -28,7 +30,7 @@ export default function SellerTabletPage() {
 
   function reset(next = 0) {
     setSeller(null);
-    setStep(next); setPhone(''); setName(''); setSelection([]); setCancel(false);
+    setStep(next); setPhone(''); setFirstName(''); setLastName(''); setSelection([]); setCancel(false);
     setError(''); setRequestId(intakeRequestId()); setRevision(v => v + 1);
   }
   useEffect(() => {
@@ -68,7 +70,8 @@ export default function SellerTabletPage() {
   const choices = games?.flatMap(game => (['singles','sealed'] as const)
     .filter(format => selection.includes(game.id + ':' + format))
     .map(format => ({ category_id: game.id, format, label: game.name + (format === 'singles' ? ' singles' : ' sealed product') }))) ?? [];
-  const valid = cleanPhone(phone).length === 10 && (!seller || seller.status==='existing' || (seller.status==='new' && name.trim())) && (step === 0 || choices.length > 0);
+  const hasFullName = !!firstName.trim() && !!lastName.trim() && name.length <= 100;
+  const valid = cleanPhone(phone).length === 10 && (!seller || seller.status==='existing' || (seller.status==='new' && hasFullName)) && (step === 0 || choices.length > 0);
   async function submit() {
     if (busy) return;
     setError('');
@@ -140,7 +143,13 @@ export default function SellerTabletPage() {
             </Box>
             {seller.status==='open' && <Alert severity="info">A tablet request for this number is waiting for staff review. You can submit another once staff accept or dismiss it.</Alert>}
             {seller.status==='ambiguous' && <Alert severity="warning">More than one seller uses this number. Staff can help verify your details.</Alert>}
-            {seller.status==='new' && <TextField autoFocus label="Your full name" required autoComplete="off" value={name} onChange={e=>setName(e.target.value)} slotProps={{htmlInput:{maxLength:100,autoCapitalize:'words'}}} />}
+            {seller.status==='new' && <Stack direction={{xs:'column',sm:'row'}} spacing={1.5}>
+              <TextField autoFocus fullWidth label="First name" required autoComplete="off" value={firstName} disabled={busy}
+                onChange={e=>setFirstName(e.target.value)} slotProps={{htmlInput:{maxLength:99,autoCapitalize:'words'}}} />
+              <TextField fullWidth label="Last name" required autoComplete="off" value={lastName} disabled={busy}
+                onChange={e=>setLastName(e.target.value)} slotProps={{htmlInput:{maxLength:99,autoCapitalize:'words'}}}
+                error={name.length>100} helperText={name.length>100 ? 'Use 100 characters or fewer for your full name.' : undefined} />
+            </Stack>}
             <Button variant="outlined" onClick={()=>reset()}>Use a different number</Button>
           </>}
           {step===1 && <>

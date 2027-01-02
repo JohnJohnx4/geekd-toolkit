@@ -13,10 +13,10 @@ import SellOutlinedIcon from "@mui/icons-material/SellOutlined";
 import { useEmployeeAuth } from "../hooks/useEmployeeAuth";
 
 const tools = [
-  { label: 'Reservations', path: '/reservations', icon: EventAvailableIcon, color: '#00072A', background: '#eef0f6', group: 'Employee Tools' },
+  { label: 'Request Product Holds', path: '/reservations', icon: EventAvailableIcon, color: '#00072A', background: '#eef0f6', group: 'Employee Tools' },
   { label: 'Info Hub', path: '/info-hub', icon: ArticleOutlinedIcon, color: '#287ba2', background: '#edf6fc', group: 'Employee Tools' },
   { label: 'Set Symbols', path: '/set-symbols', icon: StyleOutlinedIcon, color: '#138362', background: '#edf8f3', group: 'Employee Tools' },
-  { label: 'Cash Calculator', path: '/cash-calculator', icon: PaymentsOutlinedIcon, color: '#138362', background: '#edf8f3', group: 'Lead Tools' },
+  { label: 'Opening & Closing Procedures', path: '/cash-calculator', icon: PaymentsOutlinedIcon, color: '#138362', background: '#edf8f3', group: 'Lead Tools' },
   { label: 'Timer Controller', path: '/timer-controller', icon: TimerOutlinedIcon, color: '#287ba2', background: '#edf6fc', group: 'Event Tools' },
   { label: 'Event Registration', path: '/event-registration', icon: EventNoteOutlinedIcon, color: '#b66e30', background: '#fff5ed', group: 'Event Tools' },
   { label: 'Prizing Calculator', path: '/prizing', icon: EmojiEventsOutlinedIcon, color: '#aa536f', background: '#fceff4', group: 'Event Tools' },

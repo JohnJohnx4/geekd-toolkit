@@ -18,7 +18,7 @@ const pools = {
 type Pool = keyof typeof pools;
 const types = {
   buy: ['Buy','Cash for Safe','Other'],
-  register: ['Deposit','Bank Deposit','Coins','Other'],
+  register: ['Deposit','Coins','Other'],
 };
 const validAmount = (value:string) => /^(?:\d{1,10}(?:\.\d{1,2})?|\.\d{1,2})$/.test(value) && Number(value)>0;
 
@@ -48,7 +48,7 @@ export default function SafeEntryDialog({inventory,employee,onClose,onSaved}:{
   function changeAmount(input:boolean,value:string){
     if(!/^\d{0,10}(?:\.\d{0,2})?$/.test(value))return;
     if(input)setIn(value);else setOut(value);
-    if(value && kind!=='Other')setKind(types[pool][pool==='buy'?Number(input):Number(!input)]);
+    if(value && kind!=='Other')setKind(pool==='buy'?(input?'Cash for Safe':'Buy'):(input?'Deposit':'Other'));
   }
   async function save(){
     if(!valid || busy)return;
@@ -122,7 +122,7 @@ export default function SafeEntryDialog({inventory,employee,onClose,onSaved}:{
           <Stack direction="row" gap={1}>
             {(Object.keys(pools) as Pool[]).map(key=><Button key={key} disabled={locked} fullWidth
               variant={pool===key?'contained':'outlined'} aria-pressed={pool===key} sx={{textAlign:'left',justifyContent:'start',px:1.25}}
-              onClick={()=>{if(pool===key)return;setPool(key);setKind(types[key][key==='buy'?Number(incoming):Number(!!cashOut)]);}}>
+              onClick={()=>{if(pool===key)return;setPool(key);setKind(key==='buy'?(incoming?'Cash for Safe':'Buy'):(cashOut?'Other':'Deposit'));}}>
               <Box>{pools[key][0]}<Typography display="block" variant="caption">{pools[key][1]}</Typography></Box>
             </Button>)}
           </Stack>

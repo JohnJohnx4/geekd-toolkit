@@ -106,8 +106,14 @@ begin
   if sqlerrm not like '%authorized high-value approver%' then raise; end if;
  end;
  raise notice 'PASS: invalid payment and unauthorized high-value entries rejected';
- replay:=public.create_completed_loot_buy(gen_random_uuid(),entry||jsonb_build_object('cash_offer',1000),1000,'[]');
- if exists(select 1 from public.loot_buy_authorizations where buy_transaction_id=replay) then raise exception 'Exact threshold unexpectedly required approval.'; end if;
+ begin
+  perform public.create_completed_loot_buy(gen_random_uuid(),entry||jsonb_build_object('cash_offer',1000),1000,'[]');
+  raise exception 'Exact threshold bypassed approval.';
+ exception when others then
+  if sqlerrm not like '%authorized high-value approver%' then raise; end if;
+ end;
+ replay:=public.create_completed_loot_buy(gen_random_uuid(),entry||jsonb_build_object('cash_offer',999.99),999.99,'[]');
+ if exists(select 1 from public.loot_buy_authorizations where buy_transaction_id=replay) then raise exception 'Below threshold unexpectedly required approval.'; end if;
  perform set_config('request.jwt.claims',jsonb_build_object('sub',current_setting('test.super_admin'),'role','authenticated')::text,true);
  replay:=public.create_completed_loot_buy(gen_random_uuid(),entry||jsonb_build_object('cash_offer',1001),1001,'[]');
  if not exists(select 1 from public.loot_buy_authorizations where buy_transaction_id=replay and approved_by=auth.uid()) then raise exception 'High-value approval actor was not recorded.'; end if;
@@ -250,7 +256,8 @@ begin
    perform public.adjust_loot_buy_payout(buy,80,90,30,true);
    raise exception 'Collected payout was adjusted';
  exception when others then if sqlerrm not like '%uncollected, priced buy%' then raise; end if; end;
- if not exists(select 1 from public.loot_activity_events where buy_transaction_id=buy and action='buy_payout_adjusted' and actor_user_id=supervisor) then raise exception 'Payout adjustment missing staff audit trail.'; end if;
+ if exists(select from public.loot_activity_events) then raise exception 'Global audit log exposed to supervisor.';end if;
+ if not exists(select 1 from public.tracker_buy_history(buy) where buy_transaction_id=buy and action='buy_payout_adjusted' and actor_user_id=supervisor) then raise exception 'Payout adjustment missing staff audit trail.'; end if;
  if has_function_privilege('anon','public.adjust_loot_buy_payout(uuid,numeric,numeric,numeric,boolean)','execute') then raise exception 'Anonymous payout adjustment allowed.'; end if;
  raise notice 'PASS: rounded offers, percentage allocation, partial returns, cash topups, stale writes, authorization, checks, reconciliation, and adjusted pickup';
  insert into public.loot_buy_transactions(customer_id,buy_type,buy_items) values(customer,category.name||' - Singles',entry->'buy_items') returning id into buy;

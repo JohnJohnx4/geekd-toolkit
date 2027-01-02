@@ -32,6 +32,12 @@ describe("buy stage entry points", () => {
     expect(mocks.fetchOne).toHaveBeenCalledWith('buy');
   });
   beforeEach(() => { vi.clearAllMocks(); sessionStorage.clear(); mocks.fetch.mockResolvedValue([row]); });
+  it.each([undefined, { search: 'Waiting' }])('defaults to table view with preferences %s', async (saved) => {
+    if (saved) sessionStorage.setItem('geekd.buyLog.filters', JSON.stringify(saved));
+    render(<LootBuyLogPage />);
+    expect(await screen.findByRole('table')).toHaveTextContent('Waiting Seller');
+    expect(screen.getByRole('button', { name: 'Table' })).toHaveAttribute('aria-pressed', 'true');
+  });
   it("groups payment and contact work together, without losing the action for each buy", async () => {
     const user = userEvent.setup();
     const priced = { ...row, pricing_completed_at: '2026-12-08', total_appraised_value: 100 };
@@ -41,7 +47,9 @@ describe("buy stage entry points", () => {
       { ...priced,id:'done',customer_name:'Done Seller',customer_decision:'accepted' },
       { ...priced,id:'cancelled',customer_name:'Cancelled Seller',customer_decision:'declined' },
     ]);
+    sessionStorage.setItem('geekd.buyLog.filters', JSON.stringify({ view: 'cards' }));
     render(<LootBuyLogPage />);
+    expect(screen.getByRole('button', { name: 'Cards' })).toHaveAttribute('aria-pressed', 'true');
     const needs = await screen.findByRole('button',{name:/Needs Cash \/ Contact/});
     expect(screen.getByRole('button',{name:/^Not Started/})).toBeVisible();
     expect(screen.getByRole('button',{name:/^In Progress/})).toBeVisible();

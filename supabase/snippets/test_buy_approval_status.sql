@@ -13,8 +13,8 @@ declare seller uuid; buy uuid; status jsonb;
 begin
  update public.employee_approval_rules set threshold=1000 where action='buy_payout';
  insert into public.loot_customers(name) values('Approval test') returning id into seller;
- insert into public.loot_buy_transactions(customer_id,buy_type,cash_offer,appraised_value)
- values(seller,'Approval test',1000,2000) returning id into buy;
+ insert into public.loot_buy_transactions(customer_id,buy_type,buy_items,cash_offer,appraised_value)
+ values(seller,'Pokemon - Singles', (select jsonb_build_array(jsonb_build_object('category_id', id, 'format', 'singles')) from public.loot_buy_categories where slug='pokemon'),1000,2000) returning id into buy;
  status := public.loot_buy_approval_status(buy);
  if (status->>'required')::boolean then raise exception 'Exact threshold incorrectly requires approval'; end if;
  update public.loot_buy_transactions set cash_offer=1250 where id=buy;

@@ -434,10 +434,10 @@ export default function RegisterCashPage() {
   if (!allowed) return <CashCalculator />;
   return <Container maxWidth="md" sx={{py:{xs:2.5,md:4}}}><Stack spacing={2.5}>
     <Stack direction="row" alignItems="baseline" useFlexGap flexWrap="wrap" gap={1} justifyContent="space-between">
-      <Typography variant="h1">Cash Calculator</Typography>
+      <Typography variant="h1">Opening &amp; Closing Procedures</Typography>
       {workspace && <Typography variant="body2" color="text.secondary">Business date: {workspace.day}</Typography>}
     </Stack>
-    <Tabs value={tab} onChange={(_,value)=>setTab(value)} variant="scrollable" scrollButtons="auto" aria-label="Cash Calculator views">
+    <Tabs value={tab} onChange={(_,value)=>setTab(value)} variant="scrollable" scrollButtons="auto" aria-label="Opening &amp; Closing Procedures views">
       <Tab value="opening" label="Opening" /><Tab value="closing" label="Closing" />
       <Tab value="log" label="Register log" /><Tab value="quick" label="Quick calculator" />
     </Tabs>

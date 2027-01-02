@@ -13,6 +13,8 @@ export type DeskReview = DeskBuy & {
   card_review_note: string | null; total_cash_offer: number; total_appraised_value: number; updated_at: string;
 };
 export type BuyDesk = {
+  held?:number;oldest?:DeskBuy[];
+  periods?:{today:number;transactions:number;week:number;month:number;average:number|null};
   can_price: boolean; can_approve: boolean; threshold: number;
   submitted: number; waiting: number; pricing: number; ready: number; funding: number;
   queue: DeskBuy[]; mine: DeskBuy[]; reviews: DeskReview[];

@@ -1,3 +1,4 @@
+import {requestJson} from '../services/supabase/client';
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Outlet, useLocation, useNavigate } from "@tanstack/react-router";
 import {
@@ -56,13 +57,13 @@ type NavItem = {
 
 const toolkitItems: NavItem[] = [
   { label: "Dashboard", path: "/", icon: HomeIcon, end: true },
-  { label: "Cash Calculator", path: "/cash-calculator", icon: MoneyIcon },
+  { label: "Opening & Closing Procedures", path: "/cash-calculator", icon: MoneyIcon },
   { label: "Card Show Deal Desk", path: "/card-show-deal-desk", icon: SellOutlinedIcon },
   { label: "Event Registration", path: "/event-registration", icon: EventNoteIcon },
   { label: "Prizing Calculator", path: "/prizing", icon: PrizingIcon },
   { label: "Set Symbols", path: "/set-symbols", icon: AutoFixHighIcon },
   { label: "Timer Controller", path: "/timer-controller", icon: TimerIcon },
-  { label: "Upcoming Release Reservations", path: "/reservations", icon: EventAvailableIcon },
+  { label: "Request Product Holds", path: "/reservations", icon: EventAvailableIcon },
   { label: "Info Hub", path: "/info-hub", icon: ArticleIcon },
   { label: "Account", path: "/account", icon: PersonIcon },
   { label: "Admin Controls", path: "/admin-controls", icon: AdminPanelSettingsIcon },
@@ -70,12 +71,19 @@ const toolkitItems: NavItem[] = [
 
 const lootItems: NavItem[] = [
   { label: "Dashboard", path: "/loot-tracker", icon: InventoryIcon, end: true },
-  { label: "New Buys", path: "/loot-tracker/NewBuyEntry", icon: AddCircleIcon },
-  { label: "On the Spot", path: "/loot-tracker/OnTheSpot", icon: MoneyIcon },
-  { label: "Buy History", path: "/loot-tracker/BuyLog", icon: HistoryIcon, relatedPaths: ["/loot-tracker/WorkInProgress","/loot-tracker/AwaitingPickup","/loot-tracker/CompletedBuys","/loot-tracker/ActivityLog"] },
+  { label: "Buy Intake", path: "/loot-tracker/NewBuyEntry", icon: AddCircleIcon },
+  { label: "Buy Log", path: "/loot-tracker/BuyLog", icon: HistoryIcon, relatedPaths: ["/loot-tracker/WorkInProgress"] },
+  {label:"Awaiting Pickup",path:"/loot-tracker/AwaitingPickup",icon:EventAvailableIcon,relatedPaths:["/loot-tracker/BuyLog/ReadyForPickup"]},
+  {label:"Completed Buys",path:"/loot-tracker/CompletedBuys",icon:HistoryIcon},
+  {label:"Employee Trades",path:"/loot-tracker/EmployeeTrades",icon:MoneyIcon},
+  {label:"Consignment",path:"/loot-tracker/Consignment",icon:SellOutlinedIcon},
+  {label:"Card Show",path:"/loot-tracker/CardShow",icon:EventNoteIcon},
+  {label:"Singles Inventory",path:"/loot-tracker/SinglesInventory",icon:InventoryIcon},
+  {label:"Analytics",path:"/loot-tracker/Analytics",icon:PrizingIcon},
+  {label:"Activity Log",path:"/loot-tracker/ActivityLog",icon:HistoryIcon},
   { label: "Customers", path: "/loot-tracker/Customers", icon: GroupsIcon },
 ];
-const safeLogItem: NavItem = {label:"Safe Cash Log",path:"/loot-tracker/SafeCashLog",icon:AccountBalanceIcon};
+const safeLogItem: NavItem = {label:"Safe Log",path:"/loot-tracker/SafeCashLog",icon:AccountBalanceIcon};
 
 const buyIntakeAllowedLootPaths = new Set([
   "/loot-tracker/customer",
@@ -110,6 +118,16 @@ export default function AppLayout() {
     logout,
   } = useEmployeeAuth();
   const isBuyIntakeOnly = Boolean(authSession && !loading && (!profile || !profile.is_active || profile.role === "guest"));
+  const [pickups,setPickups]=useState<number|null>(null);
+  useEffect(()=>{
+    if(!profile?.is_active||profile.role==='guest')return;
+    let active=true;
+    const refresh=()=>requestJson<number>('rpc/tracker_pickups',{method:'POST',body:'{}'}).then(n=>{if(active)setPickups(n);}).catch(()=>{if(active)setPickups(null);});
+    void refresh();
+    const timer=setInterval(refresh,60000);
+    window.addEventListener('focus',refresh);
+    return ()=>{active=false;clearInterval(timer);window.removeEventListener('focus',refresh);};
+  },[profile?.is_active,profile?.role,location.pathname]);
   const profileRoleLabel = profile?.role
     ? EMPLOYEE_ROLE_OPTIONS.find((option) => option.value === profile.role)?.label || profile.role.replace(/_/g, " ")
     : "Employee";
@@ -230,7 +248,7 @@ export default function AppLayout() {
           <Icon fontSize="small" />
         </ListItemIcon>
         <ListItemText
-          primary={item.label}
+          primary={item.label==='Awaiting Pickup'&&pickups!==null?item.label+' ('+pickups+')':item.label}
           primaryTypographyProps={{
             fontSize: 13,
             fontFamily: "inherit",
@@ -238,14 +256,19 @@ export default function AppLayout() {
           }}
         />
       </Box>
+      {item===safeLogItem && active && <Stack ml={3} gap={0.5}>
+       {['Cash Logs','Safe Counts'].map((label,i)=>{
+         const path=item.path+(i?'/Counts':'');
+         return <Button key={label} onClick={()=>handleNavigation(path)} sx={{justifyContent:'flex-start',color:location.pathname===path?'secondary.main':'#c4cde3'}}>{label}</Button>;
+       })}
+      </Stack>}
       </Box>
     );
   };
 
   const visibleLootItems = isBuyIntakeOnly
     ? lootItems.filter((item) => buyIntakeAllowedLootPaths.has(item.path))
-    : lootItems.filter(item => item.path !== '/loot-tracker/OnTheSpot' ||
-      ['card_supervisor','manager','super_admin'].includes(profile?.role || ''));
+    : lootItems.filter(item=>!['Analytics','Activity Log'].includes(item.label)||profile?.role==='manager'||profile?.role==='super_admin');
   const currentPage = [...toolkitItems, ...lootItems, safeLogItem]
     .filter(isActive)
     .sort((left, right) => right.path.length - left.path.length)[0]?.label || "Geek'd Toolkit";

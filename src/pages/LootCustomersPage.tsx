@@ -1,3 +1,17 @@
+import {requestJson} from '../services/supabase/client';
+import {formatMoney} from '../utils/buyFormatting';
+function CustomerPurchases({id}:{id:string}) {
+ const [rows,setRows]=useState<{id:string;transaction_date:string;buy_type:string;customer_decision:string;total_cash_offer:number}[]>([]);
+ const [error,setError]=useState(false);
+ useEffect(()=>{
+  let active=true;
+  requestJson<typeof rows>('loot_buy_transaction_summary?select=id,transaction_date,buy_type,customer_decision,total_cash_offer&customer_id=eq.'+encodeURIComponent(id)+'&order=submitted_at.desc').then(list=>{if(active)setRows(list);}).catch(()=>{if(active)setError(true);});
+  return ()=>{active=false;};
+ },[id]);
+ return <Paper sx={{p:2,maxHeight:280,overflow:'auto'}}><Typography variant="h2">Transaction history</Typography>
+ {error&&<Alert severity="error">Unable to load transactions.</Alert>}
+ {rows.map(r=><Button key={r.id} fullWidth sx={{justifyContent:'start',textAlign:'left'}} href={'/loot-tracker/BuyLog?buy='+r.id}>{r.transaction_date} · {r.buy_type} · {r.customer_decision||'Open'} · {formatMoney(r.total_cash_offer)}</Button>)}</Paper>;
+}
 import { useEffect, useMemo, useState } from "react";
 import {
   Alert,
@@ -141,7 +155,7 @@ const getChangeSummary = (
 export default function LootCustomersPage() {
   const { profile } = useEmployeeAuth();
   const [customers, setCustomers] = useState<LootCustomerSummaryRecord[]>([]);
-  const [search, setSearch] = useState("");
+  const [search, setSearch] = useState(()=>new URLSearchParams(window.location.search).get('search')||'');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [editCustomer, setEditCustomer] =
@@ -263,7 +277,7 @@ export default function LootCustomersPage() {
                       <TableCell>Phone</TableCell>
                       <TableCell align="right">Total Buys</TableCell>
                       <TableCell align="right">Open Buys</TableCell>
-                      <TableCell>Latest Buy</TableCell>
+                      <TableCell>Total paid</TableCell><TableCell>Value acquired</TableCell><TableCell>Latest Buy</TableCell>
                       <TableCell>Notes</TableCell>
                     </TableRow>
                   </TableHead>
@@ -308,7 +322,7 @@ export default function LootCustomersPage() {
                             }
                           />
                         </TableCell>
-                        <TableCell>{formatDate(customer.latest_buy_date)}</TableCell>
+                        <TableCell>{formatMoney(customer.total_paid||0)}</TableCell><TableCell>{formatMoney(customer.total_value||0)}</TableCell><TableCell>{formatDate(customer.latest_buy_date)}</TableCell>
                         <TableCell sx={{ maxWidth: 320 }}>
                           <Typography
                             variant="body2"
@@ -528,6 +542,7 @@ function CustomerEditDialog({
           {editForm ? (
             <Box sx={{ flex: 1, overflowY: "auto", p: { xs: 2, md: 3 } }}>
               <Stack spacing={2.5}>
+                {customer&&<CustomerPurchases key={customer.id} id={customer.id}/>}
                 <Paper sx={{ p: 2 }}>
                   <Stack spacing={1.5}>
                     <Typography variant="h2">Customer account</Typography>

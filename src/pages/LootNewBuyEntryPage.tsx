@@ -64,7 +64,7 @@ const initialForm: BuyEntryForm = {
   notes: "",
 };
 
-export default function LootNewBuyEntryPage({ tabletOnly = false }: { tabletOnly?: boolean }) {
+export default function LootNewBuyEntryPage({ embedded = false, active = true }: { embedded?: boolean; active?: boolean }) {
   const [submission, setSubmission] = useState<CounterSubmission | null>(null);
   const [requestId, setRequestId] = useState(intakeRequestId);
   const [itemCount, setItemCount] = useState('');
@@ -279,15 +279,15 @@ export default function LootNewBuyEntryPage({ tabletOnly = false }: { tabletOnly
   };
 
   return (
-    <Box sx={{ minHeight: tabletOnly ? undefined : "100vh", bgcolor: "background.default" }}>
-      <Container maxWidth="md" disableGutters={tabletOnly} sx={{ py: tabletOnly ? 0 : { xs: 2.5, md: 5 } }}>
+    <Box sx={{ minHeight: embedded ? undefined : "100vh", bgcolor: "background.default" }}>
+      <Container maxWidth="md" disableGutters={embedded} sx={{ py: embedded ? 0 : { xs: 2.5, md: 5 } }}>
         <Stack spacing={3}>
-          {!tabletOnly && <Stack direction="row" justifyContent="space-between" alignItems="center">
-            <Typography variant="h1">New Buys</Typography>
+          {!embedded && <Stack direction="row" justifyContent="space-between" alignItems="center">
+            <Typography variant="h1">Buy Intake</Typography>
             {!submitted && <Button onClick={() => setCancelOpen(true)} disabled={saving}>Cancel buy entry</Button>}
           </Stack>}
           {!loading && !submitted && !reviewOpen && !submission && <Paper sx={{ px:{xs:2,sm:3},py:2 }}>
-            <CounterInbox canPair={canPrice} disabled={lookupLoading || saving || !!createdBuyId || !!matchedCustomer || !!form.customerName || !!form.customerPhone || !!form.buyType.length}
+            <CounterInbox active={active} canPair={canPrice} disabled={lookupLoading || saving || !!createdBuyId || !!matchedCustomer || !!form.customerName || !!form.customerPhone || !!form.buyType.length}
               onReview={incoming=>void handleLookupCustomer(incoming)} />
           </Paper>}
 
@@ -324,7 +324,7 @@ export default function LootNewBuyEntryPage({ tabletOnly = false }: { tabletOnly
                       setError(null);
                     }}
                   >
-                    {tabletOnly ? "Back to tablet inbox" : "Start another buy entry"}
+                    Start another buy entry
                   </Button>
                 </Stack>
               </Stack>
@@ -338,7 +338,7 @@ export default function LootNewBuyEntryPage({ tabletOnly = false }: { tabletOnly
                 <Typography>Loading buy options...</Typography>
               </Stack>
             </Paper>
-          ) : !submitted && !tabletOnly ? (
+          ) : !submitted ? (
             <Paper sx={{ p: { xs: 2, md: 3 } }}>
               <Stack spacing={2.5}>
                 <Stack spacing={1}>
@@ -495,7 +495,7 @@ export default function LootNewBuyEntryPage({ tabletOnly = false }: { tabletOnly
         </Stack>
       </Container>
 
-      <Dialog open={reviewOpen} fullWidth maxWidth="sm" scroll="paper" onClose={() => {
+      <Dialog open={active && reviewOpen} fullWidth maxWidth="sm" scroll="paper" onClose={() => {
         if (saving || preparingPhotos || createdBuyId) return;
         if (submission) setCustomerType('existing');
         setReviewOpen(false);
@@ -544,7 +544,7 @@ export default function LootNewBuyEntryPage({ tabletOnly = false }: { tabletOnly
             onClick={()=>void handleSubmit(false)}>{saving?'Saving...':createdBuyId?'Retry photo save':'Confirm intake and queue'}</Button>
         </DialogActions>
       </Dialog>
-      <Dialog open={unmatchedPhone !== null} onClose={() => setUnmatchedPhone(null)} maxWidth="xs" fullWidth aria-labelledby="seller-not-found-title">
+      <Dialog open={active && unmatchedPhone !== null} onClose={() => setUnmatchedPhone(null)} maxWidth="xs" fullWidth aria-labelledby="seller-not-found-title">
         <DialogTitle id="seller-not-found-title">Seller not found</DialogTitle>
         <DialogContent>
           <DialogContentText>
@@ -564,7 +564,7 @@ export default function LootNewBuyEntryPage({ tabletOnly = false }: { tabletOnly
       </Dialog>
 
       <Dialog
-        open={cancelOpen}
+        open={active && cancelOpen}
         onClose={() => setCancelOpen(false)}
         maxWidth="xs"
         fullWidth

@@ -16,7 +16,7 @@ describe('buy photo viewer', () => {
     const user = userEvent.setup();
     render(<LootBuyPhotos transactionId="buy" />);
     const preview = await screen.findByRole('button', { name: 'Inspect buy photo 1' });
-    expect(mocks.sign).toHaveBeenCalledExactlyOnceWith('buy/photo/thumbnail.jpg');
+    expect(mocks.sign).toHaveBeenCalledExactlyOnceWith('buy/photo/thumbnail.jpg','buy-transaction-images');
     await user.click(preview);
     await waitFor(() => expect(screen.getByAltText('Buy photo inspection')).toHaveAttribute('src', 'https://example.invalid/buy/photo/image.jpg'));
     await user.click(screen.getByRole('button', { name: 'Zoom in' }));

@@ -27,7 +27,8 @@ function age(when: string) {
 function BuyLine({ buy, resume }: { buy: DeskBuy; resume?: () => void }) {
   return <Stack direction="row" gap={2} alignItems="center" py={1.5}>
     <Box sx={{flex:1, minWidth:0, overflowWrap:'anywhere'}}>
-      <Typography fontWeight={650}>{buy.name}</Typography>
+      <Typography component="a" color="primary" href={'/loot-tracker/Customers?search='+encodeURIComponent(buy.name)} fontWeight={650}>{buy.name}</Typography>
+      {Date.now()-Date.parse(buy.submitted_at)>14*86400000&&<Chip label="High priority" size="small" color="warning"/>}
       <Typography variant="body2" color="text.secondary">{buy.buy_type}</Typography>
     </Box>
     {resume ? <Button variant="outlined" onClick={resume}>Resume</Button> :
@@ -134,6 +135,11 @@ export default function LootDashboardPage() {
       {message && <Alert severity="success" onClose={()=>setMessage('')}>{message}</Alert>}
       {!desk && !loadError && <CircularProgress aria-label="Loading dashboard" />}
       {desk && <>
+        {!!desk.held&&<Alert severity="warning" action={<Button href="/loot-tracker/BuyLog">Review</Button>}>{desk.held} historical payments need reconciliation. Excluded from ready and payment counts.</Alert>}
+        {desk.periods&&<Box sx={{display:'grid',gap:1.5,gridTemplateColumns:{xs:'1fr 1fr',md:'repeat(4,minmax(0,1fr))'}}}>
+          {[["Today's buys ("+desk.periods.transactions+')',formatMoney(desk.periods.today)],['This week',formatMoney(desk.periods.week)],['This month',formatMoney(desk.periods.month)],['Avg payout',desk.periods.average===null?'N/A':desk.periods.average+'%']].map(([label,value])=>
+            <Paper key={label} sx={{p:2,overflowWrap:'anywhere'}}><Typography variant="body2">{label}</Typography><Typography variant="h2">{value}</Typography></Paper>)}
+        </Box>}
         {desk.submitted>0 && <Alert severity="info" action={<Button onClick={openIntake}>Review intake</Button>}>
           {desk.submitted} tablet {desk.submitted===1?'submission':'submissions'} waiting for staff
         </Alert>}
@@ -173,6 +179,8 @@ export default function LootDashboardPage() {
                 <Button variant="outlined" onClick={()=>{setError('');setReview(row);}}>Review payout</Button>
               </Stack>)}</Stack>
             </Paper>}
+            {!!desk.oldest?.length&&<Paper sx={{p:2.5}}><Typography variant="h3">Oldest in progress</Typography>
+              <Stack divider={<Divider/>}>{desk.oldest.map(b=><BuyLine key={b.id} buy={b}/>)}</Stack></Paper>}
             {desk.mine.length>0 && <Paper sx={{p:2.5}}>
               <Typography variant="h3">My pricing</Typography>
               <Stack divider={<Divider />}>{desk.mine.map(row=><BuyLine key={row.id} buy={row} resume={()=>void openPricing(row.id)} />)}</Stack>

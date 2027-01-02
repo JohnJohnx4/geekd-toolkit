@@ -1,3 +1,4 @@
+import {postSummary} from './netlify/functions/post-safe-summary';
 import { defineConfig } from "vitest/config";
 import { loadEnv, type Plugin } from "vite";
 import react from "@vitejs/plugin-react";
@@ -64,6 +65,11 @@ const createReservationUserDevPlugin = (env: Record<string, string>): Plugin => 
   return {
     name: "geekd-local-netlify-functions",
     configureServer(server) {
+      server.middlewares.use('/.netlify/functions/post-safe-summary',async (request,response)=>{
+        const result=await postSummary({httpMethod:request.method||'',headers:{authorization:request.headers.authorization}},env);
+        response.writeHead(result.statusCode,result.headers);
+        response.end(result.body);
+      });
       server.middlewares.use(
         "/.netlify/functions/create-reservation-user",
         async (request, response) => {

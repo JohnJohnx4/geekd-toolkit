@@ -22,7 +22,7 @@ async function login(page: Page, actor: Actor) {
   await page.getByRole('button', { name: 'Sign in', exact: true }).click();
   await expect(page).toHaveURL(/\/loot-tracker\/?$/);
   await page.goto('/reservations');
-  await expect(page.getByRole('heading', { name: 'Upcoming Release Reservations', exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Request Product Holds', exact: true })).toBeVisible();
 }
 
 test.beforeAll(async () => {

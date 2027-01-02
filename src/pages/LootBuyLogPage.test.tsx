@@ -121,6 +121,25 @@ describe('working on an in-progress buy', () => {
       buy_items: [{ category_id: 'pokemon', format: 'singles' }, { category_id: 'pokemon', format: 'sealed' }],
     })));
   });
+  it('shows an unrecorded format as selected and replaces it with the confirmed format', async () => {
+    const legacyBuy: typeof buy = { ...buy, buy_type: 'Pokemon', buy_items: [{ category_id: 'pokemon', format: 'unspecified' }] };
+    const user = userEvent.setup();
+    render(<BuyEditDialog row={legacyBuy} actorLabel="Supervisor" onClose={vi.fn()} onSaved={vi.fn().mockResolvedValue(undefined)} />);
+    const select = await screen.findByRole('combobox', { name: /Buy Type/ });
+    await waitFor(() => expect(select).toHaveTextContent('Pokemon - format not recorded'));
+    await user.click(select);
+    expect(screen.getByRole('option', { name: 'Pokemon - format not recorded' })).toHaveAttribute('aria-selected', 'true');
+    expect(screen.getByRole('option', { name: 'Pokemon - Singles' })).toHaveAttribute('aria-selected', 'false');
+    await user.click(screen.getByRole('option', { name: 'Pokemon - Sealed Product' }));
+    expect(screen.queryByRole('option', { name: 'Pokemon - format not recorded' })).not.toBeInTheDocument();
+    await user.keyboard('{Escape}');
+    await user.click(screen.getByRole('button', { name: 'Save Progress' }));
+    await user.click(await screen.findByRole('button', { name: 'Confirm and Save' }));
+    expect(mocks.update).toHaveBeenCalledWith(legacyBuy, expect.objectContaining({
+      buy_type: 'Pokemon - Sealed Product',
+      buy_items: [{ category_id: 'pokemon', format: 'sealed' }],
+    }));
+  });
   it('saves pricing and opens payment preparation without returning to the queue', async () => {
     const user = userEvent.setup();
     const onSaved = vi.fn().mockResolvedValue(undefined);

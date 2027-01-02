@@ -1726,7 +1726,7 @@ export default function ReservationsPage() {
               <Stack direction="row" spacing={1.5} alignItems="center">
                 <EventAvailableIcon color="primary" sx={{ fontSize: 36 }} />
                 <Box>
-                  <Typography variant="h1">Upcoming Release Reservations</Typography>
+                  <Typography variant="h1">Request Product Holds</Typography>
                   <Typography color="text.secondary">
                     Sign in to view and submit release requests.
                   </Typography>
@@ -1919,7 +1919,7 @@ export default function ReservationsPage() {
             <Stack direction="row" spacing={1.5} alignItems="center">
               <EventAvailableIcon color="primary" sx={{ fontSize: 36 }} />
               <Box>
-                <Typography variant="h1">Upcoming Release Reservations</Typography>
+                <Typography variant="h1">Request Product Holds</Typography>
                 <Typography color="text.secondary">
                   Track employee requests for upcoming releases by request time.
                 </Typography>

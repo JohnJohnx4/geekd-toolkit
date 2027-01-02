@@ -1,7 +1,7 @@
-# Upcoming Release Reservations
+# Request Product Holds
 
 The feature retains the `/reservations` route. The sidebar and page heading use
-Upcoming Release Reservations.
+Request Product Holds.
 
 ## Employee Requests
 

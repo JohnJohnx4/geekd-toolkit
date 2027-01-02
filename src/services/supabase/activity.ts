@@ -21,7 +21,9 @@ export const fetchLootBuyActivityEvents = (buyId: string, customerId?: string, o
   } else {
     query.set("buy_transaction_id", `eq.${buyId}`);
   }
-  return requestJson<LootActivityEventRecord[]>(`loot_activity_event_summary?${query}`);
+  return requestJson<LootActivityEventRecord[]>(`rpc/tracker_buy_history?${query}`,{
+    method:'POST',body:JSON.stringify({p_buy:buyId,p_customer:customerId||null})
+  });
 };
 
 export const createLootActivityEvent = async (event: {

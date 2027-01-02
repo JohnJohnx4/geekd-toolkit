@@ -1,3 +1,4 @@
+import {requestJson} from '../services/supabase/client';
 import { BuyReviewRules, cardPriceError, useBuyLimits } from './BuyReviewRules';
 import CheckCircleIcon from "@mui/icons-material/CheckCircle";
 import CloseIcon from "@mui/icons-material/Close";
@@ -39,12 +40,32 @@ import { counterError } from "../services/supabase/counter";
 import { cleanPhone, formatPhone, formatMoney } from '../utils/buyFormatting';
 import { isValidBuyItemCount } from '../utils/buyItemCount';
 import { getBuyStage as getSectionId } from "../utils/buyStages";
-import { buyTypeOptions } from "../utils/buyTypes";
+import { buyEditTypeOptions } from "../utils/buyTypes";
 import { BuyOfferFields } from "./BuyOfferFields";
 import { BuyTypeSelect } from "./BuyTypeSelect";
 import { BuyWorkflowActions } from "./BuyWorkflowActions";
 import { LootBuyPhotos } from "./LootBuyPhotos";
 import LootPaymentDialog from "./LootPaymentDialog";
+
+function InspectionPhotos({id,urls,legacy}:{id:string;urls:string[];legacy:boolean}){
+  const [images,setImages]=useState<string[]|null>(null);
+  const [busy,setBusy]=useState(false);
+  const [error,setError]=useState(false);
+  async function load(){
+    setBusy(true);setError(false);
+    try{
+      const result=await requestJson<{urls:string[]}[]>('loot_legacy_photo_refs?select=urls&buy_id=eq.'+encodeURIComponent(id));
+      setImages(result[0]?.urls||[]);
+    }catch{setError(true);}
+    finally{setBusy(false);}
+  }
+  return <>
+    <LootBuyPhotos transactionId={id} legacyPhotos={images?[...urls,...images]:urls}/>
+    {legacy && !images && <Button variant="outlined" disabled={busy} onClick={()=>void load()}>Load public photos from Base44</Button>}
+    {images?.length===0&&<Typography variant="body2">No public legacy photos available.</Typography>}
+    {error&&<Alert severity="warning">Could not load historical photo references.</Alert>}
+  </>;
+}
 
 export function BuyEditDialog({
   row,
@@ -240,7 +261,7 @@ export function BuyEditDialog({
                 <Paper sx={{p:{xs:2,sm:2.5}}}>
                   <Stack spacing={2}>
                   <BuyOfferFields rates={categories.filter(game => game.is_active && game.is_buying && game.slug !== 'sealed-product')}
-                    key={row?.id} disabled={closed || saving}
+                    key={row?.id} disabled={closed || row.payment_review || saving}
                     values={{ singlesMarket: editForm.appraised_value, singlesOffer: editForm.cash_offer, bulkMarket: editForm.bulk_appraised_value, bulkOffer: editForm.bulk_cash_offer, bulkLots: editForm.bulk_lots }}
                     onChange={(values) => setEditForm((previous) => previous ? { ...previous, appraised_value: values.singlesMarket, cash_offer: values.singlesOffer, bulk_appraised_value: values.bulkMarket, bulk_cash_offer: values.bulkOffer, bulk_lots: values.bulkLots } : previous)} />
 
@@ -252,7 +273,7 @@ export function BuyEditDialog({
                   <div ref={setPaymentContainer} />
                   <TextField
                     label="Notes"
-                    disabled={closed || saving}
+                    disabled={closed || row.payment_review || saving}
                     value={editForm.notes}
                     onChange={(event) => updateEditForm("notes", event.target.value)}
                     multiline
@@ -269,7 +290,7 @@ export function BuyEditDialog({
                   <Stack direction={{ xs: "column", sm: "row" }} spacing={2}>
                     <TextField
                       label="Customer name"
-                      disabled={closed || saving}
+                      disabled={closed || row.payment_review || saving}
                       value={editForm.customer_name}
                       onChange={(event) =>
                         updateEditForm("customer_name", event.target.value)
@@ -278,7 +299,7 @@ export function BuyEditDialog({
                     />
                     <TextField
                       label="Phone"
-                      disabled={closed || saving}
+                      disabled={closed || row.payment_review || saving}
                       type="tel"
                       value={formatPhone(editForm.customer_phone)}
                       onChange={(event) =>
@@ -291,7 +312,7 @@ export function BuyEditDialog({
                   <Stack direction={{ xs: "column", sm: "row" }} spacing={2}>
                     <TextField
                       label="Transaction date"
-                      disabled={closed || saving}
+                      disabled={closed || row.payment_review || saving}
                       type="date"
                       value={editForm.transaction_date}
                       onChange={(event) =>
@@ -302,10 +323,11 @@ export function BuyEditDialog({
                     />
                     <BuyTypeSelect categories={categories}
                       value={editForm.buy_items.map((item) => `${item.category_id}:${item.format}`)}
+                      unrecordedGameIds={row.buy_items?.filter(item => item.format === 'unspecified').map(item => item.category_id)}
                       legacyLabel={editForm.buy_items.length ? '' : editForm.buy_type}
-                      disabled={closed || saving || Boolean(categoryError)}
+                      disabled={closed || row.payment_review || saving || Boolean(categoryError)}
                       onChange={(values) => {
-                        const selected = buyTypeOptions(categories).filter((option) => values.includes(option.value));
+                        const selected = buyEditTypeOptions(categories, values).filter((option) => values.includes(option.value));
                         setEditForm((previous) => previous ? {
                           ...previous,
                           buy_type: selected.map((option) => option.label).join(', '),
@@ -315,18 +337,18 @@ export function BuyEditDialog({
                   </Stack>
                   {categoryError && <Alert severity="error">{categoryError}</Alert>}
                   <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2}>
-                    <TextField label="Number of items" type="number" value={editForm.number_of_items} disabled={closed || saving}
+                    <TextField label="Number of items" type="number" value={editForm.number_of_items} disabled={closed || row.payment_review || saving}
                       onChange={(event) => updateEditForm('number_of_items', event.target.value)}
                       error={!isValidBuyItemCount(editForm.number_of_items)}
                       helperText={!isValidBuyItemCount(editForm.number_of_items) ? 'Enter a whole number greater than zero.' : 'Total items accepted at intake, including singles and sealed products.'}
                       slotProps={{ htmlInput: { min: 1, max: 2147483647, step: 1 } }} fullWidth />
-                    <TextField label="Container" value={editForm.container} disabled={closed || saving}
+                    <TextField label="Container" value={editForm.container} disabled={closed || row.payment_review || saving}
                       onChange={(event) => updateEditForm('container', event.target.value)}
                       slotProps={{ htmlInput: { maxLength: 200 } }} helperText="The container the customer dropped off." fullWidth />
                   </Stack>
 
 
-                  {!working && !closed && <TextField
+                  {!working && !closed && !row.payment_review && <TextField
                     label="Reason for editing (optional)"
                     value={editForm.edit_reason}
                     onChange={(event) =>
@@ -345,7 +367,7 @@ export function BuyEditDialog({
                 <Paper sx={{p:2}}>
                   <Stack spacing={2}>
                     <BuyWorkflowActions buy={row} intakeStaffNames={intakeStaffNames} disabled={saving || isEditDirty} onChanged={onSaved} showPricingShortcut={false} paymentContainer={paymentContainer} />
-                    <LootBuyPhotos transactionId={row.id} legacyPhotos={row.photo_urls} />
+                    <InspectionPhotos key={row.id} id={row.id} urls={row.photo_urls||[]} legacy={!!(row.legacy_accepted_by||row.legacy_supervisor)} />
                   </Stack>
                 </Paper>
               </Stack>

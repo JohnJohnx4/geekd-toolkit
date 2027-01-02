@@ -23,6 +23,7 @@
     "@mui/icons-material": "^7.3.6",
     "@mui/material": "^7.3.6",
     "@tanstack/react-router": "^1.145.11",
+    "csv-parse": "^6.1.0",
     "jsbarcode": "^3.12.3",
     "qrcode.react": "^4.2.0",
     "react": "^19.2.0",

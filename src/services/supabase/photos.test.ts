@@ -31,7 +31,10 @@ describe('private photo persistence and retries',()=>{
   it('uses expiring private signed URLs and rejects a signing failure',async()=>{
     fetchMock.mockResolvedValueOnce(new Response(JSON.stringify({signedURL:'/object/sign/private?token=test'})));
     expect(await signLootBuyPhoto('buy/photo/image.jpg')).toBe('http://127.0.0.1:55221/storage/v1/object/sign/private?token=test');
-    expect(JSON.parse(fetchMock.mock.calls[0][1].body)).toEqual({expiresIn:3600});
+    expect(JSON.parse(fetchMock.mock.calls[0][1].body)).toEqual({expiresIn:300});
+    await signLootBuyPhoto('buy/photo/image.jpg');
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    vi.spyOn(Date,'now').mockReturnValueOnce(Date.now()+240001);
     fetchMock.mockResolvedValueOnce(new Response('{}',{status:400}));await expect(signLootBuyPhoto('buy/photo/image.jpg')).rejects.toThrow('Unable to load');
   });
 });

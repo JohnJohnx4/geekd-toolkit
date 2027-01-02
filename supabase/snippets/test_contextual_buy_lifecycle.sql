@@ -12,7 +12,7 @@ do $$
 declare seller uuid; buy uuid; other uuid; n integer; current_stage text;
 begin
  insert into public.loot_customers(name) values('Workflow test seller') returning id into seller;
- insert into public.loot_buy_transactions(customer_id,buy_type) values(seller,'Test cards') returning id into buy;
+ insert into public.loot_buy_transactions(customer_id,buy_type,buy_items) values(seller,'Pokemon - Singles', (select jsonb_build_array(jsonb_build_object('category_id', id, 'format', 'singles')) from public.loot_buy_categories where slug='pokemon')) returning id into buy;
  select public.loot_buy_stage(b) into current_stage from public.loot_buy_transactions b where id=buy;
  if current_stage <> 'needs_pricing' then raise exception 'Wrong initial state'; end if;
  begin
@@ -59,7 +59,7 @@ begin
  perform public.complete_loot_buy_payment_plan(buy,80,'[]','Sup');
  if (select contact_status from public.loot_buy_transactions where id=buy) <> 'picked_up' then raise exception 'Combined payment and pickup failed'; end if;
  if not exists(select 1 from public.loot_activity_events where buy_transaction_id=buy and action='buy_reopen' and actor_user_id=auth.uid()) then raise exception 'Missing reopen attribution'; end if;
- insert into public.loot_buy_transactions(customer_id,buy_type) values(seller,'Cancelled test') returning id into other;
+ insert into public.loot_buy_transactions(customer_id,buy_type,buy_items) values(seller,'Pokemon - Singles', (select jsonb_build_array(jsonb_build_object('category_id', id, 'format', 'singles')) from public.loot_buy_categories where slug='pokemon')) returning id into other;
  perform public.transition_loot_buy(other,'start','','needs_pricing');
  perform public.finish_loot_buy_workspace(other,jsonb_build_object('priced_card_count',1,'pricing_notes','','appraised_value',40,'cash_offer',20,'bulk_appraised_value',0,'bulk_cash_offer',0));
  perform public.prepare_loot_buy_payment_plan(other,20,'[]','Sup');

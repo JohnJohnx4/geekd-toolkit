@@ -1,3 +1,5 @@
+import TrackerOperations from './pages/TrackerOperations';
+import {useEmployeeAuth} from './hooks/useEmployeeAuth';
 import {
   createRootRoute,
   createRoute,
@@ -19,9 +21,8 @@ import EventRegistrationPage from "./pages/EventRegistrationPage";
 import CardShowDealDeskPage from "./pages/CardShowDealDeskPage";
 import "./pages/passwordCallback";
 import AdminControlsPage from "./pages/AdminControlsPage";
-import LootNewBuyEntryPage from "./pages/LootNewBuyEntryPage";
+import NewBuysPage from "./pages/NewBuysPage";
 import SellerTabletPage from "./pages/SellerTabletPage";
-import OnTheSpotPage from './pages/OnTheSpotPage';
 import LootBuyLogPage from "./pages/LootBuyLogPage";
 import LootBuyDetailPage from './pages/LootBuyDetailPage';
 import LootCompletedBuysPage from "./pages/LootCompletedBuysPage";
@@ -136,7 +137,7 @@ const lootTrackerRoute = createRoute({
 const lootNewBuyEntryRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/loot-tracker/NewBuyEntry",
-  component: LootNewBuyEntryPage,
+  component: NewBuysPage,
 });
 
 const lootCustomerPortalRoute = createRoute({
@@ -148,7 +149,12 @@ const lootCustomerPortalRoute = createRoute({
 const lootBuyLogRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/loot-tracker/BuyLog",
-  component: LootBuyLogPage,
+  validateSearch:(s:Record<string,unknown>):{buy?:string}=>({buy:typeof s.buy==='string'&&/^[\da-f-]{36}$/i.test(s.buy)?s.buy:undefined}),
+  component: function BuyLog(){
+    const {buy}=lootBuyLogRoute.useSearch();
+    const navigate=lootBuyLogRoute.useNavigate();
+    return <LootBuyLogPage requestedBuyId={buy} onRequestedBuyClosed={()=>void navigate({search:{},replace:true})}/>;
+  },
 });
 
 const lootWorkInProgressRoute = createRoute({
@@ -236,7 +242,10 @@ const lootBuyCashEntryRoute = createRoute({
 const lootActivityLogRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/loot-tracker/ActivityLog",
-  component: LootActivityLogPage,
+  component:function Activity(){
+    const {profile}=useEmployeeAuth();
+    return profile?.role==='super_admin'||profile?.role==='manager'?<LootActivityLogPage/>:<Navigate to="/loot-tracker" replace/>;
+  },
 });
 
 const lootLegacyRedirectRoute = createRoute({
@@ -248,9 +257,19 @@ const lootLegacyRedirectRoute = createRoute({
 // --------------------
 // Route tree
 // --------------------
-const lootOnTheSpotRoute = createRoute({ getParentRoute: () => rootRoute, path: '/loot-tracker/OnTheSpot', component: OnTheSpotPage });
+const lootOnTheSpotRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/loot-tracker/OnTheSpot',
+  component: () => <Navigate to="/loot-tracker/NewBuyEntry" replace />,
+});
 
 const routeTree = rootRoute.addChildren([
+  createRoute({getParentRoute:()=>rootRoute,path:'/loot-tracker/Consignment',component:()=><TrackerOperations section="Consignment"/>}),
+  createRoute({getParentRoute:()=>rootRoute,path:'/loot-tracker/EmployeeTrades',component:()=><TrackerOperations section="EmployeeTrades"/>}),
+  createRoute({getParentRoute:()=>rootRoute,path:'/loot-tracker/CardShow',component:()=><TrackerOperations section="CardShow"/>}),
+  createRoute({getParentRoute:()=>rootRoute,path:'/loot-tracker/Analytics',component:()=><TrackerOperations section="Analytics"/>}),
+  createRoute({getParentRoute:()=>rootRoute,path:'/loot-tracker/SinglesInventory',component:()=><TrackerOperations section="SinglesInventory"/>}),
+  createRoute({getParentRoute:()=>rootRoute,path:'/loot-tracker/SafeCashLog/Counts',component:()=><LootSafeCashLogPage showCounts/>}),
   createRoute({ getParentRoute: () => rootRoute, path: '/sell', component: SellerTabletPage }),
   lootOnTheSpotRoute,
   dashboardRoute,

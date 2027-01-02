@@ -48,6 +48,8 @@ import {
 import { TCG_OPTIONS } from "./timerControllerUtils";
 import EmployeeAuthorityControls from "../components/EmployeeAuthorityControls";
 import BuyWorkflowSettings from "../components/BuyWorkflowSettings";
+import LocalTestDataTools from "../components/LocalTestDataTools";
+import { localTestDataEnabled } from "../services/supabase/localTestData";
 
 const DEFAULT_NEW_USER_PASSWORD = "Geekd1234!";
 
@@ -150,6 +152,7 @@ export default function AdminControlsPage() {
   const [savingCategoryId, setSavingCategoryId] = useState<string | null>(null);
 
   const isAdmin = Boolean(profile?.is_admin);
+  const canUseTestData = localTestDataEnabled && profile?.is_active && profile.role === 'super_admin';
 
   const loadProfiles = useCallback(async () => {
     if (!isAdmin) return;
@@ -552,17 +555,19 @@ export default function AdminControlsPage() {
 
         <Paper sx={{ overflow: "hidden" }}>
           <Tabs
-            value={adminTab}
+            value={adminTab === 3 && !canUseTestData ? 0 : adminTab}
             onChange={(_, nextTab) => setAdminTab(nextTab)}
-            variant="fullWidth"
+            variant={canUseTestData ? "scrollable" : "fullWidth"}
           >
             <Tab label="User Management" />
             <Tab label="Supported TCGs" />
             <Tab label="Roles & Approvals" />
+            {canUseTestData && <Tab label="Test Data" />}
           </Tabs>
         </Paper>
 
         {adminTab === 2 ? <Stack spacing={4}><BuyWorkflowSettings /><EmployeeAuthorityControls /></Stack> : null}
+        {adminTab === 3 && canUseTestData && <LocalTestDataTools onUsersChanged={()=>void loadProfiles()}/>}
         {adminTab === 0 ? (
           <Box
             sx={{

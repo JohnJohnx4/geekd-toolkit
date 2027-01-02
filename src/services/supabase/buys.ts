@@ -258,7 +258,7 @@ export const updateLootBuyTransactionWithEvent = async (
     customer_phone: string | null;
     transaction_date: string;
     buy_type: string;
-    buy_items?: Array<{ category_id: string; format: "singles" | "sealed" }>;
+    buy_items?: LootBuyLogRecord['buy_items'];
     appraised_value: number;
     cash_offer: number;
     bulk_appraised_value: number;

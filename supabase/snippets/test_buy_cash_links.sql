@@ -17,8 +17,8 @@ declare
 begin
   perform set_config('request.jwt.claim.sub', (select user_id::text from public.loot_staff_profiles where is_active and role in ('card_supervisor','manager','super_admin') and user_id is not null limit 1), true);
   insert into public.loot_customers(name) values ('Cash link test') returning id into customer;
-  insert into public.loot_buy_transactions(customer_id, buy_type, cash_offer, bulk_cash_offer)
-    values (customer, 'Test', 20, 5) returning id into buy;
+  insert into public.loot_buy_transactions(customer_id, buy_type,buy_items, cash_offer, bulk_cash_offer)
+    values (customer, 'Pokemon - Singles', (select jsonb_build_array(jsonb_build_object('category_id', id, 'format', 'singles')) from public.loot_buy_categories where slug='pokemon'), 20, 5) returning id into buy;
   perform pg_temp.price_buy(buy);
   perform public.prepare_loot_buy_payment_plan(buy,25,'[]','Test');
   perform public.complete_loot_buy_pickup(buy, 'Test');
@@ -35,8 +35,8 @@ begin
   exception when raise_exception then
     if sqlerrm <> 'Linked buy payouts cannot be deleted.' then raise; end if;
   end;
-  insert into public.loot_buy_transactions(customer_id, buy_type, cash_offer)
-    values (customer, 'Test', 10) returning id into buy;
+  insert into public.loot_buy_transactions(customer_id, buy_type,buy_items, cash_offer)
+    values (customer, 'Pokemon - Singles', (select jsonb_build_array(jsonb_build_object('category_id', id, 'format', 'singles')) from public.loot_buy_categories where slug='pokemon'), 10) returning id into buy;
   perform pg_temp.price_buy(buy);
   insert into public.loot_safe_cash_entries(direction, amount, reason)
     values ('out', 10, 'Test') returning id into cash;
@@ -46,8 +46,8 @@ begin
   if (select count(*) from public.loot_safe_cash_entries where buy_transaction_id = buy) <> 1 then
     raise exception 'Existing payment was duplicated';
   end if;
-  insert into public.loot_buy_transactions(customer_id, buy_type, cash_offer)
-    values (customer, 'Check test', 35) returning id into buy;
+  insert into public.loot_buy_transactions(customer_id, buy_type,buy_items, cash_offer)
+    values (customer, 'Pokemon - Singles', (select jsonb_build_array(jsonb_build_object('category_id', id, 'format', 'singles')) from public.loot_buy_categories where slug='pokemon'), 35) returning id into buy;
   perform pg_temp.price_buy(buy);
   cash := public.prepare_loot_buy_check(buy, 'TEST-' || buy::text);
   if public.prepare_loot_buy_check(buy, 'TEST-' || buy::text) <> cash then
@@ -64,8 +64,8 @@ begin
   if (select count(*) from public.loot_activity_events where buy_transaction_id = buy and action = 'pickup_completed') <> 1 then
     raise exception 'Check completion event was duplicated';
   end if;
-  insert into public.loot_buy_transactions(customer_id, buy_type, cash_offer)
-    values (customer, 'Split test', 750) returning id into buy;
+  insert into public.loot_buy_transactions(customer_id, buy_type,buy_items, cash_offer)
+    values (customer, 'Pokemon - Singles', (select jsonb_build_array(jsonb_build_object('category_id', id, 'format', 'singles')) from public.loot_buy_categories where slug='pokemon'), 750) returning id into buy;
   perform pg_temp.price_buy(buy);
   perform public.prepare_loot_buy_check(buy, 'SPLIT-A-' || buy, 300);
   perform public.prepare_loot_buy_check(buy, 'SPLIT-B-' || buy, 200);
@@ -86,8 +86,8 @@ begin
   if (select count(*) from public.loot_activity_events where buy_transaction_id = buy and action = 'pickup_completed') <> 1 then
     raise exception 'Split completion event was duplicated';
   end if;
-  insert into public.loot_buy_transactions(customer_id, buy_type, cash_offer)
-    values (customer, 'Dialog test', 100) returning id into buy;
+  insert into public.loot_buy_transactions(customer_id, buy_type,buy_items, cash_offer)
+    values (customer, 'Pokemon - Singles', (select jsonb_build_array(jsonb_build_object('category_id', id, 'format', 'singles')) from public.loot_buy_categories where slug='pokemon'), 100) returning id into buy;
   perform pg_temp.price_buy(buy);
   begin
     perform public.complete_loot_buy_payment_plan(buy, 10,

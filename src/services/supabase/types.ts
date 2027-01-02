@@ -1,3 +1,5 @@
+import type { SavedBuyGameSelection } from '../../utils/buyTypes';
+
 export type ReleaseRecord = {
   id: string;
   title: string;
@@ -106,6 +108,8 @@ export type LootCustomerRecord = {
 export type LootCustomerSummaryRecord = LootCustomerRecord & {
   buy_count: number;
   open_buy_count: number;
+  total_paid?: number;
+  total_value?: number;
   latest_buy_date: string | null;
 };
 
@@ -115,7 +119,7 @@ export type LootBuyTransactionRecord = {
   transaction_date: string;
   submitted_at: string;
   buy_type: string;
-  buy_items: Array<{ category_id: string; format: "singles" | "sealed" }>;
+  buy_items: SavedBuyGameSelection[];
   number_of_items: number | null;
   container: string | null;
   appraised_value: number;
@@ -177,6 +181,10 @@ export type LootBuyLogRecord = Pick<
   | "pricing_completed_at"
   | "decision_recorded_at"
 > & {
+  passed_on?: boolean;
+  legacy_accepted_by?: string | null;
+  legacy_supervisor?: string | null;
+  payment_review?: boolean;
   updated_at?: string;
   card_review_note?: string | null;
   highest_card_price?: number | null;
@@ -232,6 +240,7 @@ export type CustomerInterestSubmissionRecord = {
 };
 
 export type CustomerUploadBucket =
+  | "tracker-images"
   | "buy-transaction-images"
   | "tcg-logos"
   | "customer-buy-images"

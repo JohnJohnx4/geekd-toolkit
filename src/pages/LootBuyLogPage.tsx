@@ -1,3 +1,5 @@
+import BuyCsvImport from '../components/BuyCsvImport';
+import {completedCsv} from '../utils/trackerReports';
 import EditOutlinedIcon from "@mui/icons-material/EditOutlined";
 import ExpandMoreIcon from "@mui/icons-material/ExpandMore";
 import ListAltIcon from "@mui/icons-material/ListAlt";
@@ -47,16 +49,18 @@ import {
   type LootStaffProfileRecord
 } from "./reservationSupabase";
 
-type BuyLogSort = "oldest" | "newest" | "pickup_ready";
+type BuyLogSort = "oldest" | "newest" | "pickup_ready" | "value" | "employee";
 
 const sortOptions: Array<{ value: BuyLogSort; label: string }> = [
+  {value:"value",label:"Highest value"},
+  {value:"employee",label:"Employee"},
   { value: "oldest", label: "Oldest first" },
   { value: "newest", label: "Newest first" },
 ];
-const isPickupReady = (row: LootBuyLogRecord) => getSectionId(row) === 'ready_for_pickup';
+const isPickupReady = (row: LootBuyLogRecord) => !row.payment_review && getSectionId(row) === 'ready_for_pickup';
 
 export default function LootBuyLogPage({ completedOnly = false, sectionId, requestedBuyId, onRequestedBuyClosed }: { completedOnly?: boolean; sectionId?: BuyLogSectionId; requestedBuyId?: string; onRequestedBuyClosed?: () => void }) {
-  const [view, setView] = useState<"table" | "cards">("cards");
+  const [view, setView] = useState<"table" | "cards">("table");
   const [search, setSearch] = useState("");
   const [typeFilter, setTypeFilter] = useState("");
   const [dateFrom, setDateFrom] = useState("");
@@ -92,13 +96,13 @@ export default function LootBuyLogPage({ completedOnly = false, sectionId, reque
   useEffect(() => {
     try {
       const saved = JSON.parse(sessionStorage.getItem(preferenceKey) || "null");
+      setView(saved?.view === "cards" ? "cards" : "table");
       if (saved) {
-        setView(saved.view === "table" ? "table" : "cards");
         setSearch(saved.search || ""); setTypeFilter(saved.typeFilter || "");
         setDateFrom(saved.dateFrom || ""); setDateTo(saved.dateTo || "");
         setTimeFrom(saved.timeFrom || ""); setTimeTo(saved.timeTo || "");
       }
-    } catch { /* Ignore unavailable or outdated preferences. */ }
+    } catch { setView("table"); }
     setPreferencesLoaded(true);
     fetchLootStaffProfiles().then(setStaff).catch(() => setStaff([]));
   }, [preferenceKey]);
@@ -141,15 +145,21 @@ export default function LootBuyLogPage({ completedOnly = false, sectionId, reque
   const [paymentRow, setPaymentRow] = useState<LootBuyLogRecord | null>(null);
   const [pickupRow, setPickupRow] = useState<LootBuyLogRecord | null>(null);
   const isCardSupervisorView = profile?.role === "card_supervisor";
+  const [heldOnly,setHeldOnly]=useState(false);
+  const held=rows.filter(b=>b.payment_review).length;
+  const [limits,setLimits]=useState<Record<string,number>>({});
+  const names=(row:LootBuyLogRecord,pricing=false)=>(pricing?row.priced_by_staff_ids:row.accepted_by_staff_ids)?.map(id=>staff.find(p=>p.id===id)?.display_name).filter(Boolean).join(', ')||(pricing?row.legacy_supervisor:row.legacy_accepted_by)||'';
   const rowsBySection = useMemo(() => {
     const grouped = new Map<BuyHistoryGroup, LootBuyLogRecord[]>(
       sections.map((section) => [section.id, []])
     );
 
     rows.forEach((row) => {
+      if (Boolean(row.payment_review)!==heldOnly)return;
       const query = search.trim().toLowerCase();
       const digits = query.replace(/\D/g, "");
       if (query && !row.customer_name?.toLowerCase().includes(query) &&
+        ![row.buy_type,row.notes,names(row),names(row,true)].some(v=>v?.toLowerCase().includes(query)) &&
         !(digits && row.customer_phone?.replace(/\D/g, "").includes(digits))) return;
       if (typeFilter && row.buy_type !== typeFilter) return;
       const date = (row.transaction_date || row.submitted_at).slice(0, 10);
@@ -158,12 +168,12 @@ export default function LootBuyLogPage({ completedOnly = false, sectionId, reque
       const time = `${String(submitted.getHours()).padStart(2, "0")}:${String(submitted.getMinutes()).padStart(2, "0")}`;
       if ((timeFrom && time < timeFrom) || (timeTo && time > timeTo)) return;
       const stage = getSectionId(row);
-      if (sectionId && stage !== sectionId || completedOnly && stage !== "completed") return;
+      if (sectionId && stage !== sectionId || completedOnly && stage !== "completed" && stage!=="cancelled") return;
       grouped.get(buyHistoryGroup(stage))?.push(row);
     });
 
     return grouped;
-  }, [rows, search, typeFilter, dateFrom, dateTo, timeFrom, timeTo, sectionId, completedOnly]);
+  }, [rows, heldOnly, staff, search, typeFilter, dateFrom, dateTo, timeFrom, timeTo, sectionId, completedOnly]);
 
   const loadRows = async () => {
     setQueueRevision(value => value + 1);
@@ -260,12 +270,24 @@ export default function LootBuyLogPage({ completedOnly = false, sectionId, reque
 
               <Stack direction="row" gap={1} useFlexGap flexWrap="wrap" alignItems="center">
                 <Chip label={`${visibleSections.reduce((count, section) => count + (rowsBySection.get(section.id)?.length ?? 0), 0)} buys`} color="primary" variant="outlined" />
-                <Button href="/loot-tracker/ActivityLog" size="small">Activity log</Button>
+                {['manager','super_admin'].includes(profile?.role||'')&&<Button href="/loot-tracker/ActivityLog" size="small">Activity log</Button>}
+                {!focusedGroup&&profile?.role==='super_admin'&&<BuyCsvImport onSaved={()=>void loadRows()}/>}
+                {completedOnly&&<Button variant="outlined" disabled={loading} onClick={()=>{
+                  const file=new Blob([completedCsv(rowsBySection.get('completed')||[],names)],{type:'text/csv;charset=utf-8'});
+                  const link=document.createElement('a');link.href=URL.createObjectURL(file);link.download='completed-buys.csv';link.click();
+                  setTimeout(()=>URL.revokeObjectURL(link.href),1000);
+                }}>Export CSV</Button>}
                 {focusedGroup && <Button href="/loot-tracker/BuyLog" size="small">All statuses</Button>}
               </Stack>
             </Stack>
           </Box>
 
+          {!focusedGroup && (held>0||heldOnly) && <Alert severity="warning" action={<Button onClick={()=>{
+            setHeldOnly(!heldOnly);setSearch('');setTypeFilter('');setDateFrom('');setDateTo('');setTimeFrom('');setTimeTo('');
+            setExpandedSections(prev=>({...prev,needs_payment:true}));
+          }}>{heldOnly?'All statuses':'Review payments'}</Button>}>
+            {held} historical payments on hold. Verify existing cash and checks before preparing payment.
+          </Alert>}
           <Stack direction={{ xs: "column", md: "row" }} spacing={2} useFlexGap flexWrap="wrap">
             <ToggleButtonGroup
               exclusive
@@ -308,10 +330,10 @@ export default function LootBuyLogPage({ completedOnly = false, sectionId, reque
                 </Typography>
               </Paper>
             ) : (
-              visibleSections.map((section) => {
+              visibleSections.filter(section=>!heldOnly||section.id==='needs_payment').map((section) => {
                 const sectionRows = sortBuyQueue(
                   rowsBySection.get(section.id) ?? [],
-                  sectionSorts[section.id], workflowSettings, contacts, profile?.staff_profile_id ?? undefined, clock
+                  sectionSorts[section.id], workflowSettings, contacts, profile?.staff_profile_id ?? undefined, clock, names
                 );
                 const groupFor = (row: LootBuyLogRecord) => getBuyQueueGroup(row, workflowSettings, contacts.get(row.id), profile?.staff_profile_id ?? undefined, clock);
 
@@ -342,7 +364,7 @@ export default function LootBuyLogPage({ completedOnly = false, sectionId, reque
                       >
                         <Box>
                           <Stack direction="row" spacing={1} alignItems="center">
-                            <Typography fontWeight={900}>{section.title}</Typography>
+                            <Typography fontWeight={900}>{heldOnly?'Payment review':section.title}</Typography>
                             <Chip
                               label={sectionRows.length}
                               size="small"
@@ -396,24 +418,24 @@ export default function LootBuyLogPage({ completedOnly = false, sectionId, reque
                         </Box>
                       ) : view === "cards" ? (
                         <Box sx={{ display: "grid", gridTemplateColumns: { xs: "1fr", sm: "repeat(auto-fill, minmax(0, 240px))" }, alignItems: "start", gap: 1.5, p: 1.5 }}>
-                          {sectionRows.map((row, index) => (
+                          {sectionRows.slice(0,limits[section.id]??50).map((row, index) => (
                             <Fragment key={row.id}>
                             {groupFor(row) && (index === 0 || groupFor(sectionRows[index - 1])?.id !== groupFor(row)?.id) && <Typography component="h3" sx={{ gridColumn: '1 / -1', fontSize: 15, fontWeight: 700, pt: index ? 2 : 0.5, color: groupFor(row)?.severity ? `${groupFor(row)?.severity}.main` : 'text.primary' }}>{groupFor(row)?.label}</Typography>}
                             <LootBuyLogCard
                               row={row}
-                              status={buyStatusLabel(getSectionId(row))}
-                              staffNames={row.accepted_by_staff_ids.map((id) => staff.find((person) => person.id === id)?.display_name || "Unknown staff").join(", ")}
+                              status={row.payment_review?'Payment review':row.passed_on?'Passed on Buy':buyStatusLabel(getSectionId(row))}
+                              staffNames={names(row)}
                               showOffer={!isCardSupervisorView}
                               updatingContact={false}
                               priority={groupFor(row)?.severity}
                               contactSummary={contacts.get(row.id)}
                               onEdit={() => openEditDialog(row)}
-                              onAddCash={() => setPaymentRow(row)}
+                              onAddCash={row.payment_review?()=>openEditDialog(row):() => setPaymentRow(row)}
                               onStart={() => void startBuy(row)}
                               starting={startingId === row.id}
                               startDisabled={Boolean(startingId)}
-                              onContact={getSectionId(row) === 'ready_for_pickup' ? () => setContactRow(row) : undefined}
-                              onComplete={getSectionId(row) === 'ready_for_pickup' && row.contact_status === 'contacted_awaiting_pickup' ? () => setPickupRow(row) : undefined}
+                              onContact={!row.payment_review&&getSectionId(row) === 'ready_for_pickup' ? () => setContactRow(row) : undefined}
+                              onComplete={!row.payment_review&&!row.passed_on&&getSectionId(row) === 'ready_for_pickup' && row.contact_status === 'contacted_awaiting_pickup' ? () => setPickupRow(row) : undefined}
                             />
                             </Fragment>
                           ))}
@@ -440,7 +462,7 @@ export default function LootBuyLogPage({ completedOnly = false, sectionId, reque
                               </TableRow>
                             </TableHead>
                             <TableBody>
-                              {sectionRows.map((row, index) => (
+                              {sectionRows.slice(0,limits[section.id]??50).map((row, index) => (
                                 <Fragment key={row.id}>
                                 {groupFor(row) && (index === 0 || groupFor(sectionRows[index - 1])?.id !== groupFor(row)?.id) && <TableRow><TableCell colSpan={isCardSupervisorView ? 5 : 10} sx={{ fontWeight: 700, color: groupFor(row)?.severity ? `${groupFor(row)?.severity}.main` : 'text.primary', bgcolor: 'background.default' }}>{groupFor(row)?.label}</TableCell></TableRow>}
                                 <TableRow
@@ -470,6 +492,8 @@ export default function LootBuyLogPage({ completedOnly = false, sectionId, reque
                                       {row.customer_name || "Unknown customer"}
                                     </Typography>
                                     {getSectionId(row) === 'in_progress' && <BuyParticipants buyId={row.id} revision={row} />}
+                                    {row.payment_review&&<Chip size="small" color="error" label="Payment review"/>}
+                                    {row.passed_on&&<Chip size="small" label="Passed on Buy"/>}
                                     {section.id === 'completed' && <Typography variant="caption" color="text.secondary">{buyStatusLabel(getSectionId(row))}</Typography>}
                                   </TableCell>
                                   <TableCell>{formatPhone(row.customer_phone)}</TableCell>
@@ -574,6 +598,7 @@ export default function LootBuyLogPage({ completedOnly = false, sectionId, reque
                           </Table>
                         </TableContainer>
                       )}
+                      {sectionRows.length>(limits[section.id]??50)&&<Button fullWidth onClick={()=>setLimits(prev=>({...prev,[section.id]:(prev[section.id]??50)+50}))}>Load more</Button>}
                     </AccordionDetails>
                   </Accordion>
                 );
@@ -588,7 +613,7 @@ export default function LootBuyLogPage({ completedOnly = false, sectionId, reque
       {contactRow && <BuyContactDialog buyId={contactRow.id} customerName={contactRow.customer_name} onClose={() => setContactRow(null)} onSaved={loadRows} />}
       <BuyEditDialog
         row={editRow}
-        intakeStaffNames={editRow?.accepted_by_staff_ids.map((id) => staff.find((person) => person.id === id)?.display_name || 'Unknown account').join(', ')}
+        intakeStaffNames={editRow?names(editRow):''}
         actorLabel={profile?.display_name || profile?.contact || null}
         onClose={closeEditDialog}
         onSaved={async () => {

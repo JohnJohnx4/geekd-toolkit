@@ -72,7 +72,7 @@ export default function BankDepositDialog({employee,onClose,onSaved}:{
                 onChange={(_,checked)=>setIds(prev=>checked?[...prev,row.id]:prev.filter(id=>id!==row.id))}/>
               <Box sx={{flex:1,minWidth:0,overflowWrap:'anywhere'}}>
                 <Typography variant="body2" fontWeight={600}>{when.format(new Date(row.recorded_at))}</Typography>
-                <Typography variant="caption" color="text.secondary">Close {row.business_day} · {row.staff_label}</Typography>
+                <Typography variant="caption" color="text.secondary">{'origin' in row && row.origin==='cash'?'Cash deposit':'Close'} {row.business_day} · {row.staff_label}</Typography>
               </Box>
               <Typography variant="body2" fontWeight={700} color="success.main">{formatMoney(row.safe_drop_cents/100)}</Typography>
             </Box>)}

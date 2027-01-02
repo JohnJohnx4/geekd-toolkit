@@ -18,9 +18,10 @@ export type CashCount = {
   counted_at: string;
   staff_label: string;
 };
-export type CashTotals = { opening: number; closing: number; deposits: number; withdrawals: number };
+export type CashTotals = { expected?: number|null; opening: number; closing: number; deposits: number; withdrawals: number };
 export type CashLogEntry = Omit<LootSafeCashEntryRecord,'direction'> & {direction:'in' | 'out' | 'internal'};
 export type CashDay = {
+  pending_value?:number;
   day: string;
   current_day: string;
   opens_at: string;

@@ -28,7 +28,7 @@ export default function CashCountDialog({source,day,totals,onClose,onSaved,emplo
     const cents = rollMode ? coinRollValues[Number(key) as keyof typeof coinRollValues]*100 : Number(key);
     return sum + (Number(raw) || 0)*cents;
   },0)/100;
-  const expected = Number(phase === 'opening' ? totals.opening : totals.closing);
+  const expected = Number(source==='buy' && totals.expected!==undefined ? totals.expected??count : rollMode || phase==='closing' ? totals.closing : totals.opening);
   const difference = Math.round((count-expected)*100)/100;
 
   async function save() {

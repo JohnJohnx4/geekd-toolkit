@@ -184,7 +184,10 @@ is explicitly finalized without a new payment. Reasons and employee identities a
 
 ## Cash Ledger
 
-In **Cash Calculator**, Leads and managers can record one opening count and
+For local dev, [Test Data Tools](docs/local-test-data.md) explains how to seed
+synthetic buys, bank history, and counts or clear local records.
+
+In **Opening & Closing Procedures**, Leads and managers can record one opening count and
 one closing count per business date for the three tills. Opening checks each
 till against the most recent close and requires notes on discrepancies.
 Count Front Left, Front Right, then Bar. Opening also saves a separate Buy Cash

@@ -24,11 +24,22 @@ describe('route-preserving access screens', () => {
     vi.stubGlobal('cancelAnimationFrame', vi.fn());
   });
   afterEach(() => vi.unstubAllGlobals());
-  it('lets a lead open the Safe Cash Log from Lead Tools while retaining the supervisor shortcut', async () => {
+  it('opens Buy Log directly below Buy Intake', async () => {
+    mocks.signedIn = true; mocks.employee = true;
+    const { container } = render(<AppLayout />);
+    const items = Array.from(container.querySelectorAll('[data-nav-group="Card Supervisor Tools"] button'));
+    expect(items.some(item => item.textContent === 'On the Spot')).toBe(false);
+    const index = items.findIndex(item => item.textContent === 'Buy Intake');
+    expect(index).toBeGreaterThanOrEqual(0);
+    expect(items[index + 1]).toHaveTextContent(/^Buy Log$/);
+    await userEvent.setup().click(items[index + 1]);
+    expect(mocks.navigate).toHaveBeenCalledWith({ to: '/loot-tracker/BuyLog' });
+  });
+  it('lets a lead open the Safe Log from Lead Tools while retaining the supervisor shortcut', async () => {
     mocks.signedIn = true; mocks.employee = true; mocks.role = 'lead';
     const { container } = render(<AppLayout />);
     const links = Array.from(container.querySelectorAll('[data-nav-group] button'))
-      .filter(button => button.textContent === 'Safe Cash Log');
+      .filter(button => button.textContent === 'Safe Log');
     expect(links.map(link => link.closest('[data-nav-group]')?.getAttribute('data-nav-group')))
       .toEqual(['Lead Tools', 'Card Supervisor Tools']);
     await userEvent.setup().click(links[0]);

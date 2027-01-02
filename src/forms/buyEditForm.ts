@@ -2,7 +2,7 @@ import {
   type LootBuyLogRecord
 } from "../pages/reservationSupabase";
 import { cleanPhone, formatMoney, formatPhone, getContactLabel, getDecisionLabel, toNumber } from '../utils/buyFormatting';
-import { type BuyGameSelection } from "../utils/buyTypes";
+import type { SavedBuyGameSelection } from "../utils/buyTypes";
 import { isValidBuyItemCount } from '../utils/buyItemCount';
 import { savedLots, validLots, type BulkLot } from '../utils/bulkPricing';
 
@@ -62,7 +62,7 @@ export type BuyEditForm = {
   highest_card_price: string;
   number_of_items: string;
   container: string;
-  buy_items: BuyGameSelection[];
+  buy_items: SavedBuyGameSelection[];
   customer_name: string;
   customer_phone: string;
   transaction_date: string;

@@ -2,21 +2,47 @@ import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import LootNewBuyEntryPage from "./LootNewBuyEntryPage";
-const mocks = vi.hoisted(() => ({ create: vi.fn(), photos: vi.fn(), summary: vi.fn(), navigate: vi.fn(), assign: vi.fn(), lookup: vi.fn() }));
+import NewBuysPage from "./NewBuysPage";
+const mocks = vi.hoisted(() => ({ role: 'card_supervisor', create: vi.fn(), photos: vi.fn(), summary: vi.fn(), navigate: vi.fn(), assign: vi.fn(), lookup: vi.fn() }));
 
 vi.mock("@tanstack/react-router", () => ({ useNavigate: () => mocks.navigate }));
-vi.mock("../hooks/useEmployeeAuth", () => ({ useEmployeeAuth: () => ({ profile: { role:'card_supervisor',is_active:true } }) }));
+vi.mock("../hooks/useEmployeeAuth", () => ({ useEmployeeAuth: () => ({ profile: { role:mocks.role,is_active:true } }) }));
 vi.mock("../components/CounterInbox", () => ({ CounterInbox: () => null }));
 vi.mock("../components/LootBuyPhotos", () => ({ BuyPhotoInput: () => null }));
 vi.mock("./reservationSupabase", () => ({
   createLootBuyEntry: mocks.create, saveLootBuyPhotos: mocks.photos, fetchLootBuyLogRecord: mocks.summary,
   assignLootBuyForPricing: mocks.assign,
   fetchLootCustomerByPhone: mocks.lookup,
+  fetchEmployeeApprovalRules: vi.fn().mockResolvedValue([{action:'buy_card',threshold:500},{action:'buy_payout',threshold:1000}]),
   fetchActiveLootBuyCategories: vi.fn().mockResolvedValue([
     { id: "pokemon", name: "Pokemon", is_active: true, is_buying: true },
     { id: "magic", name: "Magic: The Gathering", is_active: true, is_buying: true },
   ]),
 }));
+
+describe('combined Buy Intake workspace', () => {
+  beforeEach(() => { mocks.role = 'card_supervisor'; });
+  it('keeps intake and paid buy drafts when switching tabs', async () => {
+    const user = userEvent.setup();
+    render(<NewBuysPage />);
+    expect(screen.getByRole('heading', { name: 'Buy Intake', level: 1 })).toBeInTheDocument();
+    await user.type(await screen.findByRole('textbox', { name: 'Phone number' }), '2025550123');
+    await user.click(screen.getByRole('tab', { name: 'Record a paid buy' }));
+    expect(screen.queryByRole('textbox', { name: 'Phone number' })).not.toBeInTheDocument();
+    await user.type(screen.getByRole('textbox', { name: 'Customer name' }), 'Paid Seller');
+    await user.click(screen.getByRole('tab', { name: 'Buy intake' }));
+    expect(screen.getByRole('textbox', { name: 'Phone number' })).toHaveValue('(202) 555-0123');
+    await user.click(screen.getByRole('tab', { name: 'Record a paid buy' }));
+    expect(screen.getByRole('textbox', { name: 'Customer name' })).toHaveValue('Paid Seller');
+  });
+  it('still lets staff enter buys without offering the paid buy workflow', async () => {
+    mocks.role = 'staff';
+    render(<NewBuysPage />);
+    expect(await screen.findByRole('textbox', { name: 'Phone number' })).toBeInTheDocument();
+    expect(screen.queryByRole('tab', { name: 'Record a paid buy' })).not.toBeInTheDocument();
+    mocks.role = 'card_supervisor';
+  });
+});
 
 describe("buy intake product selection", () => {
   beforeEach(()=>{vi.clearAllMocks();mocks.lookup.mockResolvedValue(null);mocks.create.mockResolvedValue({id:'new-buy'});mocks.photos.mockResolvedValue(undefined);mocks.summary.mockResolvedValue({id:'new-buy'});});

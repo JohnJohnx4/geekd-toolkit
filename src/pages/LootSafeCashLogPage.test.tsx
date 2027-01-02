@@ -3,11 +3,11 @@ import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import LootSafeCashLogPage from './LootSafeCashLogPage';
 
-const mocks = vi.hoisted(() => ({ workspace:vi.fn(),deposit:vi.fn(),role:'manager',rolls:vi.fn(), history:vi.fn(), fetch: vi.fn(), navigate: vi.fn(), day: vi.fn(), record: vi.fn(), counts:vi.fn(), count:vi.fn() }));
+const mocks = vi.hoisted(() => ({ workspace:vi.fn(),deposit:vi.fn(),role:'manager',rolls:vi.fn(), history:vi.fn(), fetch: vi.fn(), buy: vi.fn(), navigate: vi.fn(), day: vi.fn(), record: vi.fn(), counts:vi.fn(), count:vi.fn() }));
 vi.mock('../services/supabase/registerCash',()=>({fetchRegisterWorkspace:mocks.workspace,depositRegisterBatch:mocks.deposit}));
 vi.mock('../hooks/useEmployeeAuth',()=>({useEmployeeAuth:()=>({profile:{role:mocks.role,display_name:'John Correia'}})}));
 vi.mock('@tanstack/react-router', () => ({ useNavigate: () => mocks.navigate }));
-vi.mock('./reservationSupabase', () => ({ fetchLootSafeCashEntries: mocks.fetch }));
+vi.mock('./reservationSupabase', () => ({ fetchLootSafeCashEntries: mocks.fetch, fetchLootBuyLogRecord: mocks.buy }));
 vi.mock('../services/supabase/cashLedger', async importOriginal => ({
   ...await importOriginal<typeof import('../services/supabase/cashLedger')>(),
   recordSafeRolls:mocks.rolls, fetchSafeHistory:mocks.history, fetchCashDay: mocks.day, recordCashMovement: mocks.record,
@@ -32,6 +32,11 @@ describe('linked safe cash entries', () => {
     vi.clearAllMocks();
     mocks.role='manager';
     mocks.fetch.mockResolvedValue([entry]);
+    mocks.buy.mockResolvedValue({
+      customer_name:'Maya Bennett',customer_phone:'4075550191',customer_id_number:'Private ID',
+      buy_type:'Pokemon - Singles',transaction_date:report.day,total_appraised_value:225,total_cash_offer:150,
+      contact_status:'contacted_awaiting_pickup',cash_ready:true,number_of_items:12,container:'Binder',notes:'Pick up on Friday',
+    });
     mocks.day.mockResolvedValue(report);
     mocks.history.mockImplementation(async counts=>counts
       ? {counts,rows:[],total:0,pending:1,pending_value:120}
@@ -40,12 +45,51 @@ describe('linked safe cash entries', () => {
     mocks.counts.mockResolvedValue([]);
     mocks.count.mockResolvedValue(undefined);
   });
-  it('opens the exact linked buy and does not offer deletion of linked payments', async () => {
+  it('opens the exact linked buy in a read-only modal without leaving the filtered log', async () => {
+    const user=userEvent.setup();
     render(<LootSafeCashLogPage />);
-    await userEvent.setup().click(await screen.findByRole('button', { name: 'Open buy buy-123' }));
-    expect(mocks.navigate).toHaveBeenCalledWith({ to: '/loot-tracker/BuyLog/Entry/$buyId', params: { buyId: 'buy-123' }, search: { from: 'cash-log' } });
-    expect(screen.queryByRole('button', { name: 'Delete' })).not.toBeInTheDocument();
+    await user.click(await screen.findByRole('button', { name: 'Yesterday' }));
+    const link=await screen.findByRole('button', { name: 'Open buy buy-123' });
+    expect(screen.getByRole('columnheader',{name:'Linked Buy'})).toBeInTheDocument();
+    expect(link.closest('td')).toHaveAttribute('data-label','Linked Buy');
+    expect(screen.getByText('Prepared payment')).toHaveAttribute('data-label','Movement');
+    await user.click(link);
+    const modal=within(screen.getByRole('dialog',{name:'Linked buy details'}));
+    expect(await modal.findByText('Maya Bennett')).toBeInTheDocument();
+    expect(mocks.buy).toHaveBeenCalledWith('buy-123');
+    expect(mocks.navigate).not.toHaveBeenCalled();
+    expect(modal.getByText('Ready for Pickup')).toBeInTheDocument();
+    expect(modal.getByText('Pokemon - Singles')).toBeInTheDocument();
+    expect(modal.getByText('$225.00')).toBeInTheDocument();
+    expect(modal.getByText('$150.00')).toBeInTheDocument();
+    expect(modal.getByText('Cash out (this entry)').parentElement).toHaveTextContent('$100.00');
+    expect(modal.queryByText('Private ID')).not.toBeInTheDocument();
+    expect(modal.queryByRole('button', { name: /Edit|Delete/ })).not.toBeInTheDocument();
+    await user.click(modal.getByRole('button',{name:'Close'}));
+    await waitFor(()=>expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(mocks.history).toHaveBeenLastCalledWith(false,'2026-12-08','2026-12-08','','',0);
     expect(screen.getByText('Cashier')).toBeInTheDocument();
+  });
+  it('can retry a failed linked buy lookup without closing the modal', async () => {
+    mocks.buy.mockRejectedValueOnce(new Error('Buy is unavailable'));
+    const user=userEvent.setup();
+    render(<LootSafeCashLogPage />);
+    await user.click(await screen.findByRole('button',{name:'Open buy buy-123'}));
+    const modal=within(screen.getByRole('dialog',{name:'Linked buy details'}));
+    expect(await modal.findByRole('alert')).toHaveTextContent('Buy is unavailable');
+    await user.click(modal.getByRole('button',{name:'Retry'}));
+    expect(await modal.findByText('Maya Bennett')).toBeInTheDocument();
+    expect(mocks.buy).toHaveBeenCalledTimes(2);
+  });
+  it('shortens the boilerplate for an ordinary buy payout', async () => {
+    mocks.history.mockResolvedValue({counts:false,rows:[
+      {...entry,kind:'Buy',notes:'Cash pulled from safe for buy bag'},
+      {...entry,id:'return',kind:'Buy',reason:'Buy change',notes:'Cash returned to safe',direction:'in'},
+    ],total:2,cash_in:20,cash_out:100,buys:1,buy_paid:100});
+    render(<LootSafeCashLogPage />);
+    expect(await screen.findByText('Cash added to buy')).toHaveAttribute('data-label','Movement');
+    expect(screen.queryByText('Cash pulled from safe for buy bag')).not.toBeInTheDocument();
+    expect(screen.getByText(/Buy change.*Cash returned to safe/)).toBeInTheDocument();
   });
   it('filters movements by business day and separates recounts from transactions',async()=>{
     const user=userEvent.setup();
@@ -55,12 +99,13 @@ describe('linked safe cash entries', () => {
     expect(mocks.history).toHaveBeenLastCalledWith(false,'2026-12-08','2026-12-08','','',0);
     mocks.history.mockResolvedValue({counts:true,total:2,pending:3,pending_value:500,rows:[1,2].map(id=>({
       id,staff_label:'Lead',cash_source:'buy',counted_at:entry.entry_at,phase:'opening',business_day:report.day,
-      counted_amount:98,expected_amount:100,notes:'Count '+id,quantities:{100:98},
+      counted_amount:98,expected_amount:100,notes:'Count '+id,quantities:{100:88,roll_25:1},
     }))});
     await user.click(screen.getByRole('tab',{name:'Safe Counts'}));
     expect(await screen.findByText('Count 2')).toBeInTheDocument();
     expect(screen.getByText('Count 1')).toBeInTheDocument();
     expect(screen.getAllByText('-$2.00')).toHaveLength(2);
+    expect(screen.getAllByText('25c rolls × 1',{selector:'details div'})).toHaveLength(2);
     expect(screen.queryByText('Cashier')).not.toBeInTheDocument();
     expect(mocks.history).toHaveBeenLastCalledWith(true,'','','','',0);
   });
@@ -74,7 +119,9 @@ describe('linked safe cash entries', () => {
     await screen.findByText('No cash entries linked to this buy yet.');
     expect(mocks.fetch).toHaveBeenLastCalledWith('buy-456');
     await userEvent.setup().click(screen.getByRole('button', { name: 'Open Buy' }));
-    expect(mocks.navigate).toHaveBeenCalledWith(expect.objectContaining({ params: { buyId: 'buy-456' } }));
+    expect(await within(screen.getByRole('dialog',{name:'Linked buy details'})).findByText('Maya Bennett')).toBeInTheDocument();
+    expect(mocks.buy).toHaveBeenCalledWith('buy-456');
+    expect(mocks.navigate).not.toHaveBeenCalled();
   });
   it('shows the expected opening and current totals across cash and coins', async () => {
     render(<LootSafeCashLogPage />);

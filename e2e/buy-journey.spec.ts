@@ -313,7 +313,8 @@ test('paired tablet to supervisor to manager: flagged card and high payout', asy
       const name = 'E2E '+fixtures.runId+' tablet '+payout;
       if(flagged) await fixtures.seedCustomer(name,phone);
       if(!flagged) await tablet.setViewportSize({width:390,height:844});
-      await expect(tablet.getByLabel('Your full name')).toHaveCount(0);
+      await expect(tablet.getByLabel('First name')).toHaveCount(0);
+      await expect(tablet.getByLabel('Last name')).toHaveCount(0);
       await expect(tablet.getByLabel('Phone number')).toHaveValue('');
       await tablet.getByLabel('Phone number').fill(phone);
       await tablet.getByRole('button',{name:'Continue'}).click();
@@ -330,7 +331,9 @@ test('paired tablet to supervisor to manager: flagged card and high payout', asy
         await expect(tablet.getByText(name)).toHaveCount(0);
         await tablet.getByRole('button',{name:'Yes, continue'}).click();
       } else {
-        await tablet.getByLabel('Your full name').fill(name);
+        await tablet.getByLabel('First name').fill('E2E');
+        await expect(tablet.getByRole('button',{name:'Continue'})).toBeDisabled();
+        await tablet.getByLabel('Last name').fill(fixtures.runId+' tablet '+payout);
         await tablet.getByRole('button',{name:'Continue'}).click();
       }
       await tablet.getByRole('button',{name:game+' Singles',exact:true}).click();
@@ -358,6 +361,7 @@ test('paired tablet to supervisor to manager: flagged card and high payout', asy
       };
       await checkOpenRequest();
       await page.goto('/loot-tracker/OnTheSpot');
+      await expect(page).toHaveURL(/\/loot-tracker\/NewBuyEntry$/);
       const inbox = page.getByRole('region',{name:'Tablet submissions'});
       const submission=inbox.getByText(name,{exact:true}).locator('../..');
       await submission.getByRole('button',{name:'Review intake'}).click();

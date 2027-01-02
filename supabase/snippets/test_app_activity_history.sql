@@ -18,7 +18,7 @@ begin
   perform set_config('request.jwt.claims', jsonb_build_object('sub', employee, 'role', 'authenticated')::text, true);
   insert into public.loot_customers(id, name, phone, government_id_number)
     values(seller, 'Audit Fixture', 'PRIVATE_PHONE', 'PRIVATE_LICENSE');
-  insert into public.loot_buy_transactions(id, customer_id, buy_type) values(buy, seller, 'Audit fixture');
+  insert into public.loot_buy_transactions(id, customer_id, buy_type,buy_items) values(buy, seller, 'Pokemon - Singles', (select jsonb_build_array(jsonb_build_object('category_id', id, 'format', 'singles')) from public.loot_buy_categories where slug='pokemon'));
   if not exists(select 1 from public.loot_activity_events where buy_transaction_id = buy and action = 'buy_logged' and actor_user_id = employee) then
     raise exception 'Buy creation was not logged';
   end if;
@@ -56,8 +56,8 @@ begin
     raise exception 'Handoff or completion employee attribution is missing';
   end if;
   perform set_config('request.jwt.claims', jsonb_build_object('sub', cash_employee, 'role', 'authenticated')::text, true);
-  insert into public.loot_buy_transactions(id, customer_id, buy_type, appraised_value, cash_offer, pricing_completed_at)
-    values(check_buy, seller, 'Check audit fixture', 40, 25, clock_timestamp());
+  insert into public.loot_buy_transactions(id, customer_id, buy_type,buy_items, appraised_value, cash_offer, pricing_completed_at)
+    values(check_buy, seller, 'Pokemon - Singles', (select jsonb_build_array(jsonb_build_object('category_id', id, 'format', 'singles')) from public.loot_buy_categories where slug='pokemon'), 40, 25, clock_timestamp());
   perform public.prepare_loot_buy_check(check_buy, 'AUDIT-' || check_buy::text, 25);
   if not exists(select 1 from public.loot_activity_events where buy_transaction_id = check_buy and action = 'buy_check_prepared' and actor_user_id = cash_employee) then
     raise exception 'Check preparation employee attribution is missing';
