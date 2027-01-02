@@ -2,13 +2,15 @@ import { defineConfig } from '@playwright/test';
 import { loadEnv } from 'vite';
 
 const env = { ...loadEnv('development', process.cwd(), ''), ...process.env };
-const api = new URL(env.VITE_SUPABASE_URL || 'http://invalid');
-if (!['127.0.0.1', 'localhost'].includes(api.hostname) || api.protocol !== 'http:') {
-  throw new Error('Buy journey tests require a local Supabase URL. Hosted databases are not allowed.');
-}
+export const api = new URL(env.VITE_SUPABASE_URL || 'http://invalid');
+const server = new URL(env.SUPABASE_URL || api.href);
+const local = (url:URL)=>['127.0.0.1','localhost'].includes(url.hostname) && url.protocol==='http:' &&
+  !url.username && !url.password && url.pathname==='/' && !url.search && !url.hash;
+if (!local(api) || !local(server) || api.port!==server.port) throw new Error('Both test Supabase URLs must point to the same local stack.');
 
 export default defineConfig({
   testDir: './e2e',
+  testIgnore: '**/*.stress.spec.ts',
   fullyParallel: false,
   workers: 1,
   retries: 0,

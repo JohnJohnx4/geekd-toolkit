@@ -36,5 +36,6 @@ function BuyDetail({ buyId, from }: { buyId: string; from?: string }) {
   if (loading || error || !row) return <Container sx={{ py: 3 }}><Stack spacing={2}>
     {loading ? <CircularProgress aria-label="Loading buy" /> : <><Alert severity="error">{error || 'Buy not found.'}</Alert><Button onClick={() => void load()}>Retry</Button><Button onClick={close}>Back</Button></>}
   </Stack></Container>;
-  return <BuyEditDialog row={row} intakeStaffNames={intakeNames} actorLabel={profile?.display_name || profile?.contact || null} onClose={close} onSaved={load} />;
+  return <BuyEditDialog row={row} intakeStaffNames={intakeNames} actorLabel={profile?.display_name || profile?.contact || null}
+    canReviewLegacyPhotos={Boolean(profile?.is_active && ['manager','super_admin'].includes(profile.role))} onClose={close} onSaved={load} />;
 }

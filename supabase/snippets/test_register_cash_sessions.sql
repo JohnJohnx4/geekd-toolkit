@@ -14,6 +14,10 @@ begin
     where is_active and role in ('manager','super_admin') limit 1;
   perform set_config('request.jwt.claim.sub',manager_id::text,true);
   perform set_config('request.jwt.claim.role','authenticated',true);
+  -- Make today's slots available only inside this rollback-only test.
+  lock table public.register_cash_sessions in share row exclusive mode;
+  update public.register_cash_sessions set business_day=business_day+100000
+    where business_day between today-1 and today;
   insert into public.register_cash_sessions(id,business_day,phase,tills,counted_cents,safe_drop_cents,recorded_at,staff_label)
     values(gen_random_uuid(),today-1,'closing','[{"retained_cents":30025},{"retained_cents":30025},{"retained_cents":30025}]',90075,0,now()-interval '1 day','Test closer');
   perform public.finish_register_cash_session(opening_id,today,'opening',
@@ -57,7 +61,7 @@ begin
     perform public.deposit_register_batch(array[closing_id,gen_random_uuid()],'Receipt 123');
     raise exception 'Accepted unknown drop';
   exception when others then
-    if sqlerrm <> 'Safe drop not found.' then raise; end if;
+    if sqlerrm <> 'Deposit not found.' then raise; end if;
   end;
   if exists(select from public.loot_safe_cash_entries where id=closing_id) then raise exception 'Partial bank posting'; end if;
   perform public.deposit_register_batch(array[closing_id],'Receipt 123');

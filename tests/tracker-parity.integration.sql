@@ -1,5 +1,7 @@
 -- All writes roll back. Requires an active local manager profile.
 begin;
+with customer as (insert into public.loot_customers(name) values('Fixture Parity') returning id)
+select set_config('test.parity_customer',id::text,true) from customer;
 select set_config('request.jwt.claims',jsonb_build_object('sub',user_id,'role','authenticated')::text,true)
  from public.loot_staff_profiles where role='super_admin' and is_active and user_id is not null limit 1;
 set local role authenticated;
@@ -31,8 +33,8 @@ begin
    raise exception 'Excess difference accepted';
  exception when check_violation then null;end;
  insert into public.loot_singles_adjustments(transaction_date,label,entry_type,amount) values(today,'Fixture','sale',25);
- select * into strict item from public.loot_buy_categories where is_active and is_buying limit 1;
- insert into public.loot_customers(name) values('Fixture Parity') returning id into person;
+ select * into strict item from public.loot_buy_categories where is_active and is_buying and slug<>'sealed-product' order by sort_order,id limit 1;
+ person:=current_setting('test.parity_customer')::uuid;
  insert into public.loot_buy_transactions(customer_id,buy_type,buy_items) values(person,item.name||' - Singles',
  jsonb_build_array(jsonb_build_object('category_id',item.id,'format','singles'))) returning id into buy;
  perform public.transition_loot_buy(buy,'start','','needs_pricing');

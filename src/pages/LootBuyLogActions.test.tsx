@@ -3,8 +3,32 @@ import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import LootBuyLogPage from "./LootBuyLogPage";
 import type { LootBuyLogRecord } from "./reservationSupabase";
+import { buyHistoryGroup, getBuyStage } from "../utils/buyStages";
+import type { BuyHistoryFilters, BuyHistoryPages, BuyHistoryResponse } from "../services/supabase/buyHistory";
 
 const mocks = vi.hoisted(() => ({ fetch: vi.fn(), fetchOne: vi.fn(), start: vi.fn() }));
+vi.mock("../services/supabase/buyHistory", async (importOriginal) => ({
+  ...await importOriginal<typeof import("../services/supabase/buyHistory")>(),
+  fetchBuyHistoryPage: async (filters: BuyHistoryFilters, pages: BuyHistoryPages, signal?: AbortSignal) => {
+    const fixtures: LootBuyLogRecord[] = await mocks.fetch(filters, pages, signal);
+    const result: BuyHistoryResponse = {
+      asOf: "2026-12-10T12:00:00Z", counts: {}, groups: {}, held: 0, types: ["Pokemon"], contacts: [],
+      settings: { warning_days: 2, severe_days: 5, follow_up_days: 5 },
+    };
+    for (const fixture of fixtures) {
+      const stage = getBuyStage(fixture);
+      if (filters.stage && filters.stage !== stage) continue;
+      if (filters.search && !fixture.customer_name?.toLowerCase().includes(filters.search.toLowerCase())) continue;
+      const group = buyHistoryGroup(stage);
+      result.counts[group] = (result.counts[group] ?? 0) + 1;
+      const page = pages[group];
+      if (page && result.counts[group] > page.offset && result.counts[group] <= page.offset + 50) {
+        (result.groups[group] ??= []).push(fixture);
+      }
+    }
+    return result;
+  },
+}));
 vi.mock('../services/supabase/buyWorkflow', () => ({ defaultBuyWorkflowSettings: { warning_days: 2, severe_days: 5, follow_up_days: 5 }, fetchBuyWorkflowSettings: vi.fn().mockResolvedValue({ warning_days: 2, severe_days: 5, follow_up_days: 5 }), fetchBuyContactSummaries: vi.fn().mockResolvedValue([]) }));
 vi.mock("../hooks/useEmployeeAuth", () => ({ useEmployeeAuth: () => ({ profile: { staff_profile_id: "staff", display_name: "John" } }) }));
 vi.mock("../components/LootBuyPhotos", () => ({ LootBuyPhotos: () => null }));
@@ -12,7 +36,7 @@ vi.mock("../components/BuyActivityHistory", () => ({ BuyActivityHistory: () => n
 vi.mock("../components/BuyWorkflowActions", () => ({ BuyWorkflowActions: () => null }));
 vi.mock('../components/BuyParticipants', () => ({ BuyParticipants: () => null }));
 vi.mock("./reservationSupabase", () => ({
-  fetchLootBuyLog: mocks.fetch, fetchLootBuyLogRecord: mocks.fetchOne, assignLootBuyForPricing: mocks.start,
+  fetchLootBuyLogRecord: mocks.fetchOne, assignLootBuyForPricing: mocks.start,
   fetchLootStaffProfiles: vi.fn().mockResolvedValue([]), fetchLootBuyCategories: vi.fn().mockResolvedValue([]),
   fetchEmployeeApprovalRules: vi.fn().mockResolvedValue([{action:'buy_card',threshold:500},{action:'buy_payout',threshold:1000}]),
 }));
@@ -37,6 +61,30 @@ describe("buy stage entry points", () => {
     render(<LootBuyLogPage />);
     expect(await screen.findByRole('table')).toHaveTextContent('Waiting Seller');
     expect(screen.getByRole('button', { name: 'Table' })).toHaveAttribute('aria-pressed', 'true');
+  });
+  it("pages only the requested group and searches outside the first page", async () => {
+    const user = userEvent.setup();
+    mocks.fetch.mockResolvedValue(Array.from({length: 52}, (_, i) => ({
+      ...row, id: String(i), customer_name: i === 51 ? "End Fixture" : "Waiting Seller " + i,
+    })));
+    render(<LootBuyLogPage sectionId="needs_pricing" />);
+    const more = await screen.findByRole("button", {name: "Load more"});
+    expect(screen.queryByText("End Fixture")).not.toBeInTheDocument();
+    await user.click(more);
+    expect(await screen.findByText("End Fixture")).toBeInTheDocument();
+    expect(mocks.fetch).toHaveBeenLastCalledWith(
+      expect.objectContaining({asOf: "2026-12-10T12:00:00Z"}),
+      {needs_pricing: {offset: 50, sort: "newest"}},
+      expect.anything(),
+    );
+    await user.type(screen.getByRole("textbox", {name: "Search name or phone"}), "End Fixture");
+    await waitFor(() => expect(mocks.fetch).toHaveBeenLastCalledWith(
+      expect.objectContaining({search: "End Fixture", stage: "needs_pricing"}),
+      {needs_pricing: {offset: 0, sort: "newest"}},
+      expect.anything(),
+    ));
+    expect(await screen.findByText("End Fixture")).toBeInTheDocument();
+    expect(screen.queryByText("Waiting Seller 0")).not.toBeInTheDocument();
   });
   it("groups payment and contact work together, without losing the action for each buy", async () => {
     const user = userEvent.setup();

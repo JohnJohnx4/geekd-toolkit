@@ -14,7 +14,7 @@ create temp table retired_calculator_fixture as
  with customer as (insert into public.loot_customers(name) values('Rollback historical calculator') returning id),
  buy as (insert into public.loot_buy_transactions(customer_id,buy_type,buy_items,appraised_value,cash_offer)
  select customer.id,category.name,jsonb_build_array(jsonb_build_object('category_id',category.id,'format','singles')),100,60
- from customer cross join lateral(select id,name from public.loot_buy_categories where is_active and is_buying order by id limit 1) category returning id)
+ from customer cross join lateral(select id,name from public.loot_buy_categories where is_active and is_buying and slug<>'sealed-product' order by sort_order,id limit 1) category returning id)
  select id from buy;
 grant select on retired_calculator_fixture to authenticated;
 insert into public.loot_buy_pricing_worksheets(buy_transaction_id,singles,bulk)
@@ -26,7 +26,7 @@ declare category public.loot_buy_categories%rowtype; customer uuid; buy uuid; re
  entry jsonb; checks jsonb; cash numeric; v_phone text; i integer; row_count integer; settings_before jsonb;
  supervisor uuid:=auth.uid(); original_customer uuid; existing_count integer; invalid jsonb; previous_buy_count integer;
 begin
- select * into category from public.loot_buy_categories where is_active and is_buying order by id limit 1;
+ select * into category from public.loot_buy_categories where is_active and is_buying and slug<>'sealed-product' order by sort_order,id limit 1;
  if not found then raise exception 'Enable at least one buying category before running this test.'; end if;
  select to_jsonb(s) into settings_before from public.loot_buy_workflow_settings s;
  update public.loot_buy_workflow_settings set follow_up_days=case when follow_up_days=365 then 364 else follow_up_days+1 end;

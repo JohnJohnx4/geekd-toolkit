@@ -99,7 +99,6 @@ export type LootCustomerRecord = {
   id: string;
   name: string;
   phone: string | null;
-  government_id_number: string | null;
   notes: string | null;
   created_at: string;
   updated_at: string;

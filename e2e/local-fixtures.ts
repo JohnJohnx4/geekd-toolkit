@@ -1,10 +1,10 @@
 import { execFileSync } from 'node:child_process';
-import { randomUUID } from 'node:crypto';
+import { randomInt, randomUUID } from 'node:crypto';
 import { request, type APIRequestContext } from '@playwright/test';
 import { loadEnv } from 'vite';
 
 export type Actor = { id: string; staffId: string; email: string; password: string };
-export type Buy = { id: string; customer_id: string; contact_status: string; customer_decision: string; cash_ready: boolean; is_in_progress: boolean; pricing_completed_at: string | null; total_cash_offer: number; number_of_items: number | null; container: string };
+export type Buy = { id: string; customer_id: string; contact_status: string; customer_decision: string; cash_ready: boolean; is_in_progress: boolean; pricing_completed_at: string | null; appraised_value: number; total_cash_offer: number; number_of_items: number | null; container: string };
 
 function sql(statement: string) {
   return execFileSync('docker', ['exec', '-i', 'supabase_db_geekd-toolkit', 'psql', '-U', 'postgres', '-d', 'postgres', '-At', '-v', 'ON_ERROR_STOP=1'], { input: statement, encoding: 'utf8' });
@@ -17,6 +17,10 @@ export class LocalFixtures {
   runId = randomUUID();
 
   async setup() {
+    const socket = execFileSync('docker',['context','inspect','--format','{{.Endpoints.docker.Host}}'],{encoding:'utf8'}).trim();
+    const localSocket = /^(npipe:\/\/\/\/\.\/pipe\/docker(?:_engine|DesktopLinuxEngine)|unix:\/\/\/[^\s]+)$/i;
+    if (!localSocket.test(socket) || (process.env.DOCKER_HOST && !localSocket.test(process.env.DOCKER_HOST)))
+      throw new Error('Test fixtures require a local Docker socket.');
     const env = { ...loadEnv('development', process.cwd(), ''), ...process.env };
     const url = new URL(env.SUPABASE_URL || env.VITE_SUPABASE_URL || 'http://invalid');
     if (url.protocol !== 'http:' || !['127.0.0.1', 'localhost'].includes(url.hostname)) throw new Error('Only local Supabase can be tested.');
@@ -27,12 +31,14 @@ export class LocalFixtures {
 
   async rows<T>(table: string, query: string): Promise<T[]> {
     const response = await this.api.get(`/rest/v1/${table}?${query}`);
-    if (!response.ok()) throw new Error(`Fixture query failed (${response.status()}): ${table}`);
-    return response.json();
+    try {
+      if (!response.ok()) throw new Error(`Fixture query failed (${response.status()}): ${table}`);
+      return await response.json();
+    } finally { await response.dispose(); }
   }
 
   async actor(role: 'staff' | 'lead' | 'card_supervisor' | 'manager' | 'owner' | 'guest'): Promise<Actor> {
-    const email = `buy-e2e-${role}-${this.runId}@example.invalid`;
+    const email = `buy-e2e-${role}-${randomUUID()}@example.invalid`;
     const password = `E2e!${randomUUID()}`;
     const response = await this.api.post('/auth/v1/admin/users', { data: { email, password, email_confirm: true } });
     if (!response.ok()) throw new Error(`Test account creation failed (${response.status()}).`);
@@ -55,6 +61,29 @@ export class LocalFixtures {
     return (await response.json())[0] as { id: string };
   }
 
+  async unusedPhone() {
+    for (let attempt=0;attempt<40;attempt++) {
+      const phone='202555'+String(randomInt(10000)).padStart(4,'0');
+      if (!this.phones.includes(phone) && !(await this.rows('loot_customers', 'phone=eq.'+phone+'&select=id')).length) {
+        this.phones.push(phone);
+        return phone;
+      }
+    }
+    throw new Error('Could not reserve a fixture phone.');
+  }
+
+  async seedBuyHistory(customerId:string, category:{id:string;name:string}, count:number) {
+    if (!Number.isInteger(count) || count<1 || count>400) throw new Error('Fixture size must be between 1 and 400.');
+    const response=await this.api.post('/rest/v1/loot_buy_transactions',{
+      data:Array.from({length:count},()=>({
+        customer_id:customerId,buy_type:category.name+' - Singles',
+        buy_items:[{category_id:category.id,format:'singles'}],
+      })),
+    });
+    if (!response.ok()) throw new Error('Buy history fixture failed ('+response.status()+').');
+    await response.dispose();
+  }
+
   async buy(phone: string) {
     const customers = await this.rows<{ id: string }>('loot_customers', `phone=eq.${phone}&select=id`);
     if (customers.length !== 1) throw new Error('Expected one customer for fixture phone.');
@@ -71,7 +100,11 @@ export class LocalFixtures {
     const actors = this.actors.map((actor) => `'${actor.id}'`).join(',') || 'null';
     const customerRows = await this.rows<{ id: string }>('loot_customers', `phone=in.(${this.phones.join(',') || 'none'})&name=like.E2E%20${this.runId}*&select=id`);
     const buyRows = customerRows.length ? await this.rows<{ id: string }>('loot_buy_transactions', `customer_id=in.(${customerRows.map(row=>row.id).join(',')})&select=id`) : [];
-    const photos = buyRows.length ? await this.rows<{ image_path: string; thumbnail_path: string }>('loot_buy_photos', `transaction_id=in.(${buyRows.map(row=>row.id).join(',')})&select=image_path,thumbnail_path`) : [];
+    const photos: {image_path:string;thumbnail_path:string}[] = [];
+    for(let offset=0;offset<buyRows.length;offset+=80) {
+      const ids=buyRows.slice(offset,offset+80).map(row=>row.id).join(',');
+      photos.push(...await this.rows<typeof photos[number]>('loot_buy_photos',`transaction_id=in.(${ids})&select=image_path,thumbnail_path`));
+    }
     const prefixes = photos.flatMap(photo=>[photo.image_path,photo.thumbnail_path]);
     if (prefixes.some(prefix=>!buyRows.some(buy=>prefix.startsWith(buy.id+'/')))) throw new Error('Unsafe photo cleanup path.');
     if (prefixes.length) {

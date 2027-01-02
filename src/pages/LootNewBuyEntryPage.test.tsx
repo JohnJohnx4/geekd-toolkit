@@ -50,11 +50,11 @@ describe("buy intake product selection", () => {
     mocks.lookup.mockResolvedValue({id:'customer',name:'Existing Seller',phone:'2025550123',government_id_number:'DL123'});
     const user=userEvent.setup();render(<LootNewBuyEntryPage/>);
     await user.type(await screen.findByLabelText('Phone number'),'2025550123');await user.click(screen.getByRole('button',{name:'Search'}));
-    expect(await screen.findByLabelText(/Customer name/)).toHaveValue('Existing Seller');expect(screen.getByLabelText("Driver's license or ID number")).toHaveValue('DL123');
+    expect(await screen.findByLabelText(/Customer name/)).toHaveValue('Existing Seller');expect(screen.getByLabelText("Driver's license or ID number")).toHaveValue('');
     await user.click(screen.getByRole('combobox',{name:/Buy Type/}));await user.click(screen.getByRole('option',{name:'Pokemon - Singles'}));await user.keyboard('{Escape}');
     await user.click(screen.getByRole('button',{name:'Submit customer details'}));expect(screen.getByRole('button',{name:'Confirm intake and queue'})).toBeDisabled();expect(mocks.create).not.toHaveBeenCalled();
     await user.click(screen.getByLabelText('I verified the customer details and received the cards.'));await user.click(screen.getByRole('button',{name:'Confirm intake and queue'}));
-    await screen.findByText('Buy entry saved');expect(mocks.create).toHaveBeenCalledWith(expect.objectContaining({customer_name:'Existing Seller',customer_phone:'2025550123',customer_id_number:'DL123'}));
+    await screen.findByText('Buy entry saved');expect(mocks.create).toHaveBeenCalledWith(expect.objectContaining({customer_name:'Existing Seller',customer_phone:'2025550123',customer_id_number:null}));
   });
   it('offers new-customer registration when a phone lookup has no match',async()=>{
     const user=userEvent.setup();render(<LootNewBuyEntryPage/>);await user.type(await screen.findByLabelText('Phone number'),'2025550123');await user.click(screen.getByRole('button',{name:'Search'}));

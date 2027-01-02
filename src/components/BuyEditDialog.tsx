@@ -1,4 +1,4 @@
-import {requestJson} from '../services/supabase/client';
+import {getHeaders,requestJson} from '../services/supabase/client';
 import { BuyReviewRules, cardPriceError, useBuyLimits } from './BuyReviewRules';
 import CheckCircleIcon from "@mui/icons-material/CheckCircle";
 import CloseIcon from "@mui/icons-material/Close";
@@ -47,20 +47,22 @@ import { BuyWorkflowActions } from "./BuyWorkflowActions";
 import { LootBuyPhotos } from "./LootBuyPhotos";
 import LootPaymentDialog from "./LootPaymentDialog";
 
-function InspectionPhotos({id,urls,legacy}:{id:string;urls:string[];legacy:boolean}){
+function InspectionPhotos({id,legacy}:{id:string;legacy:boolean}){
   const [images,setImages]=useState<string[]|null>(null);
   const [busy,setBusy]=useState(false);
   const [error,setError]=useState(false);
   async function load(){
     setBusy(true);setError(false);
     try{
-      const result=await requestJson<{urls:string[]}[]>('loot_legacy_photo_refs?select=urls&buy_id=eq.'+encodeURIComponent(id));
-      setImages(result[0]?.urls||[]);
+      const result=await requestJson<string[]>('rpc/review_legacy_buy_photos',{
+        method:'POST',headers:getHeaders(),body:JSON.stringify({p_buy_id:id}),
+      });
+      setImages(result);
     }catch{setError(true);}
     finally{setBusy(false);}
   }
   return <>
-    <LootBuyPhotos transactionId={id} legacyPhotos={images?[...urls,...images]:urls}/>
+    <LootBuyPhotos transactionId={id} legacyPhotos={images ?? []}/>
     {legacy && !images && <Button variant="outlined" disabled={busy} onClick={()=>void load()}>Load public photos from Base44</Button>}
     {images?.length===0&&<Typography variant="body2">No public legacy photos available.</Typography>}
     {error&&<Alert severity="warning">Could not load historical photo references.</Alert>}
@@ -70,12 +72,14 @@ function InspectionPhotos({id,urls,legacy}:{id:string;urls:string[];legacy:boole
 export function BuyEditDialog({
   row,
   intakeStaffNames,
+  canReviewLegacyPhotos = false,
   actorLabel,
   onClose,
   onSaved,
 }: {
   row: LootBuyLogRecord | null;
   intakeStaffNames?: string;
+  canReviewLegacyPhotos?: boolean;
   actorLabel: string | null;
   onClose: () => void;
   onSaved: () => Promise<void>;
@@ -367,7 +371,7 @@ export function BuyEditDialog({
                 <Paper sx={{p:2}}>
                   <Stack spacing={2}>
                     <BuyWorkflowActions buy={row} intakeStaffNames={intakeStaffNames} disabled={saving || isEditDirty} onChanged={onSaved} showPricingShortcut={false} paymentContainer={paymentContainer} />
-                    <InspectionPhotos key={row.id} id={row.id} urls={row.photo_urls||[]} legacy={!!(row.legacy_accepted_by||row.legacy_supervisor)} />
+                    <InspectionPhotos key={row.id} id={row.id} legacy={canReviewLegacyPhotos && !!(row.legacy_accepted_by||row.legacy_supervisor)} />
                   </Stack>
                 </Paper>
               </Stack>

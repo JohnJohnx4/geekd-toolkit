@@ -24,89 +24,15 @@ export const fetchLootCustomerByPhone = async (phone: string) => {
   }
 
   const rows = await requestJson<LootCustomerRecord[]>(
-    `loot_customers?phone=eq.${encodeFilter(normalizedPhone)}&select=*&limit=1`
+    `loot_customers?phone=eq.${encodeFilter(normalizedPhone)}&select=id,name,phone,notes,created_at,updated_at&limit=1`
   );
 
   return rows[0] ?? null;
 };
 
-export const findLootCustomer = async (customer: {
-  name: string;
-  phone: string | null;
-}) => {
-  const phone = normalizePhoneNumber(customer.phone);
-
-  if (phone) {
-    const rows = await requestJson<LootCustomerRecord[]>(
-      `loot_customers?phone=eq.${encodeFilter(phone)}&select=*&limit=1`
-    );
-
-    if (rows[0]) return rows[0];
-  }
-
-  const nameFilter = `name=eq.${encodeFilter(customer.name)}`;
-  const phoneFilter = phone
-    ? `phone=eq.${encodeFilter(phone)}`
-    : "phone=is.null";
-  const rows = await requestJson<LootCustomerRecord[]>(
-    `loot_customers?${nameFilter}&${phoneFilter}&select=*&limit=1`
-  );
-
-  return rows[0] ?? null;
-};
-
-export const createOrUpdateLootCustomer = async (customer: {
-  name: string;
-  phone: string | null;
-  government_id_number?: string | null;
-}) => {
-  const name = customer.name.trim();
-  const phone = normalizePhoneNumber(customer.phone);
-
-  if (!name) {
-    throw new Error("Customer name is required.");
-  }
-
-  const existing = await findLootCustomer({ name, phone });
-
-  if (existing) {
-    const shouldUpdate =
-      existing.name !== name ||
-      existing.phone !== phone ||
-      (customer.government_id_number &&
-        existing.government_id_number !== customer.government_id_number);
-
-    if (!shouldUpdate) return existing;
-
-    const rows = await requestJson<LootCustomerRecord[]>(
-      `loot_customers?id=eq.${encodeFilter(existing.id)}`,
-      {
-        method: "PATCH",
-        headers: getHeaders("return=representation"),
-        body: JSON.stringify({
-          name,
-          phone,
-          government_id_number:
-            customer.government_id_number ?? existing.government_id_number,
-        }),
-      }
-    );
-
-    return rows[0];
-  }
-
-  const rows = await requestJson<LootCustomerRecord[]>("loot_customers", {
-    method: "POST",
-    headers: getHeaders("return=representation"),
-    body: JSON.stringify({
-      name,
-      phone,
-      government_id_number: customer.government_id_number || null,
-    }),
-  });
-
-  return rows[0];
-};
+export const revealLootCustomerId = (id: string) => requestJson<string | null>('rpc/reveal_customer_id', {
+  method:'POST',headers:getHeaders(),body:JSON.stringify({p_customer_id:id}),
+});
 
 export const updateLootCustomerWithEvent = async (
   current: LootCustomerSummaryRecord,

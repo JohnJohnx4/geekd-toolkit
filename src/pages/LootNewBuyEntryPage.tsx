@@ -189,7 +189,7 @@ export default function LootNewBuyEntryPage({ embedded = false, active = true }:
         customerType: "existing",
         customerName: customer.name,
         customerPhone: formatPhoneInput(customer.phone || lookupDigits),
-        customerIdNumber: customer.government_id_number || "",
+        customerIdNumber: "",
       }));
     } catch (lookupError) {
       setError(
@@ -517,7 +517,7 @@ export default function LootNewBuyEntryPage({ embedded = false, active = true }:
             {submission ? <>
               <BuyTypeSelect categories={categories} value={form.buyType} disabled={saving || !!createdBuyId} onChange={v=>updateForm('buyType',v)} />
               <TextField label="Driver's license or ID number" disabled={saving || !!createdBuyId} value={form.customerIdNumber}
-                helperText={matchedCustomer?.government_id_number ? 'ID on file. Leave blank to keep it.' : undefined}
+                helperText={matchedCustomer ? 'Leave blank to keep any ID already on file.' : undefined}
                 onChange={e=>updateForm('customerIdNumber',e.target.value)} />
               <TextField label="Container" value={form.container} disabled={saving || !!createdBuyId} onChange={e=>updateForm('container',e.target.value)} slotProps={{htmlInput:{maxLength:200}}} />
               <TextField label="Buy notes" multiline maxRows={4} disabled={saving || !!createdBuyId} value={form.notes} onChange={e=>updateForm('notes',e.target.value)} />

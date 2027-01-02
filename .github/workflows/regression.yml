@@ -1,0 +1,49 @@
+name: Toolkit regression
+
+on:
+  pull_request:
+  push:
+    branches: [main, feature/loot-tracker-parity]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: regression-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  regression:
+    name: Regression
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - run: npx --no-install playwright install --with-deps chromium
+      - name: Start isolated Supabase
+        shell: bash
+        run: |
+          npx --yes supabase@2.109.1 start -x imgproxy,edge-runtime,analytics,vector,studio > "$RUNNER_TEMP/supabase-start.log" 2>&1 || { echo "::error::Local Supabase did not start"; exit 1; }
+          stack="$(npx --yes supabase@2.109.1 status --output json)"
+          url="$(jq -er '.API_URL | select(test("^http://(127[.]0[.]0[.]1|localhost):55221/?$"))' <<< "$stack")"
+          publishable="$(jq -er '.PUBLISHABLE_KEY | select(length > 0)' <<< "$stack")"
+          secret="$(jq -er '.SECRET_KEY | select(length > 0)' <<< "$stack")"
+          echo "::add-mask::$publishable"
+          echo "::add-mask::$secret"
+          printf '%s\n' "VITE_SUPABASE_URL=$url" "SUPABASE_URL=$url" \
+            "VITE_SUPABASE_PUBLISHABLE_KEY=$publishable" "SUPABASE_PUBLISHABLE_KEY=$publishable" \
+            "SUPABASE_SECRET_KEY=$secret" "E2E_BROWSER_CHANNEL=chromium" >> "$GITHUB_ENV"
+          docker exec -i supabase_db_geekd-toolkit psql -X -q -U postgres -d postgres -v ON_ERROR_STOP=1 < supabase/local/seed-regression-ci.sql
+      - run: npm run build
+      - run: npm run test:regression
+      - name: Stop isolated Supabase
+        if: always()
+        run: npx --yes supabase@2.109.1 stop --no-backup

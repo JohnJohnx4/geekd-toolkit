@@ -26,7 +26,7 @@ test.beforeAll(async () => {
   await fixtures.setup();
   intake = await fixtures.actor('staff');
   supervisor = await fixtures.actor('card_supervisor');
-  const games = await fixtures.rows<{ name: string }>('loot_buy_categories', 'is_active=eq.true&is_buying=eq.true&select=name&order=sort_order.asc&limit=1');
+  const games = await fixtures.rows<{ name: string }>('loot_buy_categories', 'is_active=eq.true&is_buying=eq.true&slug=neq.sealed-product&select=name&order=sort_order,id&limit=1');
   if (!games.length) throw new Error('Enable at least one buying TCG in local Admin Controls before running this suite.');
   game = games[0].name;
 });
@@ -59,10 +59,12 @@ test('mobile register wizard keeps touch counts and review controls usable', asy
     const hundreds=page.getByRole('textbox',{name:'$100.00',exact:true});
     await hundreds.fill('4');
     await page.getByRole('button',{name:'Next till'}).tap();
-    await expect(page.getByRole('heading',{name:'Count till 2 of 3'})).toBeVisible();
+    await expect(page.getByRole('heading',{name:'Front Right Register'})).toBeVisible();
     await hundreds.fill('4');
     await page.getByRole('button',{name:'Next till'}).tap();
     await hundreds.fill('4');
+    await page.getByRole('button',{name:'Count safe rolls'}).tap();
+    await page.getByRole('button',{name:'Confirm no rolls in safe'}).tap();
     await page.getByRole('button',{name:'Review counts'}).tap();
     await expect(page.getByRole('heading',{name:'Review Safe Deposit'})).toBeVisible();
     await expect(page.getByText('Keep in till',{exact:true})).toHaveCount(3);
@@ -143,6 +145,7 @@ for (const scenario of scenarios) {
       await login(work, supervisor);
       await test.step('Card supervisor starts and completes pricing', async () => {
         await work.goto('/loot-tracker/BuyLog/NotStarted');
+        await work.getByRole('button',{name:'Cards',exact:true}).click();
         await work.getByLabel('Search name or phone', { exact: true }).fill(phone);
         await work.getByRole('button', { name: `Start Buy for ${name}`, exact: true }).click();
         await expect(work.getByRole('heading', { name: 'Buy in Progress', exact: true })).toBeVisible();
@@ -164,8 +167,10 @@ for (const scenario of scenarios) {
         await expect(work.getByLabel('Bulk cash offer')).toHaveValue('1.50');
         await work.getByRole('button',{name:'Save Progress',exact:true}).click();
         await work.getByRole('button',{name:'Confirm and Save',exact:true}).click();
+        await expect.poll(async()=>Number((await fixtures.buy(phone)).appraised_value)).toBe(1500);
         await expect(work.getByRole('heading',{name:'Buy in Progress',exact:true})).not.toBeVisible();
         await work.goto('/loot-tracker/BuyLog/InProgress');
+        await work.getByRole('button',{name:'Cards',exact:true}).click();
         await work.getByLabel('Search name or phone',{exact:true}).fill(phone);
         await work.getByRole('button',{name:`Work on buy from ${name}`,exact:true}).click();
         await expect(work.getByLabel('Singles market value',{exact:true})).toHaveValue(/^1500(?:\.0+)?$/);
@@ -183,6 +188,7 @@ for (const scenario of scenarios) {
 
       await test.step('Prepare the cash, check, or mixed payment', async () => {
         await work.goto('/loot-tracker/BuyLog/NeedsPayment');
+        await work.getByRole('button',{name:'Cards',exact:true}).click();
         await work.getByLabel('Search name or phone', { exact: true }).fill(phone);
         await work.getByRole('article', { name: `Buy from ${name}`, exact: true }).getByRole('button', { name: 'Add Cash', exact: true }).click();
         const payment = work.getByRole('dialog', { name: `Prepare payment: ${name}`, exact: true });
@@ -220,6 +226,7 @@ for (const scenario of scenarios) {
 
       await test.step('Complete pickup without withdrawing or issuing payment twice', async () => {
         await work.goto('/loot-tracker/BuyLog/ReadyForPickup');
+        await work.getByRole('button',{name:'Cards',exact:true}).click();
         await work.getByLabel('Search name or phone', { exact: true }).fill(phone);
         const card=work.getByRole('article',{name:`Buy from ${name}`,exact:true});
         await card.getByRole('button',{name:'Mark contacted',exact:true}).click();
@@ -272,6 +279,7 @@ for (const scenario of scenarios) {
         const events = await fixtures.rows<{ actor_user_id: string }>('loot_activity_events', `buy_transaction_id=eq.${buy.id}&action=eq.pickup_completed&select=actor_user_id`);
         expect(events).toEqual([{ actor_user_id: supervisor.id }]);
         await work.goto('/loot-tracker/CompletedBuys');
+        await work.getByRole('button',{name:'Cards',exact:true}).click();
         await work.getByLabel('Search name or phone', { exact: true }).fill(phone);
         await expect(work.getByRole('article', { name: `Buy from ${name}`, exact: true })).toBeVisible();
         if (scenario.method === 'Cash') {
@@ -281,7 +289,7 @@ for (const scenario of scenarios) {
           const selected = increasedCash ? cashAfter.find((entry) => Number(entry.amount) === 25)! : cashAfter[0];
           await work.getByRole('button', { name: `Open cash log entry ${selected.id}`, exact: true }).click();
           await expect(work).toHaveURL(new RegExp(`/SafeCashLog/Buy/${buy.id}/Entry/${selected.id}$`));
-          await expect(work.getByRole('cell', { name: `$${Number(selected.amount).toFixed(2)}`, exact: true })).toBeVisible();
+          await expect(work.getByText(`-$${Number(selected.amount).toFixed(2)}`,{exact:true})).toBeVisible();
         }
       });
     } finally { await supervisorContext.close(); }

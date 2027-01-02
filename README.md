@@ -182,6 +182,13 @@ and card returns visible until reconciled. Reopening a completed buy preserves p
 history and blocks repayment until funds are returned, or an unchanged-payout correction
 is explicitly finalized without a new payment. Reasons and employee identities are audited.
 
+## Testing Changes
+
+Use `npm run test:regression` for the local unit, database, and browser checks,
+and `npm run test:stress` for the separate bounded load profile.
+See [Regression and Load Checks](docs/regression-and-load.md) for prerequisites,
+coverage, and how to interpret timings.
+
 ## Cash Ledger
 
 For local dev, [Test Data Tools](docs/local-test-data.md) explains how to seed

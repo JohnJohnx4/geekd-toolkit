@@ -12,6 +12,9 @@
     "test:watch": "vitest",
     "test:e2e": "playwright test",
     "test:e2e:headed": "playwright test --headed",
+    "test:db": "node scripts/test-database.mjs",
+    "test:regression": "npm run test && npm run test:db && npm run test:e2e",
+    "test:stress": "playwright test --config playwright.stress.config.ts",
     "supabase:start": "npx supabase start",
     "supabase:stop": "npx supabase stop",
     "supabase:reset": "npx supabase db reset",
@@ -22,8 +25,8 @@
     "@emotion/styled": "^11.14.1",
     "@mui/icons-material": "^7.3.6",
     "@mui/material": "^7.3.6",
-    "@tanstack/react-router": "^1.145.11",
-    "csv-parse": "^6.1.0",
+    "@tanstack/react-router": "^1.172.1",
+    "csv-parse": "^7.0.3",
     "jsbarcode": "^3.12.3",
     "qrcode.react": "^4.2.0",
     "react": "^19.2.0",
@@ -47,7 +50,7 @@
     "jsdom": "^29.1.1",
     "typescript": "~5.9.3",
     "typescript-eslint": "^8.46.4",
-    "vite": "^7.2.4",
-    "vitest": "^4.1.10"
+    "vite": "^7.3.8",
+    "vitest": "^4.1.11"
   }
 }

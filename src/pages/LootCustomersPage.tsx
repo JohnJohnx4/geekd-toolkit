@@ -43,6 +43,7 @@ import CloseIcon from "@mui/icons-material/Close";
 import SaveIcon from "@mui/icons-material/Save";
 
 import { useEmployeeAuth } from "../hooks/useEmployeeAuth";
+import { revealLootCustomerId } from '../services/supabase/customers';
 import {
   fetchLootCustomerSummary,
   type LootCustomerSummaryRecord,
@@ -105,7 +106,7 @@ type ChangeSummaryItem = {
 const createEditForm = (customer: LootCustomerSummaryRecord): CustomerEditForm => ({
   name: customer.name,
   phone: cleanPhone(customer.phone || ""),
-  government_id_number: customer.government_id_number || "",
+  government_id_number: "",
   notes: customer.notes || "",
 });
 
@@ -146,7 +147,7 @@ const getChangeSummary = (
 
   addChange("name", "Customer name");
   addChange("phone", "Phone", (value) => formatPhone(value));
-  addChange("government_id_number", "ID number");
+  addChange("government_id_number", "ID number", value => value ? 'Replacement entered' : 'Keep stored value');
   addChange("notes", "Notes");
 
   return changes;
@@ -346,6 +347,7 @@ export default function LootCustomersPage() {
         </Stack>
       </Container>
       <CustomerEditDialog
+        canReviewId={Boolean(profile?.is_active && ['manager','super_admin'].includes(profile.role))}
         customer={editCustomer}
         actorLabel={profile?.display_name || profile?.contact || null}
         onClose={() => setEditCustomer(null)}
@@ -358,13 +360,32 @@ export default function LootCustomersPage() {
   );
 }
 
+function CustomerIdReveal({customerId}: {customerId:string}) {
+  const [storedId,setStoredId] = useState<string | null | undefined>(undefined);
+  const [busy,setBusy] = useState(false);
+  const [failed,setFailed] = useState(false);
+  return <Stack spacing={1} alignItems="flex-start">
+    <Button variant="outlined" size="small" disabled={busy} onClick={async()=>{
+      if (storedId !== undefined) {setStoredId(undefined);return;}
+      setBusy(true);setFailed(false);
+      try {setStoredId(await revealLootCustomerId(customerId));}
+      catch {setFailed(true);}
+      finally {setBusy(false);}
+    }}>{busy ? 'Loading ID...' : storedId === undefined ? 'Reveal stored ID' : 'Hide stored ID'}</Button>
+    {storedId !== undefined && <Typography component="output" sx={{overflowWrap:'anywhere'}}>{storedId ?? 'No ID on file.'}</Typography>}
+    {failed && <Alert severity="error">Could not access the stored ID.</Alert>}
+  </Stack>;
+}
+
 function CustomerEditDialog({
   customer,
+  canReviewId,
   actorLabel,
   onClose,
   onSaved,
 }: {
   customer: LootCustomerSummaryRecord | null;
+  canReviewId: boolean;
   actorLabel: string | null;
   onClose: () => void;
   onSaved: () => Promise<void>;
@@ -589,14 +610,17 @@ function CustomerEditDialog({
                       }
                       fullWidth
                     />
-                    <TextField
-                      label="ID number"
+                    {canReviewId && customer && <CustomerIdReveal key={customer.id} customerId={customer.id} />}
+                    {canReviewId && <TextField
+                      label="Replace ID number"
+                      type="password"
+                      helperText="Leave blank to keep the stored ID."
                       value={editForm.government_id_number}
                       onChange={(event) =>
                         updateEditForm("government_id_number", event.target.value)
                       }
                       fullWidth
-                    />
+                    />}
                     <TextField
                       label="Notes"
                       value={editForm.notes}

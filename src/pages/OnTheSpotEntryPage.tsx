@@ -54,7 +54,7 @@ export default function OnTheSpotEntryPage({embedded=false}: {embedded?:boolean}
       <Typography variant="h2">Customer and buy</Typography>
       <Stack direction={{xs:'column',sm:'row'}} spacing={1}>
         <TextField label="Customer phone number" value={phone} onChange={event=>setPhone(event.target.value.replace(/\D/g,'').slice(0,10))} disabled={busy||lookupBusy} slotProps={{htmlInput:{inputMode:'tel'}}} fullWidth />
-        <Button disabled={busy||lookupBusy||phone.length!==10} onClick={async()=>{setLookupBusy(true);setError('');try{const customer=await fetchLootCustomerByPhone(phone);if(customer){setName(customer.name);setIdNumber(customer.government_id_number||'');}else setError('No customer found. Enter their details below.');}catch(cause){setError(cause instanceof Error?cause.message:'Unable to look up customer.');}finally{setLookupBusy(false);}}}>{lookupBusy?'Searching...':'Find customer'}</Button>
+        <Button disabled={busy||lookupBusy||phone.length!==10} onClick={async()=>{setLookupBusy(true);setError('');try{const customer=await fetchLootCustomerByPhone(phone);if(customer){setName(customer.name);setIdNumber('');}else setError('No customer found. Enter their details below.');}catch(cause){setError(cause instanceof Error?cause.message:'Unable to look up customer.');}finally{setLookupBusy(false);}}}>{lookupBusy?'Searching...':'Find customer'}</Button>
       </Stack>
       <TextField label="Customer name" value={name} onChange={event=>setName(event.target.value)} disabled={busy} required />
       <TextField label="Driver's license or ID number" value={idNumber} onChange={event=>setIdNumber(event.target.value)} disabled={busy} />
